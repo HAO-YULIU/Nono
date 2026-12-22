@@ -206,7 +206,7 @@ function Settle({ table, uid, people, meets, bills, transfers, run }) {
   };
   const cleared = !stale && transfers.length > 0 && left === 0;
   return (
-    <Slip title="結帳" note={`未還 ${money(left)} 元`} tone={cleared ? 'cleared' : ''}>
+    <Slip id="settle" title="結帳" note={`未還 ${money(left)} 元`} tone={cleared ? 'cleared' : ''}>
       {!bills.length && !transfers.length && <Say look="crab">還沒有帳單。先到聚會裡記一筆，再回來結算。</Say>}
       {stale && (
         <div className="stale">
@@ -241,7 +241,7 @@ function Badges({ people, uid, ...data }) {
   const here = people.filter((p) => !p.gone);
   const list = badges(data, here.map((p) => p.id), useNow());
   return (
-    <Slip title="徽章" note={`你有 ${list.filter((b) => b.who.includes(uid)).length} 個`}>
+    <Slip id="badges" title="徽章" note={`你有 ${list.filter((b) => b.who.includes(uid)).length} 個`}>
       <ul className="badges">
         {list.map((b) => (
           <li key={b.id} data-won={b.who.length > 0} data-mine={b.who.includes(uid)}>

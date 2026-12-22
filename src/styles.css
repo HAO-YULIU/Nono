@@ -291,3 +291,13 @@ body.night { background: #1b2747; } .solo-space .who { background: none; border:
 .bars li, .review .bars li { gap: 0; } .people li { width: 60px; } .tag { max-width: 100%; text-align: center; } .steps li .link { font-size: 16px; font-weight: 400; }
 @media (max-width: 350px) { .tables { gap: 24px 0; } .floor { padding-inline: 4px; } .floor .round { zoom: .88; } }
 @media (max-height: 700px) { .guide h2 { font-size: 25px; } .guide-list li { padding: 9px 0; } .guide-head { margin-bottom: 10px; } }
+
+/* 看得懂的選單：名稱加一句用途 */
+.plaques, .plaques:is(ul) { grid-template-columns: 1fr 1fr; gap: 8px; } .plaques a { position: relative; display: flex; align-items: center; justify-items: initial; gap: 10px; height: 100%; min-height: 72px; padding: 9px 8px; text-align: left; border: 1px solid var(--line); border-radius: 10px; background: #fff; } .plaques a:hover { border-color: var(--red); } .plaques strong { font: 700 16px/1.35 'Noto Sans TC', sans-serif; } .plaques small { color: var(--soft); font-weight: 400; font-size: 13px; line-height: 1.4; } .plaques .disc { width: 38px; height: 38px; border-radius: 10px; } .plaques .disc .icon { width: 21px; height: 21px; }
+.plaques em { position: absolute; top: -7px; right: -5px; min-width: 24px; padding: 1px 6px; border-radius: 12px; background: var(--red); color: #fff; font: 700 13px/22px 'Noto Sans TC', sans-serif; text-align: center; }
+.how { color: var(--soft); font-size: 15px; margin-top: -8px; } .lead { text-align: center; margin-bottom: 20px; font-size: 15px; }
+.rows li { padding: 0; } .rows a { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 0; color: inherit; text-decoration: none; } .sub { display: flex; justify-content: space-between; font-size: 18px; } .sub b { font-weight: 400; }
+.answer { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 6px 12px; font-size: 18px; } .answer b { font: 30px var(--display); color: var(--red); }
+@media (max-width: 350px) { .plaques .disc { width: 30px; height: 30px; } .plaques a { gap: 7px; padding: 8px 6px; } }
+.plaques li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 800px) { .plaques, .plaques:is(ul) { grid-template-columns: repeat(3, 1fr); } .plaques li:last-child:nth-child(odd) { grid-column: auto; } }

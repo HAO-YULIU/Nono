@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { errorText } from './auth.js';
+import { HOW } from './features.js';
 
 export const Toast = createContext(() => {});
 
@@ -33,6 +34,7 @@ export const Tick = () => <svg className="tick" viewBox="0 0 24 24" aria-hidden=
 export const Slip = ({ id, title, note, tone = '', children }) => (
   <section id={id} className={`slip ${tone}`}>
     {title && <header className="slip-head"><h2>{title}</h2>{note && <span>{note}</span>}</header>}
+    {HOW[id] && <p className="how">{HOW[id]}</p>}
     {children}
   </section>
 );

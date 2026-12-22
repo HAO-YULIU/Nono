@@ -152,6 +152,13 @@ Object.assign(ICONS, {
   draw: <><path d="M7 21V8M12 21V4M17 21V10" /><path d="M5 14h14l-1.500 7h-11z" /></>,
   badges: <><circle cx="12" cy="9" r="6" /><path d="M8.500 14L7 21l5-3 5 3-1.500-7" /></>,
 });
+Object.assign(ICONS, {
+  mymeets: ICONS.meets, todo: ICONS.chores, money: ICONS.settle, spend: ICONS.bills, pick: ICONS.wheel,
+  pocket: <path d="M12 20q-8-6-8-11a4 4 0 0 1 8-1.500 4 4 0 0 1 8 1.500q0 5-8 11z" />,
+  look: <><circle cx="12" cy="8" r="4" /><path d="M4 21q0-7 8-7t8 7" /></>,
+  pay: <><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18M7 15h4" /></>,
+  account: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M4 7l8 6 8-6" /></>,
+});
 ICONS.game = ICONS.play;
 ICONS.plan = ICONS.meets;
 export const Icon = ({ name }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;

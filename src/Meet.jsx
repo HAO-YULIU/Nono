@@ -240,7 +240,7 @@ function Places({ meet, people, uid, act, run, canManage, closed }) {
 const WHEEL = ['#C8202F', '#F2B632', '#1F6B45', '#F6C9CF', '#2F5D8C', '#F58F6A'];
 const DARK = new Set(['#C8202F', '#1F6B45', '#2F5D8C']);
 
-function Wheel({ options, onPick }) {
+export function Wheel({ options, onPick }) {
   const [spin, setSpin] = useState({ turn: 0, busy: false });
   const part = 360 / options.length;
   const point = (deg, r) => [100 + r * Math.sin((deg * Math.PI) / 180), 100 - r * Math.cos((deg * Math.PI) / 180)];

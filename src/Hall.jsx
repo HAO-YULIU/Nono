@@ -2,7 +2,7 @@ import { useContext, useState } from 'react';
 import { Avatar } from './art.jsx';
 import { FEATURES, GROUPS, isOn } from './features.js';
 import { countdown, currentMeet, meetTime, needsSettling, poolStatus } from './logic.js';
-import { Icon } from './scenes.jsx';
+import { Menu } from './Menu.jsx';
 import { setFeature, setTableTheme } from './store.js';
 import { Scene, ThemePicker } from './themes.jsx';
 import { Check, Slip, Toast, dateText, money, useNow } from './ui.jsx';
@@ -77,21 +77,8 @@ export function Hall({ inviting, onInvite, decorating, onDecorate, notices, ...p
       <Steps {...props} here={here} meet={meet} onInvite={() => { if (!inviting) onInvite(); else document.querySelector('.invite')?.scrollIntoView({ block: 'center' }); }} />
       {notices}
       <Now {...props} meet={meet} now={now} />
-      <section className="menu" aria-label="功能選單">
-        {GROUPS.map((g) => {
-          const items = g.items.filter((f) => isOn(table, f.id));
-          return items.length > 0 && (
-            <div key={g.id}>
-              <h2>{g.name}</h2>
-              <ul className="plaques">
-                {items.map((f) => (
-                  <li key={f.id}><a href={link(f)} title={f.about} onClick={() => { if (!meet && !f.view) toast(`先發起一次聚會，就能用「${f.name}」`); }}><span className="disc"><Icon name={f.id} /></span>{f.name}</a></li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-      </section>
+      <Menu groups={GROUPS.map((g) => ({ ...g, items: g.items.filter((f) => isOn(table, f.id)) }))} link={link}
+        onPick={(f) => { if (!meet && !f.view) toast(`先發起一次聚會，就能用「${f.name}」`); }} />
       <div className="row links middle">
         <a className="link" href="#/help">怎麼用</a>
         {table.hostId === uid && <button className="link" aria-expanded={decorating} onClick={onDecorate}>{decorating ? '布置好了' : '布置大廳'}</button>}

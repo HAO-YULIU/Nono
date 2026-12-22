@@ -6,24 +6,35 @@ import { PayoutEditor } from './Payout.jsx';
 import { MonthBars } from './Chart.jsx';
 import { Counter, Say } from './scenes.jsx';
 import { taiwan, taiwanMidnight } from './time.js';
-import { mapUrl } from './logic.js';
+import { MY_GROUPS } from './features.js';
+import { Menu } from './Menu.jsx';
+import { MyMeets, MyMoney, MyTodo, PickMeal, TableFeed } from './Mine.jsx';
+import { mapUrl, meetTime, voteClosed, waitingFor } from './logic.js';
 import { addSpend, addWish, removeOwn, saveProfile, useList, useMyTables } from './store.js';
 import { AddLine, Slip, dateText, money, useAction, useNow } from './ui.jsx';
-
-const PARTS = [['', '花費'], ['pocket', '口袋名單'], ['pay', '收款'], ['account', '帳號']];
 
 export default function Solo({ user, uid, profile, part }) {
   const run = useAction();
   const tables = useMyTables(uid);
   const spends = useList(`users/${uid}/spends`) || [];
   const wishes = useList(`users/${uid}/wishes`) || [];
-  const [editing, setEditing] = useState(false);
+  const [feeds, setFeeds] = useState({});
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
   // 個人空間用自己的深夜配色
   useEffect(() => { document.body.classList.add('night'); return () => document.body.classList.remove('night'); }, []);
-  const today = taiwan(useNow());
+  const now = useNow();
+  // 把每一桌的聚會、分工和欠款整理成自己的清單
+  const all = (tables || []).filter((t) => feeds[t.id]).map((table) => ({ table, ...feeds[table.id] }));
+  const meets = all.flatMap(({ table, meets: list }) => list.filter((m) => !m.absent[uid] && (!m.slotId || meetTime(m) > now - 3 * 3600000))
+    .map((meet) => ({ meet, table, waiting: !voteClosed(meet, now) && waitingFor(meet, [{ id: uid }]).length > 0 })))
+    .sort((a, b) => (a.meet.slotId ? meetTime(a.meet) : Infinity) - (b.meet.slotId ? meetTime(b.meet) : Infinity) || 0);
+  const todo = all.flatMap(({ table, meets: list }) => list.flatMap((meet) => Object.entries(meet.chores)
+    .filter(([, c]) => c.who === uid && !c.done).map(([id, c]) => ({ id, text: c.text, meet, table }))));
+  const debts = all.flatMap(({ table, transfers }) => transfers.filter((t) => !t.paid && (t.from === uid || t.to === uid)).map((t) => ({ t, table })));
+  const count = { mymeets: meets.length, todo: todo.length, money: debts.length };
+  const today = taiwan(now);
   const monthStart = taiwanMidnight(today.year, today.month, 1);
   const month = spends.filter((s) => s.createdAt >= monthStart).reduce((sum, s) => sum + s.amount, 0);
 
@@ -37,21 +48,29 @@ export default function Solo({ user, uid, profile, part }) {
 
   return (
     <main className="page solo-space">
-      <nav className="back"><a href="#/">回大廳</a></nav>
-      <Counter />
-      <header className="who">
-        <Avatar person={profile} size={64} label={false} />
-        <div><h1>{profile.name}的一人桌</h1><p>{profile.diet || '沒有忌口'}</p></div>
-        <button className="btn" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? '收起' : '編輯角色'}</button>
-      </header>
-      {editing && tables && (
+      {tables?.map((t) => <TableFeed key={t.id} table={t} onData={(id, data) => setFeeds((old) => ({ ...old, [id]: data }))} />)}
+      <nav className="back"><a href={part ? '#/me' : '#/'}>{part ? '回一人桌' : '回大廳'}</a></nav>
+      {!part && (
+        <>
+          <Counter />
+          <header className="who">
+            <Avatar person={profile} size={64} label={false} />
+            <div><h1>{profile.name}的一人桌</h1><p>這裡的內容只有你看得到。</p></div>
+          </header>
+          <Menu groups={MY_GROUPS} link={(f) => `#/me/${f.id}`} badge={(f) => count[f.id]} />
+        </>
+      )}
+      {part === 'mymeets' && <MyMeets meets={meets} now={now} />}
+      {part === 'todo' && <MyTodo todo={todo} uid={uid} run={run} />}
+      {part === 'money' && <MyMoney debts={debts} uid={uid} />}
+      {part === 'pick' && <PickMeal key={wishes.length > 1} wishes={wishes} />}
+      {part === 'look' && tables && (
         <Slip title="我的角色">
           <CharacterForm initial={profile} button="儲存角色"
-            onSave={async (next) => { if (await run(() => saveProfile(uid, next, tables.map((t) => t.id)), '角色已更新')) setEditing(false); }} />
+            onSave={async (next) => { if (await run(() => saveProfile(uid, next, tables.map((t) => t.id)), '角色已更新')) location.hash = '#/me'; }} />
         </Slip>
       )}
-      <div className="tabs text" role="tablist">{PARTS.map(([id, name]) => <button key={id} role="tab" aria-selected={part === id} onClick={() => { location.hash = `#/me${id && `/${id}`}`; }}>{name}</button>)}</div>
-      {part === '' && <Slip title="我的花費" note={`本月 ${money(month)} 元`}>
+      {part === 'spend' && <Slip id="spend" title="我的花費" note={`本月 ${money(month)} 元`}>
         <form className="add two" onSubmit={add} noValidate>
           <label>項目<input value={name} maxLength={40} placeholder="例如：早餐" onChange={(e) => setName(e.target.value)} /></label>
           <label>金額<input value={amount} inputMode="numeric" onChange={(e) => setAmount(e.target.value.trim())} /></label>
@@ -67,7 +86,7 @@ export default function Solo({ user, uid, profile, part }) {
           ))}
         </ul>
       </Slip>}
-      {part === 'pocket' && <Slip title="口袋名單" note={wishes.length ? `${wishes.length} 家` : ''}>
+      {part === 'pocket' && <Slip id="pocket" title="口袋名單" note={wishes.length ? `${wishes.length} 家` : ''}>
         <AddLine label="想吃的店" button="放進口袋" empty="請輸入店名" maxLength={60} onAdd={(v) => run(() => addWish(uid, v))} />
         {!wishes.length && <Say look="clam">先存起來，之後在任何一桌都能直接提名。</Say>}
         <ul className="lines">

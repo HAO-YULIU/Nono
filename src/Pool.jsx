@@ -37,7 +37,7 @@ export function Pool({ table, people, bills, pool, uid, run }) {
   ].sort((a, b) => b.createdAt - a.createdAt);
   return (
     <>
-      <Slip title="公費錢包" note={`由${host.name}保管`} tone="yellow">
+      <Slip id="pool" title="公費錢包" note={`由${host.name}保管`} tone="yellow">
         <div className="jar"><Jar full={total > 0} /><p>目前剩下<b className="num">{money(total)} 元</b></p></div>
         <p className="muted">記帳時「誰先付」選公費，就會從這裡扣，不用再互相轉帳。</p>
         {pool.length > 0 && (
@@ -80,7 +80,7 @@ export function Food({ meets, uid }) {
   const wishes = useList(`users/${uid}/wishes`) || [];
   const shops = foodMap(meets);
   return (
-    <Slip title="美食清單" note={shops.length ? `去過 ${shops.length} 家` : ''}>
+    <Slip id="food" title="美食清單" note={shops.length ? `去過 ${shops.length} 家` : ''}>
       {!shops.length && <Say look="shrimp">聚會選好店、時間到了之後，去過的店會自動出現在這裡。</Say>}
       {shops.map((s) => (
         <article key={s.name} className="shop-card">

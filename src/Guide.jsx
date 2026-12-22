@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Figure } from './art.jsx';
-import { GROUPS } from './features.js';
+import { GROUPS, MY_GROUPS } from './features.js';
 import { Crew, Icon } from './scenes.jsx';
 
+const PAGES = [...GROUPS, { name: '自己用也可以', look: 'clam', intro: '在「一人桌」，只有你看得到。', items: MY_GROUPS.slice(0, 2).flatMap((g) => g.items) }];
 const KEY = 'kaizhuo-guide';
 // 瀏覽器不給存時，當作看過，才不會每次都跳出來
 export const seenGuide = () => { try { return !!localStorage.getItem(KEY); } catch { return true; } };
@@ -23,8 +24,8 @@ const JOIN = [
 export function Guide({ invited, done }) {
   const [step, setStep] = useState(0);
   const title = useRef();
-  const last = GROUPS.length + 1;
-  const group = GROUPS[step - 1];
+  const last = PAGES.length + 1;
+  const group = PAGES[step - 1];
   useEffect(() => { scrollTo(0, 0); if (step) title.current?.focus(); }, [step]);
   const finish = () => { markSeen(); done(); };
   return (

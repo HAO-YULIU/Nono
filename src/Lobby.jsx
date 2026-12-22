@@ -77,10 +77,11 @@ export default function Lobby({ uid, profile }) {
             <AddLine label="這一桌叫什麼？" button="開桌" empty="請輸入桌名" maxLength={40} placeholder="例如：大學室友" onAdd={create} />
           </section>
         )}
+        <p className="lead">一人桌是自己用的，圓桌是跟朋友一起用的。</p>
         <div className="tables">
           <a className="table-card solo" href="#/me" style={{ '--n': 0 }}>
             <RoundTable people={[profile]} seats={1}><strong>一人桌</strong><small>私人空間</small></RoundTable>
-            <span className="tag">花費與口袋名單</span>
+            <span className="tag">自己用的功能</span>
           </a>
           {tables?.map((t, i) => <TableCard key={t.id} table={t} uid={uid} index={i + 1} onOwe={report} />)}
           {free > 0 && (
