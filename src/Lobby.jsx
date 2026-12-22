@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Avatar, Lantern, RoundTable } from './art.jsx';
-import { Bulbs, Kitchen } from './scenes.jsx';
+import { Avatar, RoundTable } from './art.jsx';
+import { Scene, ThemePicker, useTheme } from './themes.jsx';
+import { clockText } from './time.js';
 import { countdown } from './logic.js';
-import { MAX_TABLES, createTable, peopleOf, setFreeUntil, useList, useMyTables } from './store.js';
+import { MAX_TABLES, createTable, peopleOf, saveTheme, setFreeUntil, useList, useMyTables } from './store.js';
 import { AddLine, dateText, money, useAction, useNow } from './ui.jsx';
-
-const MENU = ['三杯雞', '蛤蜊湯', '炒水蓮', '椒鹽蝦', '蔥爆牛', '炸豆腐', '鳳梨蝦球', '宮保雞丁'];
 
 /** 讀這一桌還沒還的轉帳，算出我的淨額，並回報給大廳加總。 */
 function TableCard({ table, uid, index, onOwe }) {
@@ -36,6 +35,8 @@ export default function Lobby({ uid, profile }) {
   const tables = useMyTables(uid);
   const [sums, setSums] = useState({});
   const [opening, setOpening] = useState(false);
+  const [decorating, setDecorating] = useState(false);
+  useTheme(profile.theme);
   const report = (id, value) => setSums((old) => ({ ...old, [id]: value }));
   const total = (key) => (tables || []).reduce((sum, t) => sum + (sums[t.id]?.[key] || 0), 0);
   const now = useNow();
@@ -49,24 +50,27 @@ export default function Lobby({ uid, profile }) {
     <main className="lobby">
       <header className="shop">
         <div className="awning" aria-hidden="true" />
-        <div className="wall">
-          <Bulbs />
-          <ul className="menu-wall" aria-hidden="true">{MENU.map((m) => <li key={m}>{m}</li>)}</ul>
-          <div className="lanterns"><Lantern text="熱" /><Lantern text="炒" /></div>
-          <h1 className="sign">開桌</h1>
+        <Scene theme={profile.theme} sign="開桌">
           <a className="me" href="#/me"><Avatar person={profile} size={58} label={false} /><span>{profile.name}</span></a>
           <div className="strips">
             <button className="strip" aria-expanded={opening} disabled={!free} onClick={() => setOpening(!opening)}>{tables && !free ? '客滿了' : '開新桌'}</button>
             <a className="strip" href="#/me">一人桌</a>
+            <button className="strip" aria-expanded={decorating} onClick={() => setDecorating(!decorating)}>換風格</button>
             <span className="strip plain">要付 {money(total('owe'))}</span>
             <span className="strip plain">可收 {money(total('due'))}</span>
           </div>
-          {tables?.length > 0 && <button className="free-switch" aria-pressed={amFree} onClick={toggleFree}><i />{amFree ? `有空到 ${new Date(freeUntil).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}，按一下關掉` : '我現在有空'}</button>}
+          {tables?.length > 0 && <button className="free-switch" aria-pressed={amFree} onClick={toggleFree}><i />{amFree ? `有空到 ${clockText(freeUntil)}，按一下關掉` : '我現在有空'}</button>}
           {tables && <p className="count">你的世界 {tables.length + 1}/{MAX_TABLES + 1}{!free && '，離開或收掉一桌才能再開'}</p>}
-        </div>
-        <Kitchen />
+        </Scene>
       </header>
       <div className="floor">
+        {decorating && (
+          <section className="slip open-form">
+            <h2>換大廳風格</h2>
+            <ThemePicker value={profile.theme} onPick={(theme) => run(() => saveTheme(uid, theme), '大廳換好了')} />
+            <p className="muted">只有你自己看得到。朋友群組的大廳，由桌長在那一桌布置。</p>
+          </section>
+        )}
         {opening && free > 0 && (
           <section className="slip open-form">
             <AddLine label="這一桌叫什麼？" button="開桌" empty="請輸入桌名" maxLength={40} placeholder="例如：大學室友" onAdd={create} />

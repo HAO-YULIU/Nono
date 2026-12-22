@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs,
-  onSnapshot, query, setDoc, updateDoc, where, writeBatch,
+  onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebase.js';
 import { summarize } from './pay.js';
@@ -67,7 +67,7 @@ async function freeSlot(uid) {
 export function saveProfile(uid, profile, tableIds = []) {
   const batch = writeBatch(db);
   const fields = profileFields(profile);
-  batch.set(at('users', uid), fields);
+  batch.set(at('users', uid), fields, { merge: true }); // 保留大廳風格
   for (const tid of tableIds) {
     batch.update(at('tables', tid), Object.fromEntries(
       Object.entries(fields).map(([key, value]) => [`people.${uid}.${key}`, value]),
@@ -77,14 +77,21 @@ export function saveProfile(uid, profile, tableIds = []) {
 }
 
 /** 帳號另外存，只有本人和正要付錢的人讀得到；角色上只放「可收哪幾種」。 */
-export function savePayout(uid, methods, tableIds) {
+export const addPayout = (uid, method, tableIds) => changePayout(uid, (list) => [...list, method], tableIds);
+export const removePayout = (uid, method, tableIds) => changePayout(uid, (list) => {
+  const i = list.findIndex((m) => m.label === method.label && m.account === method.account);
+  return list.filter((_, k) => k !== i);
+}, tableIds);
+
+/** 以資料庫的最新清單來改，不用畫面上的，才不會因為畫面還沒更新而蓋掉別筆帳號。 */
+const changePayout = (uid, change, tableIds) => runTransaction(db, async (tx) => {
+  const methods = change((await tx.get(at('payouts', uid))).data()?.methods || []);
   const pay = summarize(methods);
-  const batch = writeBatch(db);
-  batch.set(at('payouts', uid), { methods });
-  batch.update(at('users', uid), { pay });
-  tableIds.forEach((tid) => batch.update(at('tables', tid), { [`people.${uid}.pay`]: pay }));
-  return batch.commit();
-}
+  tx.set(at('payouts', uid), { methods });
+  tx.update(at('users', uid), { pay });
+  tableIds.forEach((tid) => tx.update(at('tables', tid), { [`people.${uid}.pay`]: pay }));
+  return methods;
+});
 
 /** 先登記「我因為哪一筆欠款要看」，安全規則確認屬實才會給帳號。 */
 export async function revealPayout(tid, transfer, me) {
@@ -103,7 +110,7 @@ export async function createTable(uid, profile, name) {
   const slot = await freeSlot(uid);
   const batch = writeBatch(db);
   batch.set(at('users', uid, 'worlds', slot), { tid });
-  batch.set(at('tables', tid), { name, hostId: uid, memberIds: [uid], people: { [uid]: seat(profile, slot) }, createdAt: Date.now() });
+  batch.set(at('tables', tid), { name, hostId: uid, memberIds: [uid], people: { [uid]: seat(profile, slot) }, off: [], theme: 'stirfry', createdAt: Date.now() });
   batch.set(at('invites', tid), { name, hostName: profile.name });
   await batch.commit();
   return tid;
@@ -128,6 +135,11 @@ export const addGuest = (tid, name) =>
   updateDoc(at('tables', tid), {
     [`people.${newId()}`]: seat({ name, look: 'beer', color: 'steel', photo: '', diet: '' }, ''),
   });
+
+export const saveTheme = (uid, theme) => updateDoc(at('users', uid), { theme });
+/** 桌長布置這一桌。 */
+export const setTableTheme = (tid, theme) => updateDoc(at('tables', tid), { theme });
+export const setFeature = (tid, id, on) => updateDoc(at('tables', tid), { off: on ? arrayRemove(id) : arrayUnion(id) });
 
 export function renameTable(tid, name) {
   const batch = writeBatch(db);

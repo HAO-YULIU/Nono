@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { allocate, balances, billShares, billTotal, groupOrders, lateMinutes, leaders, needsSettling, removeEater, settle, suggestPayer, validateBill, yearReview } from '../src/logic.js';
-import { POOL, billsCsv, birthdayIn, waitingFor, countdown, foodMap, gameRanking, poolStatus, voteClosed } from '../src/logic.js';
+import { POOL, billsCsv, birthdayIn, waitingFor, currentMeet, countdown, foodMap, gameRanking, poolStatus, voteClosed } from '../src/logic.js';
 import { DECKS, drawCard } from '../src/decks.js';
+import { clockText, fromInput, phaseOf, taiwan, taiwanMidnight } from '../src/time.js';
 import { makeMethod, mask, summarize } from '../src/pay.js';
 
 const ids = ['明', '華', '美', '傑'];
@@ -15,6 +16,8 @@ const food = {
   ],
 };
 const ktv = { name: 'KTV', payerId: '華', service: 0, discount: 0, items: [{ name: '包廂', amount: 1200, eaters: ids }] };
+
+const tw = (y, m, d, h = 0) => taiwanMidnight(y, m, d) + h * 3600000;
 
 test('Story 6：逐項分帳含服務費，合計剛好', () => {
   assert.deepEqual(billShares(food, ids), { 明: 253, 華: 253, 美: 143, 傑: 253 });
@@ -95,9 +98,9 @@ test('Story 14：點餐統計', () => {
 });
 
 test('Story 16：年度回顧', () => {
-  const at = new Date(2026, 11, 20, 18).getTime();
+  const at = tw(2026, 12, 20, 18);
   const meet = (id, place) => ({ id, createdAt: at, slotId: 's', slots: { s: at }, placeId: 'p', places: { p: { name: place } }, arrivals: { 傑: at + 12 * 60000, 華: at }, absent: id === 'b' ? { 美: true } : {} });
-  const old = { ...meet('c', '別家'), slots: { s: new Date(2025, 1, 1).getTime() } };
+  const old = { ...meet('c', '別家'), slots: { s: tw(2025, 2, 1) } };
   const r = yearReview([meet('a', '阿明熱炒'), meet('b', '阿明熱炒'), old], [{ ...food, meetId: 'a' }, { ...ktv, meetId: 'b' }, { ...ktv, meetId: 'c' }], 2026, { uid: '明', ids, now: at + 1 });
   assert.deepEqual(r.together, [['華', 2], ['傑', 2], ['美', 1]]);
   assert.deepEqual(r.advanced, [['華', 1200], ['明', 902]]);
@@ -126,7 +129,7 @@ test('公費：付款不算誰欠誰，每人剩餘加總等於餘額', () => {
 });
 
 test('倒數、截止、計分、題庫', () => {
-  const at = (d, h) => new Date(2026, 11, d, h).getTime();
+  const at = (d, h) => tw(2026, 12, d, h);
   assert.equal(countdown(at(25, 1), at(22, 23)), '還有 3 天');
   assert.equal(countdown(at(23, 1), at(22, 23)), '就在明天');
   assert.equal(countdown(at(22, 23), at(22, 20)), '就是今天');
@@ -144,7 +147,7 @@ test('美食清單：同一家店合併，還沒去的不算', () => {
 });
 
 test('生日、還沒回覆、匯出帳目', () => {
-  const now = new Date(2026, 11, 22, 23).getTime();
+  const now = tw(2026, 12, 22, 23);
   assert.equal(birthdayIn('', now), null);
   assert.equal(birthdayIn('12-22', now), 0);
   assert.equal(birthdayIn('12-25', now), 3);
@@ -156,4 +159,21 @@ test('生日、還沒回覆、匯出帳目', () => {
   assert.deepEqual(waitingFor({ ...meet, slotId: 's', placeId: 'p' }, people), []);
   const csv = billsCsv([{ ...food, name: '=1+1', meetId: 'a', createdAt: now }], [{ id: 'a', name: '吃,"飯"' }], people);
   assert.equal(csv, "日期,聚會,帳單,誰先付,總額,明,華,美,傑\r\n2026/12/22,\"吃,\"\"飯\"\"\",'=1+1,明,902,253,253,143,253");
+});
+
+test('台灣時間：不受裝置時區影響', () => {
+  assert.equal(fromInput('2026-12-22T18:05'), Date.UTC(2026, 11, 22, 10, 5));
+  assert.equal(clockText(Date.UTC(2026, 11, 22, 16, 5)), '00:05');
+  assert.deepEqual(taiwan(Date.UTC(2026, 11, 31, 16)), { year: 2027, month: 1, day: 1, hour: 0, minute: 0 });
+  assert.deepEqual([4.9, 5, 8.9, 9, 16.4, 16.5, 18.4, 18.5].map((h) => phaseOf(tw(2026, 12, 22, h))),
+    ['night', 'morning', 'morning', 'day', 'day', 'dusk', 'dusk', 'night']);
+});
+
+test('大廳選出目前的聚會', () => {
+  const m = (id, createdAt, at) => ({ id, createdAt, slotId: at ? 's' : '', slots: at ? { s: at } : {} });
+  const H = 3600000;
+  assert.equal(currentMeet([], 0), null);
+  assert.equal(currentMeet([m('舊', 1, 1), m('明天', 2, 100 * H + 24 * H), m('剛開始', 3, 98 * H), m('沒定', 9)], 100 * H).id, '剛開始');
+  assert.equal(currentMeet([m('舊', 1, 1), m('沒定', 2)], 100 * H).id, '沒定');
+  assert.equal(currentMeet([m('舊', 1, 1), m('次舊', 2, 2)], 100 * H).id, '次舊');
 });

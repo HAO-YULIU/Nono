@@ -24,7 +24,7 @@ const T = `table${run}`;
 const open = (u, tid, slot, extra) => {
   const b = u.batch();
   b.set(u.at('users', u.uid, 'worlds', slot), { tid });
-  b.set(u.at('tables', tid), { name: '桌', hostId: u.uid, memberIds: [u.uid], people: { [u.uid]: person(slot, extra) }, createdAt: 1 });
+  b.set(u.at('tables', tid), { name: '桌', hostId: u.uid, memberIds: [u.uid], people: { [u.uid]: person(slot, extra) }, off: [], theme: 'stirfry', createdAt: 1 });
   b.set(u.at('invites', tid), { name: '桌', hostName: '小明' });
   return b.commit();
 };
@@ -99,6 +99,11 @@ test('投票只能投自己的；時間地點由發起人決定', async () => {
   await deny(updateDoc(friend.at('tables', T, 'meets', 'm2'), { name: '改名' }));
   await deny(updateDoc(friend.at('tables', T), { name: '改名' }));
   await deny(updateDoc(friend.at('invites', T), { name: '改名' }));
+  await deny(updateDoc(friend.at('tables', T), { theme: 'beach' }));
+  await allow(updateDoc(host.at('tables', T), { theme: 'beach', off: ['pool'] }));
+  await deny(updateDoc(host.at('tables', T), { off: 'pool' }));
+  await allow(updateDoc(host.at('users', host.uid), { theme: 'camp' }));
+  await deny(updateDoc(friend.at('users', host.uid), { theme: 'camp' }));
   await allow(updateDoc(host.at('tables', T), { name: '新桌名' }));
   await allow(updateDoc(host.at('invites', T), { name: '新桌名' }));
   await deny(deleteDoc(friend.at('tables', T, 'meets', 'm2')));

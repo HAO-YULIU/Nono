@@ -4,9 +4,10 @@ import { logout } from './auth.js';
 import { BindEmail, CharacterForm } from './Character.jsx';
 import { PayoutEditor } from './Payout.jsx';
 import { Counter, Say } from './scenes.jsx';
+import { taiwan, taiwanMidnight } from './time.js';
 import { mapUrl } from './logic.js';
 import { addSpend, addWish, removeOwn, saveProfile, useList, useMyTables } from './store.js';
-import { AddLine, Slip, dateText, money, useAction } from './ui.jsx';
+import { AddLine, Slip, dateText, money, useAction, useNow } from './ui.jsx';
 
 export default function Solo({ user, uid, profile }) {
   const run = useAction();
@@ -19,8 +20,8 @@ export default function Solo({ user, uid, profile }) {
   const [error, setError] = useState('');
   // 個人空間用自己的深夜配色
   useEffect(() => { document.body.classList.add('night'); return () => document.body.classList.remove('night'); }, []);
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const today = taiwan(useNow());
+  const monthStart = taiwanMidnight(today.year, today.month, 1);
   const month = spends.filter((s) => s.createdAt >= monthStart).reduce((sum, s) => sum + s.amount, 0);
 
   const add = async (e) => {

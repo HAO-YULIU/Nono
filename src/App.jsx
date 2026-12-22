@@ -6,11 +6,12 @@ import Meet from './Meet.jsx';
 import Solo from './Solo.jsx';
 import Table from './Table.jsx';
 import { useDocument } from './store.js';
-import { Loading, Toast } from './ui.jsx';
+import { phaseOf } from './time.js';
+import { Loading, Toast, useNow } from './ui.jsx';
 
 const readRoute = () => {
-  const [, page = '', tid = '', , mid = ''] = location.hash.split('/');
-  return { page, tid, mid };
+  const [, page = '', tid = '', view = '', mid = '', tab = ''] = location.hash.split('/');
+  return { page, tid, view, mid: view === 'm' ? mid : '', tab };
 };
 
 export default function App() {
@@ -24,6 +25,9 @@ export default function App() {
     timer.current = setTimeout(() => setMessage(''), 3500);
   }, []);
   useEffect(() => watchUser(setUser), []);
+  // 整個畫面跟著台灣現在的時間換日夜
+  const phase = phaseOf(useNow());
+  useEffect(() => { document.documentElement.dataset.phase = phase; }, [phase]);
   useEffect(() => {
     const onHash = () => { setRoute(readRoute()); scrollTo(0, 0); };
     addEventListener('hashchange', onHash);
@@ -53,8 +57,8 @@ function Inside({ route, ...props }) {
   useEffect(() => scrollTo(0, 0), []); // 角色表單很長，進門後要回到最上面
   if (route.page === 't' && route.tid) {
     return route.mid
-      ? <Meet key={route.mid} {...props} tid={route.tid} mid={route.mid} />
-      : <Table key={route.tid} {...props} tid={route.tid} />;
+      ? <Meet key={route.mid} {...props} tid={route.tid} mid={route.mid} startTab={route.tab} />
+      : <Table key={route.tid} {...props} tid={route.tid} view={route.view} />;
   }
   return route.page === 'me' ? <Solo {...props} /> : <Lobby {...props} />;
 }

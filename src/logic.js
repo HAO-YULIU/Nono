@@ -1,4 +1,5 @@
 // 分帳與結算的純計算，不碰資料庫，方便測試。金額一律是整數元。
+import { dayNumber, taiwan, taiwanMidnight } from './time.js';
 
 /** 把 total 依 weights 比例分成整數；餘數先給小數最大的人，同分依順序。 */
 export function allocate(total, weights) {
@@ -130,7 +131,7 @@ export const meetTime = (meet) => meet.slots[meet.slotId] ?? meet.createdAt;
 
 /** 某一年的回顧。 */
 export function yearReview(meets, bills, year, { uid = '', ids = [], now = Date.now() } = {}) {
-  const mine = meets.filter((m) => new Date(meetTime(m)).getFullYear() === year);
+  const mine = meets.filter((m) => taiwan(meetTime(m)).year === year);
   const meetIds = new Set(mine.map((m) => m.id));
   const spent = bills.filter((b) => meetIds.has(b.meetId)).reduce((sum, b) => sum + billTotal(b), 0);
   const visits = {};
@@ -154,8 +155,7 @@ export function yearReview(meets, bills, year, { uid = '', ids = [], now = Date.
 
 /** 距離聚會還有幾天，以日曆日計算。 */
 export function countdown(at, now = Date.now()) {
-  const day = (ms) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000; };
-  const days = day(at) - day(now);
+  const days = dayNumber(at) - dayNumber(now);
   if (days < 0 || at < now) return '';
   return days === 0 ? '就是今天' : days === 1 ? '就在明天' : `還有 ${days} 天`;
 }
@@ -191,10 +191,9 @@ export function foodMap(meets, now = Date.now()) {
 export function birthdayIn(birthday, now = Date.now()) {
   if (!birthday) return null;
   const [month, day] = birthday.split('-').map(Number);
-  const d = new Date(now);
-  const today = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-  const next = Date.UTC(d.getFullYear(), month - 1, day);
-  return ((next >= today ? next : Date.UTC(d.getFullYear() + 1, month - 1, day)) - today) / 86400000;
+  const { year } = taiwan(now);
+  const daysTo = (y) => dayNumber(taiwanMidnight(y, month, day)) - dayNumber(now);
+  return daysTo(year) >= 0 ? daysTo(year) : daysTo(year + 1);
 }
 
 /** 還沒回覆的人：時間沒定就看有沒有勾時段，地點沒定就看有沒有投票。 */
@@ -215,12 +214,19 @@ export function billsCsv(bills, meets, people) {
   };
   const rows = [['日期', '聚會', '帳單', '誰先付', '總額', ...people.map((p) => p.name)]];
   for (const bill of bills) {
-    const d = new Date(bill.createdAt);
+    const d = taiwan(bill.createdAt);
     const shares = billShares(bill, ids);
     rows.push([
-      `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`, meets.find((m) => m.id === bill.meetId)?.name || '',
+      `${d.year}/${d.month}/${d.day}`, meets.find((m) => m.id === bill.meetId)?.name || '',
       bill.name, nameOf(bill.payerId), billTotal(bill), ...ids.map((id) => shares[id] || 0),
     ]);
   }
   return rows.map((row) => row.map(cell).join(',')).join('\r\n');
+}
+
+/** 大廳要帶人進哪一場聚會：最近要開始或 12 小時內剛開始的；沒有就挑還在約的，再來是最新的一場。 */
+export function currentMeet(meets, now = Date.now()) {
+  const dated = meets.filter((m) => m.slotId && meetTime(m) > now - 12 * 3600000).sort((a, b) => meetTime(a) - meetTime(b));
+  const latest = [...meets].sort((a, b) => b.createdAt - a.createdAt);
+  return dated[0] || latest.find((m) => !m.slotId) || latest[0] || null;
 }

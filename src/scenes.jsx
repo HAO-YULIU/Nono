@@ -2,7 +2,7 @@
 import { Figure, LOOKS } from './art.jsx';
 
 const INK = '#1F2A44';
-const Line = ({ children, w = 2.5 }) => <g stroke={INK} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">{children}</g>;
+export const Line = ({ children, w = 2.5 }) => <g stroke={INK} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">{children}</g>;
 
 /** 小燈泡串 */
 export const Bulbs = () => (
@@ -21,13 +21,13 @@ export const Bulbs = () => (
   </svg>
 );
 
-const Bottle = ({ x, y, color = '#2E7D4F', label = '#FFF6D6' }) => (
+export const Bottle = ({ x, y, color = '#2E7D4F', label = '#FFF6D6' }) => (
   <g transform={`translate(${x} ${y})`} strokeWidth="1.8">
     <path d="M4 0h6v9q5 4 5 9v20H-1V18q0-5 5-9z" fill={color} /><rect x="-1" y="20" width="16" height="11" fill={label} /><rect x="3.5" y="-3" width="7" height="4" rx="1" fill="#E8B23A" />
   </g>
 );
 
-const Steam = ({ x, y }) => (
+export const Steam = ({ x, y }) => (
   <g transform={`translate(${x} ${y})`} fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round">
     {[0, 18, 36].map((dx, i) => <path key={dx} className="steam" style={{ '--i': i }} d={`M${dx} 0q-9-10 0-20t0-20`} />)}
   </g>
@@ -35,7 +35,7 @@ const Steam = ({ x, y }) => (
 
 /** 大廳的料理檯：左邊海鮮冰檯、中間爆炒、右邊啤酒冰箱。 */
 export const Kitchen = () => (
-  <div className="kitchen" aria-hidden="true"><svg viewBox="0 0 760 170">
+  <>
     <Line>
       {/* 吊掛鍋具 */}
       <path d="M250 14H510" strokeWidth="5" />
@@ -68,7 +68,7 @@ export const Kitchen = () => (
     <text x="144" y="158" textAnchor="middle" fontSize="17" fontFamily="Huninn, sans-serif" fill="#FFF6D6">現撈海鮮</text>
     <text x="617" y="37" textAnchor="middle" fontSize="16" fontFamily="Huninn, sans-serif" fill="#FFF6D6">冰透啤酒</text>
     <Steam x={360} y={56} />
-  </svg></div>
+  </>
 );
 
 /** 入口：六個角色排排站在吧台後 */
@@ -134,6 +134,13 @@ Object.assign(ICONS, {
   eat: <path d="M7 3v8M4 3v5q0 3 3 3t3-3V3M7 11v10M17 3q-4 3-3 10h3zM17 3v18" />,
   sing: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11q0 7 7 7t7-7M12 18v3" /></>,
   trip: <><path d="M4 8h16v11H4zM9 8V5h6v3" /><path d="M4 13h16" /></>,
+});
+Object.assign(ICONS, {
+  arrivals: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2.5" /></>,
+  orders: ICONS.day,
+  chores: <><path d="M4 6l2 2 3-4M4 13l2 2 3-4M4 20l2 1 3-4" /><path d="M13 6h7M13 13h7M13 20h7" /></>,
+  ice: <><path d="M4 5h16v11h-9l-5 4v-4H4z" /><path d="M10 8.5q2-2 3.5 0t-1.5 3M12 13.500h.01" /></>,
+  games: <><rect x="3" y="12" width="5.5" height="8" /><rect x="9.5" y="6" width="5" height="14" /><rect x="15.5" y="14" width="5.5" height="6" /></>,
 });
 ICONS.game = ICONS.play;
 ICONS.plan = ICONS.meets;

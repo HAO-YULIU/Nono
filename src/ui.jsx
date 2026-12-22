@@ -70,7 +70,7 @@ export function AddLine({ label, button, empty, type = 'text', maxLength, placeh
 export const Loading = () => <p className="loading">上菜中…</p>;
 export const money = (n) => n.toLocaleString('zh-TW');
 export const dateText = (ms) => new Intl.DateTimeFormat('zh-TW', {
-  month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Taipei',
 }).format(ms);
 /** 改名：用瀏覽器內建的輸入框，空白或取消就不改。 */
 export const askName = (label, current, max) => {

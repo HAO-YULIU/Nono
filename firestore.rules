@@ -21,7 +21,8 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if signedIn() && uid() == userId;
       allow create, update: if signedIn() && uid() == userId
-        && request.resource.data.keys().hasOnly(['name', 'look', 'color', 'photo', 'diet', 'pay', 'birthday'])
+        && request.resource.data.keys().hasOnly(['name', 'look', 'color', 'photo', 'diet', 'pay', 'birthday', 'theme'])
+        && text(request.resource.data.get('theme', 'stirfry'), 20)
         && validPerson(request.resource.data);
 
       match /spends/{id} {
@@ -91,12 +92,17 @@ service cloud.firestore {
         return me().slot in ['1', '2', '3', '4']
           && getAfter(/databases/$(database)/documents/users/$(uid())/worlds/$(me().slot)).data.tid == tid;
       }
+      // 大廳風格和關掉的功能。
+      function validLook() {
+        return request.resource.data.off is list && request.resource.data.off.size() <= 10 && text(request.resource.data.theme, 20);
+      }
       function peopleChanged() { return request.resource.data.people.diff(resource.data.people).affectedKeys(); }
       function peopleAdded() { return request.resource.data.people.diff(resource.data.people).addedKeys(); }
 
       allow read: if signedIn() && uid() in resource.data.memberIds;
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['name', 'hostId', 'memberIds', 'people', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'hostId', 'memberIds', 'people', 'off', 'theme', 'createdAt'])
+        && validLook()
         && text(request.resource.data.name, 40)
         && request.resource.data.hostId == uid()
         && request.resource.data.memberIds == [uid()]
@@ -122,6 +128,8 @@ service cloud.firestore {
           && me().slot == resource.data.people[uid()].slot)
         // 桌長改桌名。
         || (uid() == resource.data.hostId && changed().hasOnly(['name']) && text(request.resource.data.name, 40))
+        // 桌長布置大廳、開關功能。
+        || (uid() == resource.data.hostId && changed().hasOnly(['off', 'theme']) && validLook())
         // 桌長代加沒用網頁的朋友：只能新增，不能改別人。
         || (uid() == resource.data.hostId
           && changed().hasOnly(['people'])

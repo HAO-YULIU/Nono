@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BANKS, MAX_METHODS, WALLETS, makeMethod, mask } from './pay.js';
-import { revealPayout, savePayout, useDocument, useList } from './store.js';
+import { addPayout, removePayout, revealPayout, useDocument, useList } from './store.js';
 import { Slip, dateText, useAction } from './ui.jsx';
 
 /** 一人桌裡管理自己的收款方式。 */
@@ -11,13 +11,14 @@ export function PayoutEditor({ uid, tableIds }) {
   const [form, setForm] = useState({ kind: 'bank', bank: '', account: '' });
   const [error, setError] = useState('');
   const [shown, setShown] = useState(false);
-  const methods = saved?.methods || [];
+  const [latest, setLatest] = useState(null); // 剛存好的清單，比監聽到的更可靠
+  const methods = latest || saved?.methods || [];
   const set = (patch) => { setForm({ ...form, ...patch }); setError(''); };
   const add = async (e) => {
     e.preventDefault();
     const { method, error: problem } = makeMethod(form);
     if (problem) return setError(problem);
-    if (await run(() => savePayout(uid, [...methods, method], tableIds), '已加入收款方式')) setForm((f) => (f === form ? { ...f, account: '' } : f)); // 存檔期間又改了就不清
+    if (await run(async () => setLatest(await addPayout(uid, method, tableIds)), '已加入收款方式')) setForm((f) => (f === form ? { ...f, account: '' } : f)); // 存檔期間又改了就不清
   };
   return (
     <Slip title="我的收款方式" note={methods.length ? `${methods.length} 種` : ''}>
@@ -25,7 +26,7 @@ export function PayoutEditor({ uid, tableIds }) {
       <ul className="lines">
         {methods.map((m, i) => (
           <li key={i}><span className="grow">{m.label}{m.account && <small className="num">{shown ? m.account : mask(m.account)}</small>}</span>
-            <button className="link" aria-label={`刪除 ${m.label}`} onClick={() => run(() => savePayout(uid, methods.filter((_, k) => k !== i), tableIds))}>刪除</button></li>
+            <button className="link" aria-label={`刪除 ${m.label}`} onClick={() => run(async () => setLatest(await removePayout(uid, m, tableIds)), '已刪除')}>刪除</button></li>
         ))}
       </ul>
       {methods.some((m) => m.account) && <button className="link" onClick={() => setShown(!shown)}>{shown ? '隱藏帳號' : '顯示帳號'}</button>}

@@ -5,11 +5,14 @@ import { BillForm, BillSlip } from './Bill.jsx';
 import { Games, Icebreaker, Rating } from './Play.jsx';
 import { countdown, groupOrders, voteClosed, waitingFor, lateMinutes, leaders, mapUrl } from './logic.js';
 import { meetActions, peopleOf, repeatMeet, useDocument, useList } from './store.js';
+import { isOn } from './features.js';
+import { fromInput, taiwan } from './time.js';
+import { useTheme } from './themes.jsx';
 import { AddLine, Check, askName, Loading, Slip, dateText, useAction, useNow } from './ui.jsx';
 
 const TABS = [['plan', '約好'], ['bills', '記帳'], ['day', '當天'], ['play', '玩樂']];
 
-export default function Meet({ tid, mid, uid }) {
+export default function Meet({ tid, mid, uid, startTab }) {
   const table = useDocument(`tables/${tid}`);
   const meet = useDocument(`tables/${tid}/meets/${mid}`);
   const bills = useList(`tables/${tid}/bills`);
@@ -17,7 +20,8 @@ export default function Meet({ tid, mid, uid }) {
   const pool = useList(`tables/${tid}/pool`);
   const run = useAction();
   const now = useNow();
-  const [tab, setTab] = useState('plan');
+  const [tab, setTab] = useState(startTab || 'plan');
+  useTheme(table?.theme);
   if (table === null || meet === null) {
     return <main className="page"><Slip title="找不到這次聚會"><p>聚會可能已經取消，或你還沒入座。</p><a className="btn" href={`#/t/${tid}`}>回到這一桌</a></Slip></main>;
   }
@@ -28,6 +32,8 @@ export default function Meet({ tid, mid, uid }) {
   const canManage = meet.by === uid || table.hostId === uid;
   const mine = bills.filter((b) => b.meetId === mid);
   const closed = voteClosed(meet, now);
+  const on = (id) => isOn(table, id);
+  const tabs = TABS.filter(([id]) => (id === 'day' ? ['arrivals', 'orders', 'chores', 'food'].some(on) : id !== 'play' || on('ice') || on('games')));
   const props = { table, meet, people, uid, act, run, canManage, closed };
   const rename = () => {
     const name = askName('聚會名稱', meet.name, 40);
@@ -42,7 +48,7 @@ export default function Meet({ tid, mid, uid }) {
   };
   return (
     <main className="page">
-      <nav className="back"><a href={`#/t/${tid}`}>回到{table.name}</a></nav>
+      <nav className="back"><a href={`#/t/${tid}`}>回到{table.name}大廳</a></nav>
       <header className="meet-head">
         <DateBlock ms={meet.slots[meet.slotId]} />
         <div className="grow">
@@ -53,12 +59,12 @@ export default function Meet({ tid, mid, uid }) {
       </header>
       <Info {...props} />
       <div className="tabs" role="tablist">
-        {TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}><Icon name={id} />{name}</button>)}
+        {tabs.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}><Icon name={id} />{name}</button>)}
       </div>
       {tab === 'plan' && <><Deadline {...props} /><Time {...props} /><Places {...props} /></>}
       {tab === 'bills' && <Bills {...props} bills={mine} allBills={bills} transfers={transfers} pool={pool} />}
-      {tab === 'day' && <><Arrivals {...props} /><Orders {...props} /><Chores {...props} /><Rating {...props} /></>}
-      {tab === 'play' && <><Icebreaker {...props} /><Games {...props} /></>}
+      {tab === 'day' && <>{on('arrivals') && <Arrivals {...props} />}{on('orders') && <Orders {...props} />}{on('chores') && <Chores {...props} />}{on('food') && <Rating {...props} />}</>}
+      {tab === 'play' && <>{on('ice') && <Icebreaker {...props} />}{on('games') && <Games {...props} />}</>}
       <div className="row links middle">
         <button className="link" onClick={again}>再揪一次</button>
         {canManage && <button className="link" onClick={rename}>修改聚會名稱</button>}
@@ -69,8 +75,8 @@ export default function Meet({ tid, mid, uid }) {
 }
 
 const DateBlock = ({ ms }) => {
-  const d = ms && new Date(ms);
-  return <div className="date-block" aria-hidden="true"><span>{d ? `${d.getMonth() + 1}月` : '日期'}</span><b>{d ? d.getDate() : '？'}</b></div>;
+  const d = ms && taiwan(ms);
+  return <div className="date-block" aria-hidden="true"><span>{d ? `${d.month}月` : '日期'}</span><b>{d ? d.day : '？'}</b></div>;
 };
 
 /** 備註、還沒回覆的人，以及可以貼到 LINE 的文字。 */
@@ -124,7 +130,7 @@ function Deadline({ meet, act, run, canManage, closed }) {
       {canManage && (
         <details key={meet.deadline}><summary>{meet.deadline ? '更改' : '設定截止時間'}</summary>
           <AddLine label="截止時間" button="設定" empty="請選日期和時間" type="datetime-local"
-            onAdd={(v) => run(() => act.setDeadline(new Date(v).getTime()), '截止時間設好了')} />
+            onAdd={(v) => run(() => act.setDeadline(fromInput(v)), '截止時間設好了')} />
           {meet.deadline > 0 && <button className="link" onClick={() => run(() => act.setDeadline(0), '已取消截止')}>取消截止，繼續投票</button>}
         </details>
       )}
@@ -156,7 +162,7 @@ function Time({ meet, people, uid, act, run, canManage, closed }) {
       </ul>
       {canManage && (
         <AddLine label="候選時段" button="加時段" empty="請選日期和時間" type="datetime-local"
-          onAdd={(v) => run(() => act.addSlot(new Date(v).getTime()))} />
+          onAdd={(v) => run(() => act.addSlot(fromInput(v)))} />
       )}
     </Slip>
   );
@@ -271,7 +277,7 @@ function Bills({ table, meet, people, uid, act, run, bills, allBills, transfers,
       {editing === 'new'
         ? <BillForm {...form} />
         : <button className="btn primary wide" onClick={() => setEditing('new')}>新增帳單</button>}
-      {bills.length > 0 && <a className="link center" href={`#/t/${table.id}`}>帳記完了，回這桌的「結帳」結算</a>}
+      {bills.length > 0 && <a className="link center" href={`#/t/${table.id}/settle`}>帳記完了，回這桌的「結帳」結算</a>}
     </>
   );
 }

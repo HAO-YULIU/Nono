@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import { TABLE_FEATURES, isOn } from './features.js';
+import { Hall } from './Hall.jsx';
+import { useTheme } from './themes.jsx';
+import { taiwan } from './time.js';
 import { Avatar, RoundTable, Stamp } from './art.jsx';
-import { Bulbs, Dishes, Icon, Say } from './scenes.jsx';
+import { Icon, Say } from './scenes.jsx';
 import { PayoutReveal } from './Payout.jsx';
 import { balances, billsCsv, birthdayIn, billTotal, poolStatus, meetTime, needsSettling, yearReview } from './logic.js';
 import { TEMPLATES } from './decks.js';
@@ -48,23 +52,21 @@ function Invite({ table }) {
   );
 }
 
-const TABS = [['meets', '聚會'], ['settle', '結帳'], ['pool', '公費'], ['food', '美食'], ['review', '回顧']];
-
-export default function Table({ tid, uid, profile }) {
+export default function Table({ tid, uid, profile, view }) {
   const run = useAction();
   const [round, setRound] = useState(0);
-  return <Door key={round} tid={tid} uid={uid} profile={profile} run={run} onJoined={() => setRound(round + 1)} />;
+  return <Door key={round} tid={tid} uid={uid} profile={profile} run={run} view={view} onJoined={() => setRound(round + 1)} />;
 }
 
 /** 還沒入座時讀取會被拒、訂閱中止；入座後換 key 重新訂閱。 */
-function Door({ tid, uid, profile, run, onJoined }) {
+function Door({ tid, uid, profile, run, view, onJoined }) {
   const table = useDocument(`tables/${tid}`);
   if (table === undefined) return <Loading />;
   if (table === null) return <Join tid={tid} uid={uid} profile={profile} onJoined={onJoined} />;
-  return <Seated table={table} uid={uid} run={run} />;
+  return <Seated table={table} uid={uid} run={run} view={view} />;
 }
 
-function Seated({ table, uid, run }) {
+function Seated({ table, uid, run, view }) {
   const tid = table.id;
   const people = peopleOf(table);
   const here = people.filter((p) => !p.gone);
@@ -73,7 +75,8 @@ function Seated({ table, uid, run }) {
   const transfers = useList(`tables/${tid}/transfers`);
   const pool = useList(`tables/${tid}/pool`);
   const now = useNow();
-  const [tab, setTab] = useState('meets');
+  const [decorating, setDecorating] = useState(false);
+  useTheme(table.theme);
   const [inviting, setInviting] = useState(here.length === 1);
   const isHost = table.hostId === uid;
   if (!meets || !bills || !transfers || !pool) return <Loading />;
@@ -89,31 +92,36 @@ function Seated({ table, uid, run }) {
     if (confirm(`確定離開「${table.name}」？之後要用邀請連結才能回來。`)) run(async () => { await leaveTable(table, uid); location.hash = '#/'; }, '已離開');
   };
 
-  return (
-    <main className="page">
-      <nav className="back"><a href="#/">回大廳</a></nav>
-      <header className="table-head room">
-        <Bulbs />
-        <RoundTable people={here} className="big" top={<Dishes />}><strong>{table.name}</strong><small>{here.length} 人</small></RoundTable>
-        <ul className="people">
-          {here.map((p) => <li key={p.id}><Avatar person={p} size={34} label={false} />{p.name}{p.id === table.hostId && <small>桌長</small>}</li>)}
-        </ul>
-        <button className="btn" aria-expanded={inviting} onClick={() => setInviting(!inviting)}>{inviting ? '收起邀請' : '邀朋友入座'}</button>
-      </header>
+  const tabs = TABLE_FEATURES.filter((f) => isOn(table, f.id));
+  if (tabs.some((f) => f.id === view)) {
+    return (
+      <main className="page">
+        <nav className="back"><a href={`#/t/${tid}`}>回到{table.name}大廳</a></nav>
+        <div className="tabs" role="tablist">
+          {tabs.map((f) => <button key={f.id} role="tab" aria-selected={view === f.id} onClick={() => { location.hash = `#/t/${tid}/${f.id}`; }}><Icon name={f.id} />{f.name}</button>)}
+        </div>
+        {view === 'meets' && <Meets {...props} />}
+        {view === 'pool' && <Pool {...props} />}
+        {view === 'food' && <Food {...props} />}
+        {view === 'settle' && <Settle {...props} />}
+        {view === 'review' && <Review {...props} />}
+      </main>
+    );
+  }
+  const notices = (
+    <>
       {around.length > 0 && <section className="around"><p><b>現在有空</b>{around.map((p) => p.name).join('、')}</p><button className="btn" onClick={quick}>臨時揪一下</button></section>}
       {birthdays.map(({ p, days }) => (
         <section key={p.id} className="around party"><p><b>{days ? `${days} 天後` : '今天'}</b>{p.name}生日（{p.birthday.split('-').map(Number).join('/')}）</p>
           {p.id !== uid && <button className="btn" onClick={() => celebrate(p)}>揪大家慶生</button>}</section>
       ))}
       {inviting && <Invite table={table} />}
-      <div className="tabs" role="tablist">
-        {TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}><Icon name={id} />{name}</button>)}
-      </div>
-      {tab === 'meets' && <Meets {...props} />}
-      {tab === 'pool' && <Pool {...props} />}
-      {tab === 'food' && <Food {...props} />}
-      {tab === 'settle' && <Settle {...props} />}
-      {tab === 'review' && <Review {...props} />}
+    </>
+  );
+  return (
+    <main className="page">
+      <nav className="back"><a href="#/">回我的大廳</a></nav>
+      <Hall {...props} notices={notices} inviting={inviting} onInvite={() => setInviting(!inviting)} decorating={decorating} onDecorate={() => setDecorating(!decorating)} />
       {isHost && (
         <details className="slip manage">
           <summary>桌長設定</summary>
@@ -146,7 +154,7 @@ function Meets({ table, uid, meets, bills, run }) {
   const create = (e) => {
     e.preventDefault();
     if (!name.trim()) return setError('請輸入聚會名稱');
-    run(async () => { location.hash = `#/t/${table.id}/m/${await createMeet(table.id, uid, name.trim(), kind?.chores)}`; });
+    run(async () => { location.hash = `#/t/${table.id}/m/${await createMeet(table.id, uid, name.trim(), isOn(table, 'chores') ? kind?.chores : [])}`; });
   };
   return (
     <>
@@ -155,7 +163,7 @@ function Meets({ table, uid, meets, bills, run }) {
           <div className="templates" role="group" aria-label="聚會範本">
             {TEMPLATES.map((t) => <button key={t.id} type="button" aria-pressed={kind?.id === t.id} onClick={() => pick(t)}><Icon name={t.id} />{t.name}</button>)}
           </div>
-          {kind && <p className="muted">會先列好分工：{kind.chores.join('、')}</p>}
+          {kind && isOn(table, 'chores') && <p className="muted">會先列好分工：{kind.chores.join('、')}</p>}
           <div className="add">
             <label>這次要做什麼？<input value={name} maxLength={40} placeholder="例如：期末考完熱炒" onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
             <button className="btn">發起</button>
@@ -184,7 +192,7 @@ function Settle({ table, uid, people, meets, bills, transfers, run }) {
   const stale = needsSettling(bills, transfers, ids);
   const unpaid = transfers.filter((t) => !t.paid);
   const left = unpaid.reduce((sum, t) => sum + t.amount, 0);
-  const remind = (t) => `「${table.name}」的帳算好了，${person(t.from).name}要付給${person(t.to).name} ${money(t.amount)} 元，有空再轉就好，謝謝！${person(t.to).pay ? `\n可以收：${person(t.to).pay}。到「結帳」按「我要付錢」就看得到帳號：${location.origin}${location.pathname}#/t/${table.id}` : ''}`;
+  const remind = (t) => `「${table.name}」的帳算好了，${person(t.from).name}要付給${person(t.to).name} ${money(t.amount)} 元，有空再轉就好，謝謝！${person(t.to).pay ? `\n可以收：${person(t.to).pay}。到「結帳」按「我要付錢」就看得到帳號：${location.origin}${location.pathname}#/t/${table.id}/settle` : ''}`;
   const exportCsv = () => {
     // 開頭加 BOM，Excel 才會用 UTF-8 顯示中文
     const url = URL.createObjectURL(new Blob(['\ufeff', billsCsv(bills, meets, people)], { type: 'text/csv;charset=utf-8' }));
@@ -227,8 +235,8 @@ function Settle({ table, uid, people, meets, bills, transfers, run }) {
   );
 }
 
-function Review({ people, meets, bills, uid }) {
-  const year = new Date().getFullYear();
+function Review({ table, people, meets, bills, uid }) {
+  const { year } = taiwan(useNow());
   const r = yearReview(meets, bills, year, { uid, ids: people.map((p) => p.id) });
   const best = r.together.filter(([, n]) => n === r.together[0][1]).map(([id]) => people.find((p) => p.id === id));
   const payer = r.advanced[0] && people.find((p) => p.id === r.advanced[0][0]);
@@ -244,14 +252,14 @@ function Review({ people, meets, bills, uid }) {
         <div className="full"><dt>你最常跟誰出門</dt><dd>{best.length ? <span className="best-friends">{best.slice(0, 4).map((p) => <Avatar key={p.id} person={p} size={46} label={false} />)}<span>{best.slice(0, 4).map((p) => p.name).join('、')}<small> 一起 {r.together[0][1]} 次</small></span></span> : <small>聚會結束後就會出現</small>}</dd></div>
         {payer && <div className="full"><dt>墊錢王</dt><dd>{payer.name}<small> 先付了 {money(r.advanced[0][1])} 元</small></dd></div>}
       </dl>
-      <h3>遲到排行</h3>
+      {isOn(table, 'arrivals') && <><h3>遲到排行</h3>
       {!r.late.length && <p>還沒有到場紀錄。聚會當天記得按「我到了」。</p>}
       <ol>
         {r.late.map(([id, minutes], i) => person(id) && (
           <li key={id}><b>{i + 1}</b><Avatar person={person(id)} size={40} label={false} /><span className="grow">{person(id).name}</span>
             <span>{minutes ? `遲到 ${minutes} 分鐘` : '每次準時'}</span></li>
         ))}
-      </ol>
+      </ol></>}
     </section>
   );
 }
