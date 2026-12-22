@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Figure } from './art.jsx';
-import { GROUPS, MY_GROUPS } from './features.js';
+import { COUPLE_OPEN, GROUPS, LOVE_GROUPS, MY_GROUPS } from './features.js';
 import { Gathering, Icon } from './scenes.jsx';
 
-const PAGES = [...GROUPS, { name: '自己用也可以', look: 'clam', intro: '在「一人桌」，只有你看得到。', items: MY_GROUPS.slice(0, 2).flatMap((g) => g.items) }];
+const PAGES = [...GROUPS, { name: '自己用也可以', look: 'clam', intro: '在「一人桌」，只有你看得到。', items: MY_GROUPS.filter((g) => g.id === 'purse' || g.id === 'self').flatMap((g) => g.items) },
+  ...(COUPLE_OPEN ? [{ name: '兩個人的情侶世界', look: 'chili', intro: '每人最多一個，只有你們看得到。', items: LOVE_GROUPS.slice(0, 2).flatMap((g) => g.items) }] : [])];
 const KEY = 'kaizhuo-guide';
 // 瀏覽器不給存時，當作看過，才不會每次都跳出來
 export const seenGuide = () => { try { return !!localStorage.getItem(KEY); } catch { return true; } };

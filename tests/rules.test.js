@@ -204,3 +204,71 @@ test('手機通知：同桌讀得到，只能改自己的', async () => {
   await deny(deleteDoc(stranger.at('tables', tid, 'push', friend.uid)));
   await allow(deleteDoc(host.at('tables', tid, 'push', friend.uid)));
 });
+
+test('情侶世界：每人一個、只有兩個人、外人讀不到', async () => {
+  const [a, b, c] = ['loveA', 'loveB', 'loveC'].map(as);
+  const lover = (extra) => { const { guest, slot, ...p } = person('1', extra); return p; };
+  const couple = (u, extra) => ({ memberIds: [u.uid], people: { [u.uid]: lover() }, since: '2025-01-01', closed: false, createdAt: 1, ...extra });
+  const start = (u, cid, extra) => { const w = u.batch(); w.set(u.at('users', u.uid, 'love', 'now'), { cid }); w.set(u.at('couples', cid), couple(u, extra)); return w.commit(); };
+  const enter = (u, cid) => { const w = u.batch(); w.set(u.at('users', u.uid, 'love', 'now'), { cid }); w.update(u.at('couples', cid), { memberIds: arrayUnion(u.uid), [`people.${u.uid}`]: lover() }); return w.commit(); };
+  const L = `love${run}`;
+  await deny(setDoc(a.at('couples', L), couple(a))); // 沒登記名額
+  await deny(start(a, L, { since: '去年' }));
+  await deny(start(a, L, { memberIds: [a.uid, b.uid] })); // 不能直接把別人拉進來
+  await allow(start(a, L));
+  await deny(start(a, `${L}2`)); // 第二個
+  await deny(setDoc(a.at('users', a.uid, 'love', 'more'), { cid: `${L}2` }));
+  await deny(deleteDoc(a.at('users', a.uid, 'love', 'now')));
+  await deny(getDoc(nobody.at('couples', L)));
+  await allow(getDoc(b.at('couples', L))); // 拿到邀請連結
+  await deny(getDocs(b.list('couples', L, 'spends'))); // 還沒加入，看不到內容
+  await deny(getDoc(b.at('users', a.uid, 'love', 'now')));
+  await deny(updateDoc(b.at('couples', L), { memberIds: arrayUnion(b.uid), [`people.${b.uid}`]: lover() }));
+  await allow(enter(b, L));
+  await deny(enter(c, L)); // 第三個人
+  await deny(getDoc(c.at('couples', L)));
+  await deny(getDocs(c.list('couples', L, 'notes')));
+  await allow(getDocs(query(a.list('couples'), where('memberIds', 'array-contains', a.uid))));
+
+  const spend = { name: '晚餐', amount: 100, payer: b.uid, owe: 50, by: a.uid, createdAt: 1 };
+  const s = (u, id) => u.at('couples', L, 'spends', id);
+  await allow(setDoc(s(a, 'x'), spend));
+  await deny(setDoc(s(b, 'x'), { ...spend, by: b.uid, amount: 1, owe: 0 })); // 不能偷改別人的，要刪掉重記
+  await deny(setDoc(s(a, 'y'), { ...spend, by: b.uid }));
+  await deny(setDoc(s(a, 'y'), { ...spend, payer: c.uid }));
+  await deny(setDoc(s(a, 'y'), { ...spend, owe: 101 }));
+  await deny(setDoc(s(a, 'y'), { ...spend, amount: 1.5 }));
+  await deny(setDoc(s(c, 'y'), { ...spend, by: c.uid }));
+  await deny(deleteDoc(s(c, 'x')));
+  await allow(getDoc(s(b, 'x')));
+  const note = { kind: 'letter', name: '紙條', text: '辛苦了', by: b.uid, createdAt: 1 };
+  await allow(setDoc(b.at('couples', L, 'notes', 'n'), note));
+  await deny(setDoc(b.at('couples', L, 'notes', 'm'), { ...note, text: '長'.repeat(301) }));
+  await allow(setDoc(a.at('couples', L, 'push', a.uid), { subs: [] }));
+  await deny(setDoc(a.at('couples', L, 'push', b.uid), { subs: [] }));
+
+  await allow(updateDoc(b.at('couples', L), { since: '2024-05-20' }));
+  await deny(updateDoc(b.at('couples', L), { [`people.${a.uid}.name`]: '改別人' }));
+  await deny(updateDoc(b.at('couples', L), { memberIds: [b.uid], closed: true })); // 不能把對方踢掉
+  await deny(deleteDoc(b.at('couples', L)));
+  const out = a.batch();
+  out.update(a.at('couples', L), { memberIds: arrayRemove(a.uid), closed: true });
+  out.delete(a.at('users', a.uid, 'love', 'now'));
+  await allow(out.commit());
+  await deny(getDoc(a.at('couples', L)));
+  await deny(enter(c, L)); // 有人離開後，舊連結不能再用
+  await deny(updateDoc(b.at('couples', L), { closed: false }));
+  await allow(start(a, `${L}3`)); // 離開後可以開新的
+  await allow(getDocs(b.list('couples', L, 'spends')));
+  const end = b.batch();
+  end.delete(b.at('couples', L));
+  end.delete(b.at('users', b.uid, 'love', 'now'));
+  await allow(end.commit());
+});
+
+test('一人桌的新紀錄只有本人看得到', async () => {
+  const note = host.at('users', host.uid, 'wishes', 'goal');
+  await allow(setDoc(note, { kind: 'goal', name: '耳機', amount: 3000, createdAt: 1 }));
+  await deny(getDoc(friend.at('users', host.uid, 'wishes', 'goal')));
+  await allow(setDoc(host.at('users', host.uid, 'spends', 'in'), { kind: 'in', name: '薪水', amount: 100, cat: 'other', createdAt: 1 }));
+});

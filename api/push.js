@@ -19,6 +19,19 @@ const when = (ms) => new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: '
 const money = (n) => n.toLocaleString('zh-TW');
 const isId = (v) => typeof v === 'string' && /^[\w-]{1,120}$/.test(v);
 
+/** 情侶世界的通知。紙條和答案的內容不放進來，免得鎖定畫面被別人看到。 */
+async function composeCouple({ kind, id, uid, table, read, now }) {
+  const name = table.people[uid]?.name || '對方';
+  const home = `/#/c/${table.id}`;
+  const send = (note) => table.memberIds.filter((m) => m !== uid).map((p) => [p, { tag: `${kind}-${id}`, ...note }]);
+  if (kind === 'joined') return id === uid ? send({ url: home, title: `${name}加入了`, body: '你們的情侶世界人到齊了。' }) : [];
+  const doc = ['spend', 'ask', 'note'].includes(kind) && await read(`${kind === 'spend' ? 'spends' : 'notes'}/${id}`);
+  if (!doc || doc.by !== uid || now - doc.createdAt > FRESH && kind !== 'spend') return [];
+  if (kind === 'spend') return send({ url: `${home}/ledger`, title: `${name}記了「${doc.name}」${money(doc.amount)} 元`, body: doc.owe > 0 ? `${doc.payer === uid ? '你要分擔' : `${name}要分擔`} ${money(doc.owe)} 元。` : '這筆不用分。' });
+  if (kind === 'ask') return doc.kind === 'answer' ? send({ url: `${home}/ask`, title: `${name}回答了今天的問題`, body: '你也回答，就能看到答案。' }) : [];
+  return doc.kind === 'letter' ? send({ url: `${home}/note`, title: `${name}留了一張紙條給你`, body: '打開看看寫了什麼。' }) : [];
+}
+
 /** 回傳 [收件人, 通知] 的清單；資料對不上就是空的。 */
 async function compose({ kind, id, uid, table, read, list, now }) {
   const name = (who) => table.people[who]?.name || '朋友';
@@ -53,9 +66,11 @@ async function compose({ kind, id, uid, table, read, list, now }) {
 
 const recent = new Map();
 export async function deliver({ token, body, send, base = 'https://firestore.googleapis.com', now = Date.now() }) {
-  const { tid, kind, id = '' } = body || {};
+  const { kind, id = '' } = body || {};
+  const couple = typeof body?.tid === 'string' && body.tid.startsWith('c:'); // 情侶世界的編號前面有 c:
+  const tid = couple ? body.tid.slice(2) : body?.tid;
   if (!token || !isId(tid) || typeof kind !== 'string' || (kind !== 'settle' && !isId(id))) return { status: 400, sent: 0 };
-  const root = `${base}/v1/projects/${PROJECT}/databases/(default)/documents/tables/${tid}`;
+  const root = `${base}/v1/projects/${PROJECT}/databases/(default)/documents/${couple ? 'couples' : 'tables'}/${tid}`;
   const get = async (path) => { const r = await fetch(`${root}${path}`, { headers: { authorization: `Bearer ${token}` } }); return r.ok ? r.json() : null; };
   const doc = await get('');
   if (!doc) return { status: 403, sent: 0 };
@@ -68,7 +83,7 @@ export async function deliver({ token, body, send, base = 'https://firestore.goo
   if (now - (recent.get(key) || 0) < 60000) return { status: 429, sent: 0 }; // 同一件事一分鐘只通知一次
   const list = async (name) => ((await get(`/${name}?pageSize=300`))?.documents || []).map((d) => ({ id: d.name.split('/').at(-1), ...fields(d.fields) }));
   const read = async (path) => { const d = await get(`/${path}`); return d && fields(d.fields); };
-  const notes = await compose({ kind, id, uid, table, read, list, now });
+  const notes = await (couple ? composeCouple : compose)({ kind, id, uid, table, read, list, now });
   if (!notes.length) return { status: 200, sent: 0 };
   if (recent.size > 5000) recent.clear();
   recent.set(key, now);

@@ -14,7 +14,7 @@ import { TEMPLATES } from './decks.js';
 import { Food, Pool } from './Pool.jsx';
 import { addGuest, createMeet, deleteTable, joinTable, leaveTable, markPaid, peopleOf, renameTable, settleTable, useDocument, useList } from './store.js';
 import { notify, usePushKey } from './push.js';
-import { AddLine, Loading, Slip, Toast, dateText, money, useAction, useNow } from './ui.jsx';
+import { AddLine, Loading, Slip, Toast, dateText, money, saveCsv, useAction, useNow } from './ui.jsx';
 
 function Join({ tid, uid, profile, onJoined }) {
   const run = useAction();
@@ -210,15 +210,7 @@ function Settle({ table, uid, people, meets, bills, transfers, run }) {
   };
   const canPush = usePushKey();
   const nudge = async (t) => { const sent = await notify(table.id, 'owe', t.id); toast(sent ? `已通知${person(t.from).name}` : `通知沒有送到，${person(t.from).name}可能還沒開通知，改用複製催款文字吧`); };
-  const exportCsv = () => {
-    // 開頭加 BOM，Excel 才會用 UTF-8 顯示中文
-    const url = URL.createObjectURL(new Blob(['\ufeff', billsCsv(bills, meets, people)], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${table.name.replace(/[\\/:*?"<>|]/g, '_')}_帳目.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const exportCsv = () => saveCsv(`${table.name}_帳目`, billsCsv(bills, meets, people));
   const cleared = !stale && transfers.length > 0 && left === 0;
   return (
     <Slip id="settle" title="結帳" note={`未還 ${money(left)} 元`} tone={cleared ? 'cleared' : ''}>

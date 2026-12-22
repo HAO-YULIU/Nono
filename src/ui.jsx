@@ -74,7 +74,7 @@ export function AddLine({ label, button, empty, type = 'text', maxLength, placeh
     const result = await onAdd(value.trim());
     setBusy(false);
     if (typeof result === 'string') setError(result);
-    else if (result) setValue('');
+    else if (result) setValue(clear(value));
   };
   return (
     <form className="add" onSubmit={submit} noValidate>
@@ -102,3 +102,16 @@ export const dateText = (ms) => new Intl.DateTimeFormat('zh-TW', {
 export const tidy = (text) => text.normalize('NFKC').replace(/[\s,$元]/g, '');
 /** 單字代稱：中文取最後一字，其他取前兩個字。 */
 export const shortName = (name) => (/\p{Script=Han}$/u.test(name) ? [...name].at(-1) : [...name].slice(0, 2).join(''));
+
+/** 下載 CSV。開頭加 BOM，Excel 才會用 UTF-8 顯示中文。 */
+export function saveCsv(name, text) {
+  const url = URL.createObjectURL(new Blob(['\ufeff', text], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${name.replace(/[\\/:*?"<>|]/g, '_')}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+/** 存好後清空欄位；存檔期間又打了新的內容，就留著。 */
+export const clear = (sent, blank = '') => (now) => (now === sent ? blank : now);
+export const dayText = (ms) => new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric', weekday: 'short', timeZone: 'Asia/Taipei' }).format(ms);

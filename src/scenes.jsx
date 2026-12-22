@@ -102,6 +102,17 @@ Object.assign(ICONS, {
   help: <><circle cx="12" cy="12" r="9" /><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300q-1 .5-1 1.700M12 17h.01" /></>,
   color: <><circle cx="12" cy="12" r="9" /><path d="M12 3v18" /><path d="M12 6a6 6 0 0 1 0 12" fill="currentColor" /></>,
 });
+const heart = <path d="M12 20Q3 14 3 8.500A4.700 4.700 0 0 1 12 6.500 4.700 4.700 0 0 1 21 8.500Q21 14 12 20z" />;
+Object.assign(ICONS, {
+  love: heart, days: heart, ledger: ICONS.bills, dates: ICONS.food, set: ICONS.look,
+  fixed: <><path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 12a8 8 0 0 1-14 5.300L4 15" /><path d="M20 4v5h-5M4 20v-5h5" /></>,
+  goals: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>,
+  memo: <><path d="M10 6h10M10 12h10M10 18h10" /><path d="M3.500 6l1 1 2-2M3.500 12l1 1 2-2M3.500 18l1 1 2-2" /></>,
+  habit: <><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></>,
+  ask: <path d="M4 5h16v11h-9l-5 4v-4H4z" />,
+  note: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M4 7l8 6 8-6" /></>,
+  card: <><rect x="4" y="3" width="16" height="18" rx="2" /><circle cx="12" cy="10" r="2.500" /><path d="M8 17q0-3 4-3t4 3" /></>,
+});
 ICONS.notify = ICONS.bell;
 ICONS.game = ICONS.play;
 ICONS.plan = ICONS.meets;

@@ -4,6 +4,7 @@ import {
   onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebase.js';
+import { COUPLE_OPEN } from './features.js';
 import { summarize } from './pay.js';
 import { balances, removeEater, settle } from './logic.js';
 
@@ -49,6 +50,80 @@ export const peopleOf = (table) => Object.entries(table.people)
   .map(([id, person]) => ({ id, ...person, gone: !person.guest && !table.memberIds.includes(id) }))
   .sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1));
 
+/* ---------- 記帳本：一人桌和情侶世界共用 ---------- */
+// 每一筆只有新增和刪除，修改就是「刪舊的、加新的」一次送出，所以兩個人同時改也不會互相蓋掉。
+
+export const soloBox = (uid) => ({ spends: `users/${uid}/spends`, notes: `users/${uid}/wishes`, extra: {} });
+export const coupleBox = (cid, uid) => ({ spends: `couples/${cid}/spends`, notes: `couples/${cid}/notes`, extra: { by: uid } });
+const fresh = (box, data) => ({ createdAt: Date.now(), ...data, ...box.extra });
+/** kind 是 spends 或 notes。給固定的 id 時，同一件事不會存兩次。 */
+export async function put(box, kind, data, id = newId()) {
+  await setDoc(at(box[kind], id), fresh(box, data));
+  return id;
+}
+export async function swap(box, kind, oldIds, data, id = newId()) {
+  const batch = writeBatch(db);
+  [oldIds].flat().forEach((old) => batch.delete(at(box[kind], old)));
+  batch.set(at(box[kind], id), fresh(box, data));
+  await batch.commit();
+  return id;
+}
+export const drop = (box, kind, ids) => erase([ids].flat().map((id) => at(box[kind], id)));
+/** 口袋名單跟其他個人筆記放在一起，沒有 kind 的才是店。 */
+export const usePocket = (uid) => (useList(`users/${uid}/wishes`) || []).filter((w) => !w.kind);
+
+/* ---------- 情侶世界 ---------- */
+
+const lover = (profile) => ({ ...profileFields(profile), pay: '', joinedAt: Date.now() });
+/** 我的情侶世界：undefined 載入中，null 沒有。等名額真的存好才去讀，免得太早讀被拒絕。 */
+export function useCouple(uid) {
+  const [cid, setCid] = useState();
+  useEffect(() => (COUPLE_OPEN ? onSnapshot(at('users', uid, 'love', 'now'), { includeMetadataChanges: true },
+    (snap) => { if (!snap.metadata.hasPendingWrites) setCid(snap.data()?.cid || ''); }, () => setCid('')) : setCid('')), [uid]);
+  const couple = useDocument(cid ? `couples/${cid}` : '');
+  return cid === undefined ? undefined : cid ? couple : null;
+}
+export const loversOf = (couple) => Object.entries(couple.people).map(([id, p]) => ({ id, ...p, gone: !couple.memberIds.includes(id) })).sort((a, b) => a.joinedAt - b.joinedAt);
+
+export async function createCouple(uid, profile, since) {
+  const cid = newId();
+  const batch = writeBatch(db);
+  batch.set(at('users', uid, 'love', 'now'), { cid });
+  batch.set(at('couples', cid), { memberIds: [uid], people: { [uid]: lover(profile) }, since, closed: false, createdAt: Date.now() });
+  await batch.commit();
+  return cid;
+}
+export function joinCouple(cid, uid, profile) {
+  const batch = writeBatch(db);
+  batch.set(at('users', uid, 'love', 'now'), { cid });
+  batch.update(at('couples', cid), { memberIds: arrayUnion(uid), [`people.${uid}`]: lover(profile) });
+  return batch.commit();
+}
+export const setSince = (cid, since) => updateDoc(at('couples', cid), { since });
+/** 還有對方在：只有自己離開，紀錄留給對方。只剩自己：整個刪掉。 */
+export async function leaveCouple(couple, uid) {
+  const base = ['couples', couple.id];
+  const alone = couple.memberIds.length === 1;
+  if (alone) await wipe(base, ['spends', 'notes', 'push']);
+  const batch = writeBatch(db);
+  if (alone) batch.delete(at(...base));
+  else batch.update(at(...base), { memberIds: arrayRemove(uid), closed: true });
+  batch.delete(at('users', uid, 'love', 'now'));
+  await batch.commit();
+}
+async function wipe(base, names) {
+  const snaps = await Promise.all(names.map((name) => getDocs(list(...base, name))));
+  return erase(snaps.flatMap((snap) => snap.docs.map((d) => d.ref)));
+}
+/** 一次最多送 400 筆，太多就分批。 */
+async function erase(refs) {
+  for (let i = 0; i < refs.length; i += 400) {
+    const batch = writeBatch(db);
+    refs.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
+}
+
 /* ---------- 角色與一人桌 ---------- */
 
 const profileFields = ({ name, look, color, photo, diet, pay = '', birthday = '' }) => ({ name, look, color, photo, diet, pay, birthday });
@@ -64,15 +139,13 @@ async function freeSlot(uid) {
   return slot;
 }
 
-export function saveProfile(uid, profile, tableIds = []) {
+export function saveProfile(uid, profile, tableIds = [], cid = '') {
   const batch = writeBatch(db);
   const fields = profileFields(profile);
   batch.set(at('users', uid), fields, { merge: true }); // 保留大廳風格
-  for (const tid of tableIds) {
-    batch.update(at('tables', tid), Object.fromEntries(
-      Object.entries(fields).map(([key, value]) => [`people.${uid}.${key}`, value]),
-    ));
-  }
+  const seats = (data) => Object.fromEntries(Object.entries(data).map(([key, value]) => [`people.${uid}.${key}`, value]));
+  for (const tid of tableIds) batch.update(at('tables', tid), seats(fields));
+  if (cid) batch.update(at('couples', cid), seats({ ...fields, pay: '' }));
   return batch.commit();
 }
 
@@ -99,7 +172,8 @@ export async function revealPayout(tid, transfer, me) {
   return (await getDoc(at('payouts', transfer.to))).data()?.methods || [];
 }
 
-export const addSpend = (uid, name, amount) => addDoc(list('users', uid, 'spends'), { name, amount, createdAt: Date.now() });
+/** 把聚會帳單裡自己的份記到一人桌。 */
+export const addSpend = (uid, name, amount) => put(soloBox(uid), 'spends', { name, amount, cat: 'meet' });
 export const addWish = (uid, name) => addDoc(list('users', uid, 'wishes'), { name, createdAt: Date.now() });
 export const removeOwn = (uid, kind, id) => deleteDoc(at('users', uid, kind, id));
 
@@ -149,14 +223,7 @@ export function renameTable(tid, name) {
 }
 
 export async function deleteTable({ id: tid, hostId, people }) {
-  const snaps = await Promise.all(['meets', 'bills', 'transfers', 'pool'].map((name) => getDocs(list('tables', tid, name))));
-  const refs = snaps.flatMap((snap) => snap.docs.map((d) => d.ref));
-  await getDocs(list('tables', tid, 'push')).then((snap) => refs.push(...snap.docs.map((d) => d.ref))).catch(() => {}); // 沒開放通知時讀不到，不影響收桌
-  for (let i = 0; i < refs.length; i += 400) {
-    const batch = writeBatch(db);
-    refs.slice(i, i + 400).forEach((ref) => batch.delete(ref));
-    await batch.commit();
-  }
+  await wipe(['tables', tid], ['meets', 'bills', 'transfers', 'pool', 'push']);
   const last = writeBatch(db);
   last.delete(at('invites', tid));
   last.delete(at('tables', tid));
@@ -171,14 +238,15 @@ export function setFreeUntil(uid, until, tableIds) {
   return batch.commit();
 }
 
-/** 手機通知的登記：每人每桌一份，最多記 5 台裝置。 */
+/** 手機通知的登記：每人每桌一份，最多記 5 台裝置。情侶世界的編號前面加 c: 。 */
+const pushAt = (tid, uid) => (tid.startsWith('c:') ? at('couples', tid.slice(2), 'push', uid) : at('tables', tid, 'push', uid));
 export const savePush = (tid, uid, sub) => runTransaction(db, async (tx) => {
-  const old = (await tx.get(at('tables', tid, 'push', uid))).data()?.subs || [];
-  tx.set(at('tables', tid, 'push', uid), { subs: [...old.filter((s) => s.endpoint !== sub.endpoint), sub].slice(-5) });
+  const old = (await tx.get(pushAt(tid, uid))).data()?.subs || [];
+  tx.set(pushAt(tid, uid), { subs: [...old.filter((s) => s.endpoint !== sub.endpoint), sub].slice(-5) });
 });
 export const removePush = (tid, uid, endpoint) => runTransaction(db, async (tx) => {
-  const old = (await tx.get(at('tables', tid, 'push', uid))).data()?.subs || [];
-  tx.set(at('tables', tid, 'push', uid), { subs: old.filter((s) => s.endpoint !== endpoint) });
+  const old = (await tx.get(pushAt(tid, uid))).data()?.subs || [];
+  tx.set(pushAt(tid, uid), { subs: old.filter((s) => s.endpoint !== endpoint) });
 });
 
 /** 公費進出：交錢是正數，退錢是負數。 */

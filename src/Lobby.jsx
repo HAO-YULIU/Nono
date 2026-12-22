@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Avatar, RoundTable } from './art.jsx';
+import { LoveCard } from './Couple.jsx';
+import { COUPLE_OPEN } from './features.js';
 import { NotifyHint } from './Notify.jsx';
 import { Icon } from './scenes.jsx';
 import { ThemePicker, themeOf, useTheme } from './themes.jsx';
 import { clockText, phaseOf, taiwan } from './time.js';
 import { countdown, meetTime, voteClosed, waitingFor } from './logic.js';
-import { MAX_TABLES, createTable, peopleOf, saveTheme, setFreeUntil, useList, useMyTables } from './store.js';
+import { MAX_TABLES, createTable, peopleOf, saveTheme, setFreeUntil, useCouple, useList, useMyTables } from './store.js';
 import { AddLine, dateText, money, useAction, useNow } from './ui.jsx';
 
 const HELLO = { morning: '早安', day: '午安', dusk: '傍晚好', night: '晚安' };
@@ -82,6 +84,7 @@ export default function Lobby({ uid, profile }) {
   const [decorating, setDecorating] = useState(false);
   useTheme(profile.theme);
   const now = useNow();
+  const couple = useCouple(uid);
   const mine = tables || [];
   const report = (id, value) => setFeeds((old) => ({ ...old, [id]: value }));
   const debts = mine.flatMap((t) => (feeds[t.id]?.transfers || []).filter((x) => !x.paid));
@@ -134,6 +137,7 @@ export default function Lobby({ uid, profile }) {
           </a>
           {free > 0 && <button className="table-card add-table" aria-label="開新桌" onClick={open}><b aria-hidden="true">＋</b><strong>開新桌</strong><span className="tag">還能開 {free} 桌</span></button>}
         </div>
+        {COUPLE_OPEN && tables && <LoveCard couple={couple} uid={uid} now={now} />}
         {tables && <p className="count">你的世界 {mine.length + 1}/{MAX_TABLES + 1}{!free && '，離開或收掉一桌才能再開'}</p>}
       </section>
       {mine.length > 0 && <StampCard meets={all.map((x) => x.meet).filter((m) => m.slotId && meetTime(m) < now)} now={now} />}

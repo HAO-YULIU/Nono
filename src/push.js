@@ -47,6 +47,9 @@ export async function disablePush(uid, tableIds) {
   if (saved) await Promise.all(tableIds.map((tid) => removePush(tid, uid, saved.sub.endpoint)));
 }
 
+/** 要登記通知的地方：每一桌，加上情侶世界。 */
+export const pushRooms = (tables, couple) => [...(tables || []), ...(couple ? [{ id: `c:${couple.id}` }] : [])];
+
 /** 開通知之後才加入的桌，也要自動登記。 */
 export function usePushSync(uid, tables) {
   const ids = (tables || []).map((t) => t.id).join();

@@ -203,15 +203,19 @@ export function waitingFor(meet, voters) {
   return voters.filter((p) => (askTime && !meet.free[p.id]?.some((id) => id in meet.slots)) || (askPlace && !meet.votes[p.id]));
 }
 
-/** 全桌帳目的 CSV，一列一張帳單，每人一欄是他要付的金額。 */
-export function billsCsv(bills, meets, people) {
-  const ids = people.map((p) => p.id);
-  const nameOf = (id) => (id === POOL ? '公費' : people.find((p) => p.id === id)?.name || '');
-  // 開頭是 = + - @ 的文字，Excel 會當公式執行，所以前面加單引號
+/** 二維陣列轉成 CSV。開頭是 = + - @ 的文字，Excel 會當公式執行，所以前面加單引號。 */
+export function toCsv(rows) {
   const cell = (v) => {
     const text = typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v);
     return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
+  return rows.map((row) => row.map(cell).join(',')).join('\r\n');
+}
+
+/** 全桌帳目的 CSV，一列一張帳單，每人一欄是他要付的金額。 */
+export function billsCsv(bills, meets, people) {
+  const ids = people.map((p) => p.id);
+  const nameOf = (id) => (id === POOL ? '公費' : people.find((p) => p.id === id)?.name || '');
   const rows = [['日期', '聚會', '帳單', '誰先付', '總額', ...people.map((p) => p.name)]];
   for (const bill of bills) {
     const d = taiwan(bill.createdAt);
@@ -221,7 +225,7 @@ export function billsCsv(bills, meets, people) {
       bill.name, nameOf(bill.payerId), billTotal(bill), ...ids.map((id) => shares[id] || 0),
     ]);
   }
-  return rows.map((row) => row.map(cell).join(',')).join('\r\n');
+  return toCsv(rows);
 }
 
 /** 大廳要帶人進哪一場聚會：最近要開始或 12 小時內剛開始的；沒有就挑還在約的，再來是最新的一場。 */

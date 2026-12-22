@@ -30,6 +30,9 @@ export const FEATURES = GROUPS.flatMap((g) => g.items);
 export const TABLE_TABS = [{ id: 'meets', name: '聚會' }, ...FEATURES.filter((f) => f.view).map((f) => ({ id: f.id, name: { food: '美食' }[f.id] || f.name }))];
 export const isOn = (table, id) => !(table.off || []).includes(id);
 
+// 情侶世界要等安全規則發布後才打開；本機測試時一律打開。
+export const COUPLE_OPEN = !!import.meta.env?.VITE_EMULATOR;
+
 // 一人桌：只有自己看得到。id 就是網址 #/me/{id}。
 export const MY_GROUPS = [
   { id: 'friends', name: '跟朋友的事', items: [
@@ -37,8 +40,14 @@ export const MY_GROUPS = [
     { id: 'todo', name: '我的待辦', about: '朋友分工給我的事' },
     { id: 'money', name: '要付可收', about: '我欠誰、誰欠我' },
   ] },
-  { id: 'self', name: '自己的紀錄', items: [
-    { id: 'spend', name: '我的花費', about: '記早餐、飲料這種小錢' },
+  { id: 'purse', name: '自己的錢', items: [
+    { id: 'spend', name: '記帳', about: '花費和收入，看這個月還能花多少' },
+    { id: 'fixed', name: '固定支出', about: '房租、訂閱，每月到期提醒你' },
+    { id: 'goals', name: '存錢目標', about: '想買的東西，看還差多少' },
+  ] },
+  { id: 'self', name: '自己的生活', items: [
+    { id: 'memo', name: '備忘清單', about: '要買的、要做的，可以設日期' },
+    { id: 'habit', name: '每日打卡', about: '喝水、運動，看連續幾天' },
     { id: 'pocket', name: '口袋名單', about: '存想吃的店，選店時能用' },
     { id: 'pick', name: '今天吃什麼', about: '不知道吃什麼就轉一下' },
   ] },
@@ -48,6 +57,24 @@ export const MY_GROUPS = [
     { id: 'notify', name: '手機通知', about: '朋友揪你、要付錢時提醒你' },
     { id: 'account', name: '帳號', about: '綁 Email，換手機不會不見' },
   ] },
+];
+
+// 情侶世界：id 就是網址 #/c/{cid}/{id}。
+export const LOVE_GROUPS = [
+  { id: 'us', name: '兩個人', items: [
+    { id: 'ask', name: '每日一問', about: '兩個人都回答，才看得到答案' },
+    { id: 'days', name: '紀念日', about: '每 100 天、週年、生日倒數' },
+    { id: 'dates', name: '約會清單', about: '想去的地方，不知道去哪就轉一下' },
+    { id: 'note', name: '小紙條', about: '留一句話，對方打開就看到' },
+    { id: 'card', name: '對方小卡', about: '尺寸、喜歡的、不吃的都記著' },
+  ] },
+  { id: 'share', name: '一起生活', items: [
+    { id: 'ledger', name: '共同記帳', about: '兩個人都能記，自動算誰要給誰' },
+    { id: 'fixed', name: '固定支出', about: '房租、訂閱，每月到期提醒' },
+    { id: 'goals', name: '一起存錢', about: '旅行、禮物，看還差多少' },
+    { id: 'memo', name: '共同清單', about: '要買的、要做的，誰做都可以' },
+  ] },
+  { id: 'setting', name: '設定', items: [{ id: 'set', name: '情侶世界設定', about: '改在一起的日期、離開' }] },
 ];
 
 // 點進功能後，標題下面那句「怎麼操作」。
@@ -67,7 +94,17 @@ export const HOW = {
   mymeets: '點一場聚會，就會進到那一桌。',
   todo: '做完就打勾，朋友也會看到。',
   money: '點一筆，就會到那一桌的「結帳」付錢或催款。',
-  spend: '輸入項目和金額，按「記下來」。',
+  spend: '輸入項目和金額，按「記下來」。分類會自動猜，也可以自己改。',
+  ledger: '誰付的、怎麼分選好，按「記下來」。下面會算出誰要給誰多少。',
+  fixed: '先加項目。每個月付了就按「這個月付了」，會自動記進帳裡。',
+  goals: '先設目標，之後每次存錢就記一筆。這裡只做紀錄，不會真的轉帳。',
+  memo: '寫下來，做完就打勾。',
+  habit: '做到了就點今天那一格，忘記的可以補前 6 天。',
+  ask: '每天一題。先寫你的答案，等對方也寫了，兩個答案會一起出現。',
+  days: '在一起的天數、週年和生日會自動算，其他日子自己加。',
+  dates: '寫下想一起做的事，去過就打勾。',
+  note: '寫給對方的一句話，會出現在情侶世界的最上面。',
+  card: '記下送禮和訂餐用得到的事，兩個人都看得到。',
   pocket: '輸入店名存起來，在朋友的桌子提名店家時可以直接選。',
   pick: '按「轉盤決定」，停在哪個就吃哪個。',
 };

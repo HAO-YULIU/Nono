@@ -5,7 +5,7 @@ import { Icon, Say } from './scenes.jsx';
 import { BillForm, BillSlip, readDraft } from './Bill.jsx';
 import { Draw, Games, Icebreaker, Rating } from './Play.jsx';
 import { budgetResult, checkSlot, countdown, nextStep, sameName, groupOrders, myBudget, withBudget, voteClosed, waitingFor, lateMinutes, leaders, mapUrl } from './logic.js';
-import { meetActions, peopleOf, repeatMeet, useDocument, useList } from './store.js';
+import { meetActions, peopleOf, repeatMeet, useDocument, useList, usePocket } from './store.js';
 import { isOn } from './features.js';
 import { notify, usePushKey } from './push.js';
 import { fromInput, taiwan } from './time.js';
@@ -244,7 +244,7 @@ function Budget({ meet, people, uid, act, run, closed }) {
 }
 
 function Places({ table: { id: tid }, meet, people, uid, act, run, canManage, closed }) {
-  const wishes = useList(`users/${uid}/wishes`) || [];
+  const wishes = usePocket(uid);
   const places = Object.entries(meet.places).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.createdAt - b.createdAt);
   const voters = (id) => people.filter((p) => meet.votes[p.id] === id);
   const top = leaders(places, (p) => voters(p.id).length);

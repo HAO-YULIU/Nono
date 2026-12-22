@@ -65,3 +65,24 @@ test('手機通知只送給該收到的人', async (t) => {
     assert.equal((await call(a, 'owe', 'x')).sent, 0);
   });
 });
+
+test('情侶世界的通知：只送對方，不透露答案和紙條內容', async () => {
+  const C = `c${run}`;
+  const send = (uid, kind, id) => { box.length = 0; return deliver({ token: token(uid), body: { tid: `c:${C}`, kind, id }, base, send: async (sub, text) => { box.push([sub.endpoint, JSON.parse(text)]); } }); };
+  await put(`couples/${C}`, { memberIds: [a, b], people: { [a]: { name: '小明' }, [b]: { name: '小華' } }, closed: false });
+  for (const u of [a, b]) await put(`couples/${C}/push/${u}`, { subs: [{ endpoint: `https://fcm.googleapis.com/${u}`, p256dh: 'k', auth: 'k' }] });
+  await put(`couples/${C}/spends/s`, { name: '晚餐', amount: 600, owe: 300, payer: a, by: a, createdAt: now });
+  await put(`couples/${C}/notes/q`, { kind: 'answer', name: '題目', text: '秘密答案', by: a, createdAt: now });
+  await put(`couples/${C}/notes/n`, { kind: 'letter', name: '紙條', text: '秘密紙條', by: b, createdAt: now });
+  assert.equal((await send(a, 'spend', 's')).sent, 1);
+  assert.ok(box[0][0].endsWith(b));
+  assert.deepEqual([box[0][1].title, box[0][1].body, box[0][1].url], ['小明記了「晚餐」600 元', '你要分擔 300 元。', `/#/c/${C}/ledger`]);
+  assert.equal((await send(b, 'spend', 's')).sent, 0); // 不是自己記的
+  assert.equal((await send(a, 'ask', 'q')).sent, 1);
+  assert.ok(!JSON.stringify(box).includes('秘密'));
+  assert.equal((await send(b, 'note', 'n')).sent, 1);
+  assert.ok(!JSON.stringify(box).includes('秘密'));
+  assert.equal((await send(b, 'joined', b)).sent, 1);
+  assert.equal((await send(a, 'joined', b)).sent, 0);
+  assert.equal((await send(out, 'spend', 's')).status, 403);
+});

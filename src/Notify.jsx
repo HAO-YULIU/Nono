@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Icon } from './scenes.jsx';
+import { COUPLE_OPEN } from './features.js';
 import { disablePush, enablePush, pushOn, pushSupport, usePushKey } from './push.js';
 import { Slip, useAction } from './ui.jsx';
 
@@ -7,6 +8,7 @@ const WHAT = ['朋友揪了新聚會', '時間或地點定了', '有人記了你
 
 /** 我的設定：手機通知。 */
 export function NotifySettings({ uid, tables }) {
+  const what = COUPLE_OPEN ? [...WHAT, '情侶世界有新的記帳、回答或紙條'] : WHAT;
   const run = useAction();
   const key = usePushKey();
   const [on, setOn] = useState(() => pushOn(uid));
@@ -16,7 +18,7 @@ export function NotifySettings({ uid, tables }) {
   return (
     <Slip title="手機通知" note={on ? '已開啟' : ''}>
       <p>這些時候會通知你：</p>
-      <ul className="dots-list">{WHAT.map((w) => <li key={w}>{w}</li>)}</ul>
+      <ul className="dots-list">{what.map((w) => <li key={w}>{w}</li>)}</ul>
       {support === 'install' && <div className="hint"><b>iPhone 要先把開桌加到主畫面</b><ol><li>先到「帳號」綁定 Email，主畫面的開桌要重新登入一次。</li><li>用 Safari 打開開桌，按「分享」，選「加入主畫面」。</li><li>從主畫面打開開桌、登入，再回到這裡開啟。</li></ol></div>}
       {support === 'none' && <p className="hint">這個瀏覽器收不到通知。如果是從 LINE 打開的，請改用 Chrome 或 Safari 開啟。</p>}
       {support === 'blocked' && <p className="hint">通知被關掉了。請到瀏覽器的網站設定，把開桌的「通知」改成「允許」，再重新整理。</p>}

@@ -6,15 +6,18 @@ import { BindEmail, CharacterForm } from './Character.jsx';
 import { NotifySettings } from './Notify.jsx';
 import { PayoutEditor } from './Payout.jsx';
 import { useTheme } from './themes.jsx';
-import { MonthBars } from './Chart.jsx';
+import { fixedState, monthKey, monthReport } from './diary.js';
+import { Fixed, Goals, Ledger } from './Ledger.jsx';
+import { Habits, Memo, toggleHabit, toggleMemo } from './Notes.jsx';
+import { pushRooms } from './push.js';
 import { Say } from './scenes.jsx';
-import { taiwan, taiwanMidnight } from './time.js';
+import { dayNumber } from './time.js';
 import { MY_GROUPS } from './features.js';
 import { Menu } from './Menu.jsx';
 import { MyMeets, MyMoney, MyTodo, PickMeal, TableFeed } from './Mine.jsx';
 import { mapUrl, meetTime, sameName, voteClosed, waitingFor } from './logic.js';
-import { addSpend, addWish, removeOwn, saveProfile, useList, useMyTables } from './store.js';
-import { AddLine, Slip, dateText, money, tidy, useAction, useNow } from './ui.jsx';
+import { addWish, removeOwn, saveProfile, soloBox, useCouple, useList, useMyTables } from './store.js';
+import { AddLine, Check, Slip, money, useAction, useNow } from './ui.jsx';
 
 const PARTS = MY_GROUPS.flatMap((g) => g.items.map((f) => f.id));
 
@@ -23,11 +26,10 @@ export default function Solo({ user, uid, profile, part: asked }) {
   const run = useAction();
   const tables = useMyTables(uid);
   const spends = useList(`users/${uid}/spends`) || [];
-  const wishes = useList(`users/${uid}/wishes`) || [];
+  const notes = useList(`users/${uid}/wishes`) || [];
+  const wishes = notes.filter((n) => !n.kind); // 沒有 kind 的是口袋名單
+  const couple = useCouple(uid);
   const [feeds, setFeeds] = useState({});
-  const [name, setName] = useState('');
-  const [amount, setAmount] = useState('');
-  const [error, setError] = useState('');
   useTheme(profile.theme);
   const now = useNow();
   // 把每一桌的聚會、分工和欠款整理成自己的清單
@@ -39,18 +41,10 @@ export default function Solo({ user, uid, profile, part: asked }) {
     .filter(([, c]) => c.who === uid && !c.done).map(([id, c]) => ({ id, text: c.text, meet, table }))));
   const debts = all.flatMap(({ table, transfers }) => transfers.filter((t) => !t.paid && (t.from === uid || t.to === uid)).map((t) => ({ t, table })));
   const count = { mymeets: meets.length, todo: todo.length, money: debts.length };
-  const today = taiwan(now);
-  const monthStart = taiwanMidnight(today.year, today.month, 1);
-  const month = spends.filter((s) => s.createdAt >= monthStart).reduce((sum, s) => sum + s.amount, 0);
-
-  const add = async (e) => {
-    e.preventDefault();
-    if (!name.trim()) return setError('請輸入項目');
-    if (!/^\d{1,8}$/.test(amount) || +amount <= 0) return setError('請輸入大於 0 的整數金額');
-    setError('');
-    if (+amount >= 50000 && !await ask({ title: `${money(+amount)} 元，對嗎？`, text: '金額有點大，確認一下有沒有多打一個 0。', yes: '沒有錯', no: '我再看看' })) return;
-    if (await run.once(() => addSpend(uid, name.trim(), +amount))) { setName(''); setAmount(''); }
-  };
+  const box = soloBox(uid);
+  const props = { box, notes, entries: spends, me: uid };
+  count.fixed = notes.filter((n) => n.kind === 'fixed').filter((f) => { const x = fixedState(f, spends, now); return !x.paid && x.left <= 0; }).length;
+  count.memo = notes.filter((n) => n.kind === 'memo' && !n.done && n.due && dayNumber(n.due) <= dayNumber(now)).length;
 
   return (
     <main className="page solo-space">
@@ -62,6 +56,7 @@ export default function Solo({ user, uid, profile, part: asked }) {
             <Avatar person={profile} size={64} label={false} />
             <div><h1>{profile.name}的一人桌</h1><p>這裡的內容只有你看得到。</p></div>
           </header>
+          <Today box={box} spends={spends} notes={notes} now={now} run={run} />
           <Menu groups={MY_GROUPS} link={(f) => `#/me/${f.id}`} badge={(f) => (f.id === 'account' ? !user.email && '還沒綁' : count[f.id])} />
         </>
       )}
@@ -69,28 +64,17 @@ export default function Solo({ user, uid, profile, part: asked }) {
       {part === 'todo' && <MyTodo todo={todo} uid={uid} run={run} />}
       {part === 'money' && <MyMoney debts={debts} uid={uid} />}
       {part === 'pick' && <PickMeal key={wishes.length > 1} wishes={wishes} />}
-      {part === 'look' && tables && (
+      {part === 'look' && tables && couple !== undefined && (
         <Slip title="我的角色">
           <CharacterForm initial={profile} button="儲存角色"
-            onSave={async (next) => { if (await run(() => saveProfile(uid, next, tables.map((t) => t.id)), '角色已更新')) location.hash = '#/me'; }} />
+            onSave={async (next) => { if (await run(() => saveProfile(uid, next, tables.map((t) => t.id), couple?.id), '角色已更新')) location.hash = '#/me'; }} />
         </Slip>
       )}
-      {part === 'spend' && <Slip id="spend" title="我的花費" note={`本月 ${money(month)} 元`}>
-        <form className="add two" onSubmit={add} noValidate>
-          <label>項目<input value={name} maxLength={40} placeholder="例如：早餐" onChange={(e) => setName(e.target.value)} /></label>
-          <label>金額<input value={amount} inputMode="numeric" onChange={(e) => setAmount(tidy(e.target.value))} /></label>
-          <button className="btn" disabled={run.busy}>記下來</button>
-          {error && <p className="error" role="alert">{error}</p>}
-        </form>
-        <MonthBars title="最近 6 個月（元）" entries={spends.map((s) => ({ at: s.createdAt, amount: s.amount }))} />
-        {!spends.length && <Say look="beer">還沒有紀錄。這裡只記你自己的花費，跟朋友的帳在各桌裡。</Say>}
-        <ul className="lines">
-          {[...spends].reverse().map((s) => (
-            <li key={s.id}><span className="grow">{s.name}<small>{dateText(s.createdAt)}</small></span><b className="num">{money(s.amount)}</b>
-              <button className="link" aria-label={`刪除 ${s.name}`} onClick={async () => { if (await askDelete(s.name)) run(() => removeOwn(uid, 'spends', s.id)); }}>刪除</button></li>
-          ))}
-        </ul>
-      </Slip>}
+      {part === 'spend' && <Ledger id="spend" {...props} />}
+      {part === 'fixed' && <Fixed {...props} />}
+      {part === 'goals' && <Goals {...props} />}
+      {part === 'memo' && <Memo id="memo" kind="memo" title="備忘清單" label="要買或要做什麼" empty="清單是空的。想到什麼就先記下來。" box={box} notes={notes} />}
+      {part === 'habit' && <Habits box={box} notes={notes} />}
       {part === 'pocket' && <Slip id="pocket" title="口袋名單" note={wishes.length ? `${wishes.length} 家` : ''}>
         <AddLine label="想吃的店" button="放進口袋" empty="請輸入店名" maxLength={60} onAdd={(v) => (wishes.some((w) => sameName(w.name, v)) ? '這家已經在口袋裡了' : run(() => addWish(uid, v)))} />
         {!wishes.length && <Say look="clam">先存起來，之後在任何一桌都能直接提名。</Say>}
@@ -102,12 +86,31 @@ export default function Solo({ user, uid, profile, part: asked }) {
         </ul>
       </Slip>}
       {part === 'pay' && tables && <PayoutEditor uid={uid} tableIds={tables.map((t) => t.id)} />}
-      {part === 'notify' && tables && <NotifySettings uid={uid} tables={tables} />}
+      {part === 'notify' && tables && couple !== undefined && <NotifySettings uid={uid} tables={pushRooms(tables, couple)} />}
       {part === 'account' && <Slip title="帳號">
         {user.email
           ? <><p>已綁定 {user.email}</p><button className="btn" onClick={async () => { if (await ask({ title: '要登出嗎？', text: `之後用 ${user.email} 登入，資料都還在。`, yes: '登出' })) { location.hash = '#/'; logout(); } }}>登出</button></>
           : <BindEmail />}
       </Slip>}
     </main>
+  );
+}
+
+/** 一人桌最上面：今天花多少、今天要做的事，直接在這裡打勾。 */
+function Today({ box, spends, notes, now, run }) {
+  const limit = notes.filter((n) => n.kind === 'limit').at(-1)?.amount || 0;
+  const r = monthReport(spends, monthKey(now), now, limit);
+  const day = dayNumber(now);
+  const habits = notes.filter((n) => n.kind === 'habit');
+  const did = (h) => notes.some((n) => n.kind === 'mark' && n.habit === h.id && n.day === day);
+  const memos = notes.filter((n) => n.kind === 'memo' && !n.done && n.due && dayNumber(n.due) <= day);
+  return (
+    <section className="slip today">
+      <a className="today-money" href="#/me/spend"><span className="grow"><small>今天花了</small><b className="num">{money(r.today)} 元</b></span>
+        <span className="grow"><small>{limit ? (r.left < 0 ? '這個月超過' : '這個月還能花') : '這個月花了'}</small><b className={`num ${r.left < 0 && limit ? 'late' : ''}`}>{money(limit ? Math.abs(r.left) : r.spent)} 元</b></span></a>
+      <a className="btn primary" href="#/me/spend">記一筆</a>
+      {habits.length > 0 && <div className="chips" role="group" aria-label="今天的打卡">{habits.map((h) => <button key={h.id} aria-pressed={did(h)} disabled={run.busy} onClick={() => run.once(() => toggleHabit(box, notes, h.id, day))}>{did(h) && '✓ '}{h.name}</button>)}</div>}
+      {memos.length > 0 && <ul className="lines">{memos.map((n) => <li key={n.id}><Check checked={false} disabled={run.busy} onChange={() => run.once(() => toggleMemo(box, n), `「${n.name}」完成了`)}><span>{n.name}<small>{dayNumber(n.due) < day ? '已經過期' : '今天要做'}</small></span></Check></li>)}</ul>}
+    </section>
   );
 }

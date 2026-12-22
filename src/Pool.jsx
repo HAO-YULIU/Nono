@@ -3,7 +3,7 @@ import { ask, askDelete } from './ask.jsx';
 import { Avatar } from './art.jsx';
 import { POOL, billTotal, foodMap, mapUrl, poolStatus } from './logic.js';
 import { Say } from './scenes.jsx';
-import { addPool, addWish, removePool, useList } from './store.js';
+import { addPool, addWish, removePool, usePocket } from './store.js';
 import { Slip, Stars, dateText, money, tidy, useAction } from './ui.jsx';
 
 const Jar = ({ full }) => (
@@ -79,7 +79,7 @@ export function Pool({ table, people, bills, pool, uid, run }) {
 
 export function Food({ meets, uid }) {
   const run = useAction();
-  const wishes = useList(`users/${uid}/wishes`) || [];
+  const wishes = usePocket(uid);
   const shops = foodMap(meets);
   return (
     <Slip id="food" title="美食清單" note={shops.length ? `去過 ${shops.length} 家` : ''}>

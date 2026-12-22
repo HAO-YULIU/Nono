@@ -5,11 +5,13 @@ import { Entrance } from './Character.jsx';
 import { Guide, seenGuide } from './Guide.jsx';
 import Lobby from './Lobby.jsx';
 import Meet from './Meet.jsx';
-import { usePushSync } from './push.js';
+import { pushRooms, usePushSync } from './push.js';
 import { Icon } from './scenes.jsx';
+import Couple from './Couple.jsx';
+import { COUPLE_OPEN } from './features.js';
 import Solo from './Solo.jsx';
 import Table from './Table.jsx';
-import { useDocument, useMyTables } from './store.js';
+import { useCouple, useDocument, useMyTables } from './store.js';
 import { Loading, Toast } from './ui.jsx';
 
 const readRoute = () => {
@@ -69,7 +71,7 @@ export default function App() {
 
   let screen = <Loading />;
   if (!greeted || route.page === 'help') {
-    screen = <Guide invited={!!invited} done={() => { setGreeted(true); if (route.page === 'help') location.hash = '#/'; }} />;
+    screen = <Guide invited={!!invited || route.page === 'c'} done={() => { setGreeted(true); if (route.page === 'help') location.hash = '#/'; }} />;
   } else if (atDoor.current) screen = <Entrance invited={invited} uid={user?.uid} onEntering={setEntering} />;
   else if (user && profile) screen = <Inside key={user.uid} user={user} uid={user.uid} profile={profile} route={route} />;
   return (
@@ -91,12 +93,15 @@ function TabBar({ route }) {
 }
 
 function Inside({ route, ...props }) {
-  usePushSync(props.uid, useMyTables(props.uid));
+  const rooms = useMyTables(props.uid);
+  const couple = useCouple(props.uid);
+  usePushSync(props.uid, rooms && couple !== undefined ? pushRooms(rooms, couple) : []);
   useEffect(() => { scrollTo(0, 0); }, []); // 角色表單很長，進門後要回到最上面
   if (route.page === 't' && route.tid) {
     return route.mid
       ? <Meet key={route.mid} {...props} tid={route.tid} mid={route.mid} startTab={route.tab} spot={route.spot} />
       : <Table key={route.tid} {...props} tid={route.tid} view={route.view} />;
   }
+  if (route.page === 'c' && COUPLE_OPEN) return <Couple key={route.tid} {...props} cid={route.tid || 'new'} part={route.view} />;
   return route.page === 'me' ? <Solo {...props} part={route.tid} /> : <Lobby {...props} />;
 }

@@ -44,6 +44,70 @@ service cloud.firestore {
         allow read, delete: if signedIn() && uid() == userId;
         allow create: if signedIn() && uid() == userId && text(request.resource.data.name, 60);
       }
+      // 情侶名額：只有 now 這一格，所以每人最多一個情侶世界。還在裡面時不能換或刪。
+      match /love/{one} {
+        function couplePath() { return /databases/$(database)/documents/couples/$(resource.data.cid); }
+        function hasLeftCouple() { return !existsAfter(couplePath()) || !(uid() in getAfter(couplePath()).data.memberIds); }
+        allow read: if signedIn() && uid() == userId;
+        allow create: if signedIn() && uid() == userId && one == 'now' && text(request.resource.data.cid, 40);
+        allow update: if signedIn() && uid() == userId && text(request.resource.data.cid, 40) && hasLeftCouple();
+        allow delete: if signedIn() && uid() == userId && hasLeftCouple();
+      }
+    }
+
+    // 情侶世界：只有裡面的兩個人能讀寫。
+    match /couples/{cid} {
+      function pair() { return get(/databases/$(database)/documents/couples/$(cid)).data; }
+      function inPair() { return signedIn() && uid() in pair().memberIds; }
+      function mine() { return request.resource.data.people[uid()]; }
+      function hasSeat() { return getAfter(/databases/$(database)/documents/users/$(uid())/love/now).data.cid == cid; }
+      function validSince() { return request.resource.data.since is string && (request.resource.data.since == '' || request.resource.data.since.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
+      function onlyMyself() { return request.resource.data.people.diff(resource.data.people).affectedKeys().hasOnly([uid()]) && validPerson(mine()); }
+
+      // 還缺一個人時，拿到連結的人看得到是誰邀請的；滿兩人或有人離開後就看不到。
+      allow get: if signedIn() && (uid() in resource.data.memberIds || (resource.data.memberIds.size() == 1 && resource.data.closed == false));
+      allow list: if signedIn() && uid() in resource.data.memberIds;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['memberIds', 'people', 'since', 'closed', 'createdAt'])
+        && request.resource.data.memberIds == [uid()] && request.resource.data.people.keys().hasOnly([uid()])
+        && request.resource.data.closed == false && validSince() && validPerson(mine()) && hasSeat();
+      allow update: if signedIn() && (
+        // 第二個人加入。
+        (!(uid() in resource.data.memberIds) && resource.data.memberIds.size() == 1 && resource.data.closed == false
+          && changed().hasOnly(['memberIds', 'people'])
+          && request.resource.data.memberIds == resource.data.memberIds.concat([uid()])
+          && onlyMyself() && hasSeat())
+        // 離開：只能移除自己，之後不能再加入別人。
+        || (uid() in resource.data.memberIds && changed().hasOnly(['memberIds', 'closed'])
+          && request.resource.data.closed == true
+          && request.resource.data.memberIds == resource.data.memberIds.removeAll([uid()]))
+        // 改自己的角色，或改在一起的日期。
+        || (uid() in resource.data.memberIds && changed().hasOnly(['people']) && onlyMyself())
+        || (uid() in resource.data.memberIds && changed().hasOnly(['since']) && validSince()));
+      // 只剩自己時才能整個刪掉，不會刪到對方的。
+      allow delete: if signedIn() && resource.data.memberIds == [uid()];
+
+      // 共同記帳：先付的人一定是這兩人之一，分擔的錢不會超過總額。
+      match /spends/{id} {
+        allow read, delete: if inPair();
+        allow create: if inPair() && request.resource.data.by == uid() && text(request.resource.data.name, 40)
+          && request.resource.data.amount is int && request.resource.data.amount > 0
+          && request.resource.data.payer in pair().people
+          && request.resource.data.owe is int && request.resource.data.owe >= 0 && request.resource.data.owe <= request.resource.data.amount;
+      }
+      // 紀念日、清單、存錢、紙條和每日一問。
+      match /notes/{id} {
+        allow read, delete: if inPair();
+        allow create: if inPair() && request.resource.data.by == uid() && text(request.resource.data.name, 60)
+          && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 300;
+      }
+      match /push/{who} {
+        allow read: if inPair();
+        allow create, update: if inPair() && uid() == who
+          && request.resource.data.keys().hasOnly(['subs'])
+          && request.resource.data.subs is list && request.resource.data.subs.size() <= 5;
+        allow delete: if inPair();
+      }
     }
 
     // 收款帳號：本人，或還欠他錢的人登記要付款後才讀得到。還清後就看不到了。

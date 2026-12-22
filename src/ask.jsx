@@ -39,7 +39,7 @@ export function Asker() {
         <form className="stack" onSubmit={submit} noValidate>
           <h2 id="ask-title">{q.title}</h2>
           {q.text && <p>{q.text}</p>}
-          {typed && <label>{q.must ? `輸入「${q.must}」確認` : '名稱'}<input value={value} maxLength={q.max || 60} onChange={(e) => { setValue(e.target.value); setError(''); }} /></label>}
+          {typed && <label>{q.must ? `輸入「${q.must}」確認` : q.label || '名稱'}<input value={value} maxLength={q.max || 60} onChange={(e) => { setValue(e.target.value); setError(''); }} /></label>}
           {q.copy && <textarea readOnly rows="5" value={q.copy} aria-label="要複製的文字" onFocus={(e) => e.target.select()} />}
           {error && <p className="error" role="alert">{error}</p>}
           <div className="row">
