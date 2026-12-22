@@ -5,7 +5,7 @@ import { FEATURES, GROUPS, isOn } from './features.js';
 import { countdown, currentMeet, meetTime, needsSettling, nextStep, poolStatus, stageOf } from './logic.js';
 import { Menu } from './Menu.jsx';
 import { setFeature, setTableTheme } from './store.js';
-import { Scene, ThemePicker } from './themes.jsx';
+import { Cover, ThemePicker } from './themes.jsx';
 import { Check, Slip, Toast, dateText, money, useNow } from './ui.jsx';
 
 /** 新的一桌：告訴大家現在該做哪一步，三步都做過就收起來。 */
@@ -70,11 +70,13 @@ export function Hall({ inviting, onInvite, decorating, onDecorate, notices, ...p
   const now = useNow();
   const here = people.filter((p) => !p.gone);
   const meet = currentMeet(meets, now);
+  const met = meets.filter((m) => m.slotId && meetTime(m) < now).length;
   const link = (f) => (f.view ? `#/t/${table.id}/${f.view}` : meet ? `#/t/${table.id}/m/${meet.id}/${f.tab}${f.spot ? `/${f.spot}` : ''}` : `#/t/${table.id}/meets`);
   return (
     <>
       <header className="table-head room">
-        <Scene theme={table.theme} sign={table.name} small />
+        <Cover theme={table.theme} />
+        <div className="table-name"><h1>{table.name}</h1><p>{here.length} 人{met > 0 && `，一起聚過 ${met} 次`}</p></div>
         <ul className="people">
           {here.map((p) => <li key={p.id}><Avatar person={p} size={48} label={false} /><span>{p.name}</span>{p.id === table.hostId && <small>桌長</small>}</li>)}
           <li><button className="add-person" aria-expanded={inviting} aria-label={inviting ? '收起邀請' : '邀朋友入座'} onClick={onInvite}><b aria-hidden="true">{inviting ? '×' : '＋'}</b><span>{inviting ? '收起' : '邀朋友'}</span></button></li>

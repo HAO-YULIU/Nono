@@ -5,12 +5,12 @@ import { Entrance } from './Character.jsx';
 import { Guide, seenGuide } from './Guide.jsx';
 import Lobby from './Lobby.jsx';
 import Meet from './Meet.jsx';
-import { FrameFoot, FrameTop } from './scenes.jsx';
+import { usePushSync } from './push.js';
+import { Icon } from './scenes.jsx';
 import Solo from './Solo.jsx';
 import Table from './Table.jsx';
-import { useDocument } from './store.js';
-import { phaseOf } from './time.js';
-import { Loading, Toast, useNow } from './ui.jsx';
+import { useDocument, useMyTables } from './store.js';
+import { Loading, Toast } from './ui.jsx';
 
 const readRoute = () => {
   const [, page = '', tid = '', view = '', mid = '', tab = '', spot = ''] = location.hash.split('/');
@@ -53,9 +53,6 @@ export default function App() {
     timer.current = setTimeout(() => setMessage(''), 3500);
   }, []);
   useEffect(() => watchUser(setUser), []);
-  // 整個畫面跟著台灣現在的時間換日夜
-  const phase = phaseOf(useNow());
-  useEffect(() => { document.documentElement.dataset.phase = phase; }, [phase]);
   useEffect(() => {
     const onHash = () => { setRoute(readRoute()); scrollTo(0, 0); };
     addEventListener('hashchange', onHash);
@@ -78,16 +75,23 @@ export default function App() {
   return (
     <Toast.Provider value={toast}>
       <Offline />
-      {route.page && <FrameTop />}
       <Safe>{screen}</Safe>
-      {greeted && route.page !== 'help' && user && profile && !atDoor.current && <FrameFoot />}
+      {greeted && route.page !== 'help' && user && profile && !atDoor.current && <TabBar route={route} />}
       <Asker />
       <div className="toast" role="status" data-show={!!message}>{message}</div>
     </Toast.Provider>
   );
 }
 
+const BAR = [['#/', 'home', '首頁'], ['#/me/mymeets', 'meets', '行程'], ['#/me/money', 'settle', '帳款'], ['#/me', 'look', '我的']];
+/** 手機 App 常見的底部導覽，在哪一頁都能一步回到這四個地方。 */
+function TabBar({ route }) {
+  const at = route.page !== 'me' ? '首頁' : { mymeets: '行程', money: '帳款' }[route.tid] || '我的';
+  return <nav className="bar" aria-label="主選單">{BAR.map(([href, icon, name]) => <a key={href} href={href} aria-current={at === name ? 'page' : undefined}><Icon name={icon} />{name}</a>)}</nav>;
+}
+
 function Inside({ route, ...props }) {
+  usePushSync(props.uid, useMyTables(props.uid));
   useEffect(() => { scrollTo(0, 0); }, []); // 角色表單很長，進門後要回到最上面
   if (route.page === 't' && route.tid) {
     return route.mid

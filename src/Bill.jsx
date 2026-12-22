@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ask, askDelete } from './ask.jsx';
 import { POOL, balances, groupOrders, poolStatus, billShares, billTotal, doubtBill, itemsTotal, suggestPayer, validateBill } from './logic.js';
 import { addSpend, removeBill, saveBill } from './store.js';
+import { notify } from './push.js';
 import { Check, Tick, money, shortName, tidy, useAction } from './ui.jsx';
 
 const toInt = (text) => (/^\d{1,8}$/.test(text) ? Number(text) : NaN);
@@ -74,7 +75,7 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
     const doubt = doubtBill(clean, siblings.filter((b) => b.id !== bill?.id));
     if (doubt && !await ask({ title: `${clean.name}，共 ${money(billTotal(clean))} 元`, text: doubt, yes: '沒有錯，送單', no: '我再看看' })) return;
     if (bill && JSON.stringify(bill) !== opened && !await ask({ title: '這張帳單剛被別人改過', text: '送出後會用你填的內容蓋掉別人的修改。', yes: '用我的', no: '先不要', danger: true })) return;
-    if (await run.once(() => saveBill(tid, bill?.id, clean), '已送單')) close();
+    if (await run.once(async () => { const ref = await saveBill(tid, bill?.id, clean); if (!bill) notify(tid, 'bill', ref.id); }, '已送單')) close();
   };
 
   return (
@@ -163,7 +164,7 @@ export function BillSlip({ tid, bill, absent, people: everyone, uid, tableName, 
 
 /** 把帳單畫成圖片下載，方便傳到 LINE。 */
 async function saveImage(bill, people, shares, payer, tableName) {
-  await document.fonts.load('40px Huninn', bill.name + tableName);
+  await document.fonts.load('900 40px "Noto Sans TC"', bill.name + tableName);
   const W = 720;
   const rows = [
     ...bill.items.map((it) => [it.name, it.amount, people.filter((p) => it.eaters.includes(p.id)).map((p) => p.name).join('、')]),
@@ -176,13 +177,13 @@ async function saveImage(bill, people, shares, payer, tableName) {
   canvas.height = H * 2;
   const c = canvas.getContext('2d');
   c.scale(2, 2);
-  const font = (size, family = '"Noto Sans TC"') => { c.font = `${size}px ${family}, sans-serif`; };
+  const font = (size, weight = 400) => { c.font = `${weight} ${size}px "Noto Sans TC", sans-serif`; };
   const line = (y) => { c.fillStyle = '#1F2A44'; c.fillRect(40, y, W - 80, 2); };
   const put = (text, x, y, align = 'left', max = 420) => { c.textAlign = align; c.fillText(text, x, y, max); };
   c.fillStyle = '#FBFCFA'; c.fillRect(0, 0, W, H);
-  c.fillStyle = '#C8202F'; c.fillRect(0, 0, W, 16);
+  c.fillStyle = '#CB2E21'; c.fillRect(0, 0, W, 16);
   c.fillStyle = '#1F2A44';
-  font(42, 'Huninn'); put(bill.name, 40, 84, 'left', 640);
+  font(42, 900); put(bill.name, 40, 84, 'left', 640);
   font(22); put(`${tableName}　${payer}`, 40, 124, 'left', 640);
   line(148);
   let y = 190;
@@ -192,7 +193,7 @@ async function saveImage(bill, people, shares, payer, tableName) {
     y += 82;
   }
   line(y - 26);
-  c.fillStyle = '#C8202F'; font(38, 'Huninn'); put('合計', 40, y + 28); put(`${money(billTotal(bill))} 元`, W - 40, y + 28, 'right');
+  c.fillStyle = '#CB2E21'; font(38, 900); put('合計', 40, y + 28); put(`${money(billTotal(bill))} 元`, W - 40, y + 28, 'right');
   y += 88;
   c.fillStyle = '#1F2A44'; font(25);
   for (const p of people) { put(p.name, 40, y); put(`${money(shares[p.id])} 元`, W - 40, y, 'right'); y += 48; }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { ask, askDelete, askName, copyText, tell } from './ask.jsx';
 import { Avatar } from './art.jsx';
 import { Icon, Say } from './scenes.jsx';
@@ -7,9 +7,10 @@ import { Draw, Games, Icebreaker, Rating } from './Play.jsx';
 import { budgetResult, checkSlot, countdown, nextStep, sameName, groupOrders, myBudget, withBudget, voteClosed, waitingFor, lateMinutes, leaders, mapUrl } from './logic.js';
 import { meetActions, peopleOf, repeatMeet, useDocument, useList } from './store.js';
 import { isOn } from './features.js';
+import { notify, usePushKey } from './push.js';
 import { fromInput, taiwan } from './time.js';
 import { useTheme } from './themes.jsx';
-import { AddLine, Check, Loading, Slip, dateText, useAction, useNow } from './ui.jsx';
+import { AddLine, Check, Loading, Slip, Toast, dateText, useAction, useNow } from './ui.jsx';
 
 const TABS = [['plan', '約好'], ['bills', '記帳'], ['day', '當天'], ['play', '玩樂']];
 
@@ -53,7 +54,7 @@ export default function Meet({ tid, mid, uid, startTab, spot }) {
     if (name) run(() => act.rename(name), '已改名');
   };
   const again = async () => {
-    if (await ask({ title: `再約一次「${meet.name}」？`, text: '會用同樣的店家和分工開一場新的，這一場的紀錄還在。', yes: '再約一次' })) run.once(async () => { location.hash = `#/t/${tid}/m/${await repeatMeet(tid, uid, meet)}`; }, '新的聚會開好了，來約時間吧');
+    if (await ask({ title: `再約一次「${meet.name}」？`, text: '會用同樣的店家和分工開一場新的，這一場的紀錄還在。', yes: '再約一次' })) run.once(async () => { location.hash = `#/t/${tid}/m/${await repeatMeet(tid, uid, meet).then((id) => { notify(tid, 'meet', id); return id; })}`; }, '新的聚會開好了，來約時間吧');
   };
   const cancel = async () => {
     if (mine.length) return tell('還不能取消', `這次聚會有 ${mine.length} 張帳單，先到「記帳」刪掉，錢才不會算錯。`);
@@ -98,12 +99,15 @@ const DateBlock = ({ ms }) => {
   return <div className="date-block" aria-hidden="true"><span>{d ? `${d.month}月` : '日期'}</span><b>{d ? d.day : '？'}</b></div>;
 };
 
-function Waiting({ meet, people, run, closed }) {
+function Waiting({ table, meet, people, uid, run, closed }) {
+  const toast = useContext(Toast);
+  const canPush = usePushKey();
   const waiting = closed ? [] : waitingFor(meet, people.filter((p) => !p.guest && !p.gone));
   if (!waiting.length) return null;
   const names = waiting.map((p) => p.name).join('、');
   return (
     <p>還沒回覆：<b>{names}</b>
+      {canPush && waiting.some((p) => p.id !== uid) && <button className="link" onClick={async () => { const n = await notify(table.id, 'vote', meet.id); toast(n ? '已傳通知提醒' : '通知沒有送到，他們可能還沒開通知，改用複製提醒吧'); }}>傳通知提醒</button>}
       <button className="link" onClick={() => run(() => copyText(`${names}，「${meet.name}」就等你們回覆了：${location.href}`), '已複製提醒，貼到 LINE 吧')}>複製提醒</button></p>
   );
 }
@@ -170,7 +174,7 @@ function Deadline({ meet, act, run, canManage, closed }) {
   );
 }
 
-function Time({ meet, people, uid, act, run, canManage, closed }) {
+function Time({ table: { id: tid }, meet, people, uid, act, run, canManage, closed }) {
   const slots = Object.entries(meet.slots).map(([id, ms]) => ({ id, ms })).sort((a, b) => a.ms - b.ms);
   const voters = people.filter((p) => !p.guest && !p.gone);
   const free = (id) => voters.filter((p) => meet.free[p.id]?.includes(id));
@@ -178,7 +182,7 @@ function Time({ meet, people, uid, act, run, canManage, closed }) {
   const pick = async (s) => {
     const no = voters.filter((p) => !meet.free[p.id]?.includes(s.id)).map((p) => p.name);
     if (no.length && !await ask({ title: `就定 ${dateText(s.ms)}？`, text: `${no.join('、')}沒有勾這個時段。`, yes: '就這天' })) return;
-    run(() => act.pickSlot(s.id), '時間定了');
+    if (await run(() => act.pickSlot(s.id), '時間定了')) notify(tid, 'time', meet.id);
   };
   const remove = async (s) => {
     const n = free(s.id).length;
@@ -239,7 +243,7 @@ function Budget({ meet, people, uid, act, run, closed }) {
     : <Slip id="budget" title="想花多少？" note={total ? `${total} 人選了` : '可以不選'}>{body}</Slip>;
 }
 
-function Places({ meet, people, uid, act, run, canManage, closed }) {
+function Places({ table: { id: tid }, meet, people, uid, act, run, canManage, closed }) {
   const wishes = useList(`users/${uid}/wishes`) || [];
   const places = Object.entries(meet.places).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.createdAt - b.createdAt);
   const voters = (id) => people.filter((p) => meet.votes[p.id] === id);
@@ -249,7 +253,7 @@ function Places({ meet, people, uid, act, run, canManage, closed }) {
   const pick = async (p) => {
     const lead = top.length > 0 && !top.includes(p) && top.map((x) => x.name).join('、');
     if (lead && !await ask({ title: `就選「${p.name}」？`, text: `目前票數最多的是${lead}。`, yes: '就這家' })) return;
-    run(() => act.pickPlace(p.id), '地點定了');
+    if (await run(() => act.pickPlace(p.id), '地點定了')) notify(tid, 'place', meet.id);
   };
   const remove = async (p) => {
     const n = voters(p.id).length;
@@ -288,7 +292,7 @@ function Places({ meet, people, uid, act, run, canManage, closed }) {
       <details id="wheel" className="fold"><summary>選不出來？用命運轉盤</summary>
         {meet.placeId ? <p className="muted">店家已經決定了。</p>
           : candidates.length < 2 ? <p className="muted">{places.length > 1 ? '已經有一家領先，直接選它就好。票數一樣時才需要轉盤。' : '先提名至少兩家店，才能轉。'}</p>
-            : canManage ? <Wheel options={candidates} onPick={(id) => run(() => act.pickPlace(id), '命運決定了')} />
+            : canManage ? <Wheel options={candidates} onPick={async (id) => { if (await run(() => act.pickPlace(id), '命運決定了')) notify(tid, 'place', meet.id); }} />
               : <p className="muted">目前平手，由發起人來轉，結果大家都看得到。</p>}
       </details>
     </>
@@ -298,8 +302,8 @@ function Places({ meet, people, uid, act, run, canManage, closed }) {
     : <Slip id="place" title="去哪一家？" note="一人一票">{body}</Slip>;
 }
 
-const WHEEL = ['#C8202F', '#F2B632', '#1F6B45', '#F6C9CF', '#2F5D8C', '#F58F6A'];
-const DARK = new Set(['#C8202F', '#1F6B45', '#2F5D8C']);
+const WHEEL = ['#CB2E21', '#F2B632', '#1F6B45', '#F6C9CF', '#2F5D8C', '#F58F6A'];
+const DARK = new Set(['#CB2E21', '#1F6B45', '#2F5D8C']);
 
 export function Wheel({ options, onPick }) {
   const [spin, setSpin] = useState({ turn: 0, busy: false });

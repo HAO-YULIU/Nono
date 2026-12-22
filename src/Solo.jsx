@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ask, askDelete } from './ask.jsx';
 import { Avatar } from './art.jsx';
 import { logout } from './auth.js';
 import { BindEmail, CharacterForm } from './Character.jsx';
+import { NotifySettings } from './Notify.jsx';
 import { PayoutEditor } from './Payout.jsx';
+import { useTheme } from './themes.jsx';
 import { MonthBars } from './Chart.jsx';
-import { Counter, Say } from './scenes.jsx';
+import { Say } from './scenes.jsx';
 import { taiwan, taiwanMidnight } from './time.js';
 import { MY_GROUPS } from './features.js';
 import { Menu } from './Menu.jsx';
@@ -26,8 +28,7 @@ export default function Solo({ user, uid, profile, part: asked }) {
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [error, setError] = useState('');
-  // 個人空間用自己的深夜配色
-  useEffect(() => { document.body.classList.add('night'); return () => document.body.classList.remove('night'); }, []);
+  useTheme(profile.theme);
   const now = useNow();
   // 把每一桌的聚會、分工和欠款整理成自己的清單
   const all = (tables || []).filter((t) => feeds[t.id]).map((table) => ({ table, ...feeds[table.id] }));
@@ -57,7 +58,6 @@ export default function Solo({ user, uid, profile, part: asked }) {
       <nav className="back"><a href={part ? '#/me' : '#/'}>{part ? '回一人桌' : '回大廳'}</a></nav>
       {!part && (
         <>
-          <Counter />
           <header className="who">
             <Avatar person={profile} size={64} label={false} />
             <div><h1>{profile.name}的一人桌</h1><p>這裡的內容只有你看得到。</p></div>
@@ -102,6 +102,7 @@ export default function Solo({ user, uid, profile, part: asked }) {
         </ul>
       </Slip>}
       {part === 'pay' && tables && <PayoutEditor uid={uid} tableIds={tables.map((t) => t.id)} />}
+      {part === 'notify' && tables && <NotifySettings uid={uid} tables={tables} />}
       {part === 'account' && <Slip title="帳號">
         {user.email
           ? <><p>已綁定 {user.email}</p><button className="btn" onClick={async () => { if (await ask({ title: '要登出嗎？', text: `之後用 ${user.email} 登入，資料都還在。`, yes: '登出' })) { location.hash = '#/'; logout(); } }}>登出</button></>

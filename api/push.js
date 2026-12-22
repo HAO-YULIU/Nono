@@ -1,0 +1,99 @@
+// 傳送手機通知。用呼叫者自己的登入憑證讀 Firestore，所以他看不到的桌，這裡也讀不到。
+// 通知文字一律照資料庫的內容產生，不接受網頁傳來的文字。
+import { sendNotification } from 'web-push';
+
+const PROJECT = 'momey-84c2d';
+const HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.apple\.com$/, /^updates\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/];
+const FRESH = 10 * 60000;
+
+const plain = (v) => {
+  if (!v) return undefined;
+  if ('mapValue' in v) return fields(v.mapValue.fields);
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(plain);
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('nullValue' in v) return null;
+  return Object.values(v)[0];
+};
+const fields = (f = {}) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, plain(v)]));
+const when = (ms) => new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Taipei' }).format(ms);
+const money = (n) => n.toLocaleString('zh-TW');
+const isId = (v) => typeof v === 'string' && /^[\w-]{1,120}$/.test(v);
+
+/** 回傳 [收件人, 通知] 的清單；資料對不上就是空的。 */
+async function compose({ kind, id, uid, table, read, list, now }) {
+  const name = (who) => table.people[who]?.name || '朋友';
+  const others = table.memberIds.filter((m) => m !== uid);
+  const to = (people, note) => people.filter((p) => p !== uid && table.memberIds.includes(p)).map((p) => [p, note]);
+  const from = `「${table.name}」`;
+  if (['meet', 'time', 'place', 'vote'].includes(kind)) {
+    const meet = await read(`meets/${id}`);
+    if (!meet) return [];
+    const coming = others.filter((p) => !meet.absent[p]);
+    const at = meet.slots[meet.slotId];
+    const note = { url: `/#/t/${table.id}/m/${id}`, tag: `${kind}-${id}` };
+    const managing = meet.by === uid || table.hostId === uid;
+    if (kind === 'meet') return meet.by === uid && now - meet.createdAt < FRESH ? to(others, { ...note, title: `${name(uid)}揪了「${meet.name}」`, body: `${from}有新聚會，點進來勾你有空的時間。` }) : [];
+    if (kind === 'time') return managing && at ? to(coming, { ...note, title: `「${meet.name}」時間定了`, body: when(at) }) : [];
+    if (kind === 'place') return managing && meet.places[meet.placeId] ? to(coming, { ...note, title: `「${meet.name}」地點定了`, body: `${meet.places[meet.placeId].name}${at ? `，${when(at)}` : ''}` }) : [];
+    const waiting = coming.filter((p) => (!meet.slotId && !(meet.free[p] || []).some((s) => s in meet.slots)) || (!meet.placeId && Object.keys(meet.places).length > 0 && !(meet.votes[p] in meet.places)));
+    return to(waiting, { ...note, title: `「${meet.name}」等你回覆`, body: `${name(uid)}提醒你：勾時間、投票選店，10 秒就好。` });
+  }
+  if (kind === 'bill') {
+    const bill = await read(`bills/${id}`);
+    if (!bill || now - bill.createdAt > FRESH) return [];
+    return to([...new Set(bill.items.flatMap((it) => it.eaters))], { url: `/#/t/${table.id}/m/${bill.meetId}/bills`, tag: `bill-${id}`, title: `${name(uid)}記了一筆「${bill.name}」`, body: `${from}有新帳單，看看有沒有記錯。` });
+  }
+  const owe = (t) => to([t.from], { url: `/#/t/${table.id}/settle`, tag: `debt-${t.id}`, title: `要付 ${money(t.amount)} 元給${name(t.to)}`, body: `${from}的帳算好了，點進來就能付。` });
+  if (kind === 'settle') return (await list('transfers')).filter((t) => !t.paid).flatMap(owe);
+  const transfer = ['owe', 'paid'].includes(kind) && await read(`transfers/${id}`);
+  if (!transfer) return [];
+  if (kind === 'owe') return !transfer.paid ? owe({ ...transfer, id }) : [];
+  return transfer.paid && transfer.from === uid ? to([transfer.to], { url: `/#/t/${table.id}/settle`, tag: `paid-${id}`, title: `${name(uid)}付給你 ${money(transfer.amount)} 元了`, body: `${from}，記得確認有沒有收到。` }) : [];
+}
+
+const recent = new Map();
+export async function deliver({ token, body, send, base = 'https://firestore.googleapis.com', now = Date.now() }) {
+  const { tid, kind, id = '' } = body || {};
+  if (!token || !isId(tid) || typeof kind !== 'string' || (kind !== 'settle' && !isId(id))) return { status: 400, sent: 0 };
+  const root = `${base}/v1/projects/${PROJECT}/databases/(default)/documents/tables/${tid}`;
+  const get = async (path) => { const r = await fetch(`${root}${path}`, { headers: { authorization: `Bearer ${token}` } }); return r.ok ? r.json() : null; };
+  const doc = await get('');
+  if (!doc) return { status: 403, sent: 0 };
+  // Firestore 收下這個憑證，代表簽章有效，裡面的使用者編號才可以用。
+  let uid;
+  try { const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url')); uid = claims.user_id || claims.sub; } catch { return { status: 403, sent: 0 }; }
+  const table = { id: tid, ...fields(doc.fields) };
+  if (!table.memberIds.includes(uid)) return { status: 403, sent: 0 };
+  const key = `${uid} ${tid} ${kind} ${id}`;
+  if (now - (recent.get(key) || 0) < 60000) return { status: 429, sent: 0 }; // 同一件事一分鐘只通知一次
+  const list = async (name) => ((await get(`/${name}?pageSize=300`))?.documents || []).map((d) => ({ id: d.name.split('/').at(-1), ...fields(d.fields) }));
+  const read = async (path) => { const d = await get(`/${path}`); return d && fields(d.fields); };
+  const notes = await compose({ kind, id, uid, table, read, list, now });
+  if (!notes.length) return { status: 200, sent: 0 };
+  if (recent.size > 5000) recent.clear();
+  recent.set(key, now);
+  const devices = Object.fromEntries((await list('push')).map((p) => [p.id, p.subs]));
+  const jobs = notes.flatMap(([who, note]) => (devices[who] || []).filter((s) => { try { const u = new URL(s.endpoint); return u.protocol === 'https:' && HOSTS.some((h) => h.test(u.hostname)); } catch { return false; } })
+    .map((s) => send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(note))));
+  const done = await Promise.allSettled(jobs);
+  return { status: 200, sent: done.filter((d) => d.status === 'fulfilled').length };
+}
+
+export default async function handler(req, res) {
+  const { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: secret } = process.env;
+  const ready = pub && secret;
+  res.setHeader('cache-control', 'no-store');
+  if (req.method === 'GET') return res.status(200).json({ key: ready ? pub : '' });
+  if (req.method !== 'POST') return res.status(405).json({ sent: 0 });
+  if (!ready) return res.status(503).json({ sent: 0 });
+  try {
+    const { status, sent } = await deliver({
+      token: (req.headers.authorization || '').replace(/^Bearer /, ''), body: req.body,
+      send: (sub, text) => sendNotification(sub, text, { TTL: 86400, timeout: 8000, vapidDetails: { subject: 'https://kaizhuo-tau.vercel.app', publicKey: pub, privateKey: secret } }),
+    });
+    return res.status(status).json({ sent });
+  } catch (error) {
+    console.error('push failed', error.message);
+    return res.status(500).json({ sent: 0 });
+  }
+}

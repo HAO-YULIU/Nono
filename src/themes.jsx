@@ -1,13 +1,13 @@
-// 大廳風格：牆面和天空的顏色在 styles.css，這裡是每種風格的插圖、燈籠和牆上的字。
+// 每一桌的風格：代表色和天空的顏色在 styles.css，這裡是每種風格的封面插圖。
 import { useEffect } from 'react';
-import { Figure, Lantern } from './art.jsx';
-import { Bottle, Bulbs, Kitchen, Line, Steam } from './scenes.jsx';
-import { PHASES, clockText, phaseOf, taiwan } from './time.js';
+import { Figure } from './art.jsx';
+import { Bottle, Kitchen, Line, Steam } from './scenes.jsx';
+import { phaseOf } from './time.js';
 import { useNow } from './ui.jsx';
 
 const INK = '#1F2A44';
 const Words = ({ x, y, size = 16, fill = '#FFF6D6', children }) => (
-  <text x={x} y={y} textAnchor="middle" fontSize={size} fontFamily="Huninn, sans-serif" fill={fill}>{children}</text>
+  <text x={x} y={y} textAnchor="middle" fontSize={size} fontFamily="Noto Sans TC, sans-serif" fill={fill}>{children}</text>
 );
 const Flame = ({ x, y, s = 1 }) => (
   <g transform={`translate(${x} ${y}) scale(${s})`}><g className="flame">
@@ -130,16 +130,16 @@ const Camp = () => (
 );
 
 export const THEMES = [
-  { id: 'stirfry', name: '熱炒店', lanterns: '熱炒', art: Kitchen, menu: ['三杯雞', '蛤蜊湯', '炒水蓮', '椒鹽蝦', '蔥爆牛', '炸豆腐', '鳳梨蝦球', '宮保雞丁'] },
-  { id: 'market', name: '夜市', lanterns: '夜市', art: NightMarket, outdoor: true },
-  { id: 'izakaya', name: '居酒屋', lanterns: '乾杯', art: Izakaya, menu: ['烤雞串', '玉子燒', '毛豆', '炸雞塊', '生魚片', '關東煮', '茶碗蒸', '烤秋刀魚'] },
-  { id: 'ktv', name: 'KTV 包廂', lanterns: '歡唱', art: Karaoke },
-  { id: 'beach', name: '海邊燒烤', lanterns: '海風', art: Beach, outdoor: true },
-  { id: 'camp', name: '露營', lanterns: '露營', art: Camp, outdoor: true },
+  { id: 'stirfry', name: '熱炒店', art: Kitchen },
+  { id: 'market', name: '夜市', art: NightMarket, outdoor: true },
+  { id: 'izakaya', name: '居酒屋', art: Izakaya },
+  { id: 'ktv', name: 'KTV 包廂', art: Karaoke },
+  { id: 'beach', name: '海邊燒烤', art: Beach, outdoor: true },
+  { id: 'camp', name: '露營', art: Camp, outdoor: true },
 ];
 export const themeOf = (id) => THEMES.find((t) => t.id === id) || THEMES[0];
 
-/** 讓整頁地板跟著大廳風格。 */
+/** 按鈕和重點色跟著這一桌的風格。 */
 export function useTheme(id) {
   const theme = themeOf(id).id;
   useEffect(() => { document.body.dataset.theme = theme; return () => { delete document.body.dataset.theme; }; }, [theme]);
@@ -156,33 +156,15 @@ const Sky = ({ phase }) => (
   </svg>
 );
 
-function Clock() {
-  const now = useNow();
-  const { hour, minute } = taiwan(now);
-  return (
-    <p className="clock"><svg viewBox="0 0 24 24" aria-hidden="true" stroke="#1F2A44" strokeWidth="2" strokeLinecap="round" fill="none">
-      <circle cx="12" cy="12" r="10" fill="#fff" /><path d="M12 12V7.5" transform={`rotate(${hour * 30 + minute / 2} 12 12)`} strokeWidth="2.6" /><path d="M12 12V4.8" transform={`rotate(${minute * 6} 12 12)`} />
-    </svg>台灣時間 {clockText(now)}　{PHASES[phaseOf(now)]}</p>
-  );
-}
-
-/** 大廳的上半部：牆或天空、燈串、招牌、時鐘和場景插圖。children 放在招牌下面。 */
-export function Scene({ theme: id, sign, small, children }) {
+/** 這一桌的封面，天色跟著台灣時間變。 */
+export function Cover({ theme: id }) {
   const theme = themeOf(id);
   const phase = phaseOf(useNow());
   const Art = theme.art;
   return (
-    <div className="scene" data-theme={theme.id} data-phase={phase} data-small={small}>
-      <div className="wall">
-        {theme.outdoor && <Sky phase={phase} />}
-        <Bulbs />
-        {!small && theme.menu && <ul className="menu-wall" aria-hidden="true">{theme.menu.map((m) => <li key={m}>{m}</li>)}</ul>}
-        <div className="lanterns">{[...theme.lanterns].map((w) => <Lantern key={w} text={w} />)}</div>
-        <h1 className="sign">{sign}</h1>
-        {children}
-        <Clock />
-      </div>
-      <div className="kitchen" aria-hidden="true"><svg viewBox="0 0 760 170"><Art /></svg></div>
+    <div className="scene" data-theme={theme.id} data-phase={phase} aria-hidden="true">
+      {theme.outdoor && <Sky phase={phase} />}
+      <div className="kitchen"><svg viewBox="0 0 760 170"><Art /></svg></div>
     </div>
   );
 }
@@ -190,13 +172,13 @@ export function Scene({ theme: id, sign, small, children }) {
 export function ThemePicker({ value, onPick }) {
   const phase = phaseOf(useNow());
   return (
-    <div className="theme-pick" role="radiogroup" aria-label="大廳風格">
+    <div className="theme-pick" role="radiogroup" aria-label="風格">
       {THEMES.map((t) => {
         const Art = t.art;
         return (
           <label key={t.id} data-on={themeOf(value).id === t.id}>
             <input type="radio" name="theme" checked={themeOf(value).id === t.id} onChange={() => onPick(t.id)} />
-            <span className="scene mini" data-theme={t.id} data-phase={phase}><span className="wall" /><span className="kitchen"><svg viewBox="190 0 380 170" aria-hidden="true"><Art /></svg></span></span>
+            <span className="scene mini" data-theme={t.id} data-phase={phase}><span className="kitchen"><svg viewBox="190 0 380 170" aria-hidden="true"><Art /></svg></span></span>
             {t.name}
           </label>
         );

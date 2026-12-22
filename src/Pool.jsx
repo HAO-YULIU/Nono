@@ -10,7 +10,7 @@ const Jar = ({ full }) => (
   <svg viewBox="0 0 100 110" aria-hidden="true" stroke="#1f2a44" strokeWidth="3" strokeLinejoin="round">
     <path d="M22 26h56q12 8 12 24v42q0 12-12 12H22q-12 0-12-12V50q0-16 12-24z" fill="#e6f3f7" />
     {full && <g fill="#f2b632" strokeWidth="2">{[[24, 92], [44, 94], [64, 93], [80, 90], [32, 80], [54, 81], [74, 79], [44, 69], [64, 68]].map(([x, y]) => <ellipse key={`${x}${y}`} cx={x} cy={y} rx="11" ry="6" />)}</g>}
-    <rect x="18" y="12" width="64" height="15" rx="4" fill="#c8202f" /><path d="M41 19h18" stroke="#1f2a44" strokeWidth="4" />
+    <rect x="18" y="12" width="64" height="15" rx="4" fill="#cb2e21" /><path d="M41 19h18" stroke="#1f2a44" strokeWidth="4" />
     <path d="M20 52q1-9 7-14" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
   </svg>
 );

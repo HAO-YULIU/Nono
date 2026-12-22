@@ -1,25 +1,8 @@
 // 大場景與裝飾插圖。純裝飾，螢幕閱讀器會略過。
-import { Figure, LOOKS, Lantern } from './art.jsx';
+import { COLORS, Figure, LOOKS, RoundTable } from './art.jsx';
 
 const INK = '#1F2A44';
 export const Line = ({ children, w = 2.5 }) => <g stroke={INK} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">{children}</g>;
-
-/** 小燈泡串 */
-export const Bulbs = () => (
-  <svg className="bulbs" aria-hidden="true">
-    <defs><pattern id="bulbs" width="400" height="44" patternUnits="userSpaceOnUse">
-    <path d="M0 9Q50 39 100 12T200 12T300 12T400 9" fill="none" stroke={INK} strokeWidth="2" />
-    {[[22, 19], [52, 25], [82, 20], [122, 9], [152, 5], [182, 7], [222, 17], [252, 20], [282, 17], [322, 7], [352, 5], [382, 6]].map(([x, y], i) => (
-      <g key={x} className="bulb" style={{ '--i': i }}>
-        <rect x={x - 3} y={y} width="6" height="5" fill={INK} />
-        <circle cx={x} cy={y + 11} r="6.5" fill={['#FFD75E', '#FF9E7A', '#A6E0B8'][i % 3]} stroke={INK} strokeWidth="1.5" />
-        <path d={`M${x - 3} ${y + 9}q1-2.5 3-3`} stroke="#fff" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-      </g>
-    ))}
-    </pattern></defs>
-    <rect width="100%" height="44" fill="url(#bulbs)" />
-  </svg>
-);
 
 export const Bottle = ({ x, y, color = '#2E7D4F', label = '#FFF6D6' }) => (
   <g transform={`translate(${x} ${y})`} strokeWidth="1.8">
@@ -65,75 +48,15 @@ export const Kitchen = () => (
       {[532, 553, 574, 595, 625, 646, 667, 688].map((x) => <Bottle key={x} x={x} y={119} color="#D5302B" label="#fff" />)}
       <path d="M534 96l22-46M542 98l18-38" stroke="#fff" strokeWidth="3" opacity=".7" />
     </Line>
-    <text x="144" y="158" textAnchor="middle" fontSize="17" fontFamily="Huninn, sans-serif" fill="#FFF6D6">現撈海鮮</text>
-    <text x="617" y="37" textAnchor="middle" fontSize="16" fontFamily="Huninn, sans-serif" fill="#FFF6D6">冰透啤酒</text>
+    <text x="144" y="158" textAnchor="middle" fontSize="17" fontFamily="Noto Sans TC, sans-serif" fill="#FFF6D6">現撈海鮮</text>
+    <text x="617" y="37" textAnchor="middle" fontSize="16" fontFamily="Noto Sans TC, sans-serif" fill="#FFF6D6">冰透啤酒</text>
     <Steam x={360} y={56} />
   </>
 );
 
-/** 入口：六個角色排排站在吧台後 */
-export const Crew = () => (
-  <div className="crew" aria-hidden="true">
-    <div className="crew-row">
-      {LOOKS.map(([look], i) => <svg key={look} viewBox="0 0 64 64" style={{ '--i': i }}><Figure look={look} /></svg>)}
-    </div>
-    <div className="crew-bar" />
-  </div>
-);
-
-/** 每一頁的外框：上面遮雨棚、下面角色排排站，電腦版兩側掛燈籠。花紋和顏色在 styles.css，跟著風格換。 */
-export const FrameTop = () => (
-  <div aria-hidden="true">
-    <div className="eaves" />
-    {['開', '桌'].map((w, i) => <div key={w} className="hang" data-side={i}><Lantern text={w} /><Lantern text={i ? '吃' : '來'} /><Lantern text={i ? '飯' : '坐'} /></div>)}
-  </div>
-);
-export const FrameFoot = () => (
-  <footer className="foot" aria-hidden="true">
-    <div className="foot-row">{LOOKS.map(([look], i) => <svg key={look} viewBox="0 0 64 64" style={{ '--i': i }}><Figure look={look} /></svg>)}</div>
-    <div className="foot-bar" />
-  </footer>
-);
-
-/** 一人桌：吊燈、拉麵和清酒 */
-export const Counter = () => (
-  <svg className="counter" viewBox="0 0 360 170" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <path d="M180 46L70 170H290z" fill="#FFD98A" opacity=".2" />
-    <Line>
-      <path d="M180 0v20" /><path d="M146 48q4-28 34-28t34 28z" fill="#D9822B" /><path d="M166 48q14 14 28 0z" fill="#FFE9A8" />
-      <path d="M18 74h86M256 74h86" strokeWidth="6" stroke="#8A5A33" />
-      <Bottle x={28} y={33} color="#5B7FA8" /><Bottle x={52} y={33} color="#2E7D4F" /><path d="M78 56h18v15H78z" fill="#EFE3CB" />
-      <path d="M266 58h20l-3 13h-14z" fill="#EFE3CB" /><path d="M294 52h16v19h-16z" fill="#C8202F" /><path d="M318 60q9-6 18 0l-3 11h-12z" fill="#7FA6B8" />
-      {/* 拉麵 */}
-      <path d="M118 106h124q-3 44-38 48h-48q-35-4-38-48z" fill="#C8202F" /><path d="M126 122h108" stroke="#FFE9A8" strokeWidth="4" strokeDasharray="8 6" />
-      <ellipse cx="180" cy="106" rx="62" ry="15" fill="#F3C86B" />
-      <path d="M134 107q12-9 24 0t24 0 24 0 20 0" fill="none" stroke="#FFF0C2" strokeWidth="5" />
-      <ellipse cx="156" cy="101" rx="13" ry="7" fill="#fff" /><ellipse cx="156" cy="101" rx="6" ry="3.5" fill="#F58A2B" stroke="none" />
-      <path d="M184 92h20v13h-20z" fill="#2B4B3A" /><path d="M208 100q8-7 15 0-7 7-15 0z" fill="#E9A08C" />
-      <path d="M226 94l62-34M231 99l61-29" stroke="#8A5A33" strokeWidth="4" />
-      <path d="M296 128h26l-3 26h-20z" fill="#7FA6B8" /><path d="M42 134h40v20H42z" fill="#EFE3CB" /><path d="M47 144h22" />
-    </Line>
-    <rect y="154" width="360" height="16" fill="#8A5A33" />
-    <Steam x={160} y={86} />
-  </svg>
-);
-
-const DISHES = {
-  greens: <><path d="M12 22q5-10 11-4 5-9 11-1 7-1 5 8-6 9-15 8-11 0-12-11z" fill="#6DB36B" /><path d="M18 24l7-3M29 27l6-5" stroke="#3F8A4C" /></>,
-  shrimp: <><path d="M13 19q8-8 13 1-8 6-13-1zM26 15q9-6 12 4-9 4-12-4zM19 31q9-7 14 1-8 6-14-1z" fill="#F58F6A" /><path d="M31 27l5 3" stroke="#6DB36B" strokeWidth="3" /></>,
-  egg: <><path d="M11 25q-1-13 12-13 16-1 16 12 0 14-14 14-13 0-14-13z" fill="#fff" /><circle cx="25" cy="25" r="6" fill="#FFC93C" /></>,
-  chicken: <><path d="M12 24q3-9 10-6l3 6-7 7q-5-1-6-7zM27 14q9 0 10 9l-7 3-6-5zM22 31l8-3 6 5q-6 6-14 4z" fill="#A65B2A" /><path d="M20 14l4 3M36 29l3-3" stroke="#6DB36B" strokeWidth="3" /></>,
-};
-const Dish = ({ kind, style }) => (
-  <svg className="dish-art" viewBox="0 0 50 50" style={style} aria-hidden="true">
-    <circle cx="25" cy="25" r="23" fill="#fff" stroke={INK} strokeWidth="2.2" /><circle cx="25" cy="25" r="17.5" fill="#F3F6F3" stroke="#2F5D8C" strokeWidth="1.5" />
-    <g stroke={INK} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{DISHES[kind]}</g>
-  </svg>
-);
-/** 桌面四角的菜 */
-export const Dishes = () => (
-  <>{Object.keys(DISHES).map((kind, i) => <Dish key={kind} kind={kind} style={{ '--turn': `${45 + i * 90}deg` }} />)}</>
-);
+/** 開桌的招牌畫面：大家圍著圓桌坐。 */
+const CAST = LOOKS.map(([look], i) => ({ id: look, name: '', look, color: COLORS[i][0], photo: '' }));
+export const Gathering = () => <div className="gathering" aria-hidden="true"><RoundTable people={CAST} seats={6}><strong>開桌</strong></RoundTable></div>;
 
 const ICONS = {
   meets: <><path d="M4 11h16M8 3v4M16 3v4" /><rect x="4" y="5" width="16" height="15" rx="2" /></>,
@@ -173,6 +96,13 @@ Object.assign(ICONS, {
   pay: <><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18M7 15h4" /></>,
   account: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M4 7l8 6 8-6" /></>,
 });
+Object.assign(ICONS, {
+  home: <><path d="M4 11l8-7 8 7v9H4z" /><path d="M10 20v-6h4v6" /></>,
+  bell: <><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" /><path d="M10 21h4" /></>,
+  help: <><circle cx="12" cy="12" r="9" /><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300q-1 .5-1 1.700M12 17h.01" /></>,
+  color: <><circle cx="12" cy="12" r="9" /><path d="M12 3v18" /><path d="M12 6a6 6 0 0 1 0 12" fill="currentColor" /></>,
+});
+ICONS.notify = ICONS.bell;
 ICONS.game = ICONS.play;
 ICONS.plan = ICONS.meets;
 export const Icon = ({ name }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;

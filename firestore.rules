@@ -179,6 +179,15 @@ service cloud.firestore {
           && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 50;
       }
 
+      // 手機通知的登記：同桌的人讀得到（才送得出通知），只能改自己的。內容只有推播位址，沒有私鑰就不能用。
+      match /push/{who} {
+        allow read: if isMember();
+        allow create, update: if isMember() && uid() == who
+          && request.resource.data.keys().hasOnly(['subs'])
+          && request.resource.data.subs is list && request.resource.data.subs.size() <= 5;
+        allow delete: if isMember() && (uid() == who || isHost());
+      }
+
       // 公費進出：記錄後不能改，只有記的人或桌長能刪。
       match /pool/{id} {
         allow read: if isMember();

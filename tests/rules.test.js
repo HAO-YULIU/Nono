@@ -184,3 +184,23 @@ test('只有桌長能收桌', async () => {
   await allow(b.commit());
   await allow(open(stranger, `${T}s`, '1'));
 });
+
+test('手機通知：同桌讀得到，只能改自己的', async () => {
+  const [host, friend] = ['pushHost', 'pushFriend'].map(as);
+  const tid = `push${run}`;
+  await allow(open(host, tid, '1'));
+  const b = friend.batch();
+  b.set(friend.at('users', friend.uid, 'worlds', '1'), { tid });
+  b.update(friend.at('tables', tid), { memberIds: arrayUnion(friend.uid), [`people.${friend.uid}`]: person('1') });
+  await allow(b.commit());
+  const subs = [{ endpoint: 'https://fcm.googleapis.com/x', p256dh: 'a', auth: 'b' }];
+  await allow(setDoc(friend.at('tables', tid, 'push', friend.uid), { subs }));
+  await allow(getDocs(host.list('tables', tid, 'push')));
+  await deny(getDocs(stranger.list('tables', tid, 'push')));
+  await deny(setDoc(stranger.at('tables', tid, 'push', stranger.uid), { subs }));
+  await deny(setDoc(host.at('tables', tid, 'push', friend.uid), { subs }));
+  await deny(setDoc(friend.at('tables', tid, 'push', friend.uid), { subs, more: 1 }));
+  await deny(setDoc(friend.at('tables', tid, 'push', friend.uid), { subs: Array(6).fill(subs[0]) }));
+  await deny(deleteDoc(stranger.at('tables', tid, 'push', friend.uid)));
+  await allow(deleteDoc(host.at('tables', tid, 'push', friend.uid)));
+});

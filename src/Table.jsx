@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { ask, askName, copyText, tell } from './ask.jsx';
 import { TABLE_TABS, isOn } from './features.js';
@@ -13,7 +13,8 @@ import { badges, balances, billsCsv, birthdayIn, billTotal, poolStatus, meetTime
 import { TEMPLATES } from './decks.js';
 import { Food, Pool } from './Pool.jsx';
 import { addGuest, createMeet, deleteTable, joinTable, leaveTable, markPaid, peopleOf, renameTable, settleTable, useDocument, useList } from './store.js';
-import { AddLine, Loading, Slip, dateText, money, useAction, useNow } from './ui.jsx';
+import { notify, usePushKey } from './push.js';
+import { AddLine, Loading, Slip, Toast, dateText, money, useAction, useNow } from './ui.jsx';
 
 function Join({ tid, uid, profile, onJoined }) {
   const run = useAction();
@@ -86,7 +87,7 @@ function Seated({ table, uid, run, view }) {
   const birthdays = here.map((p) => ({ p, days: birthdayIn(p.birthday, now) })).filter((x) => x.days !== null && x.days <= 14).sort((a, b) => a.days - b.days);
   const celebrate = (p) => run.once(async () => { location.hash = `#/t/${tid}/m/${await createMeet(tid, uid, `幫${p.name}慶生`, ['訂蛋糕', '訂位', '準備禮物', '帶蠟燭和打火機'])}`; });
   const around = here.filter((p) => p.freeUntil > now);
-  const quick = () => run.once(async () => { location.hash = `#/t/${tid}/m/${await createMeet(tid, uid, '臨時揪一下')}`; });
+  const quick = () => run.once(async () => { location.hash = `#/t/${tid}/m/${await createMeet(tid, uid, '臨時揪一下').then((mid) => { notify(tid, 'meet', mid); return mid; })}`; });
   const leave = async () => {
     const open = transfers.some((t) => !t.paid && (t.from === uid || t.to === uid));
     if (poolStatus(pool, bills, people.map((p) => p.id)).left[uid] !== 0) return tell('還不能離開', '你在公費還有餘額或欠款，先到「公費」退錢或補齊。');
@@ -149,6 +150,7 @@ function Meets({ table, uid, meets, bills, run }) {
   const [name, setName] = useState('');
   const [kind, setKind] = useState(null);
   const [error, setError] = useState('');
+  const open = async (creating) => { const mid = await creating; notify(table.id, 'meet', mid); return mid; };
   const pick = (t) => {
     const same = kind?.id === t.id;
     // 只有名稱還沒自己改過時，才跟著範本換
@@ -159,7 +161,7 @@ function Meets({ table, uid, meets, bills, run }) {
   const create = (e) => {
     e.preventDefault();
     if (!name.trim()) return setError('請輸入聚會名稱');
-    run.once(async () => { location.hash = `#/t/${table.id}/m/${await createMeet(table.id, uid, name.trim(), isOn(table, 'chores') ? kind?.chores : [])}`; });
+    run.once(async () => { location.hash = `#/t/${table.id}/m/${await open(createMeet(table.id, uid, name.trim(), isOn(table, 'chores') ? kind?.chores : []))}`; });
   };
   return (
     <>
@@ -192,6 +194,7 @@ function Meets({ table, uid, meets, bills, run }) {
 }
 
 function Settle({ table, uid, people, meets, bills, transfers, run }) {
+  const toast = useContext(Toast);
   const ids = people.map((p) => p.id);
   const person = (id) => people.find((p) => p.id === id);
   const stale = needsSettling(bills, transfers, ids);
@@ -203,8 +206,10 @@ function Settle({ table, uid, people, meets, bills, transfers, run }) {
     const yes = t.paid
       ? await ask({ title: '改回還沒還？', text: `${line}，會重新算成欠款。`, yes: '改回未還' })
       : await ask({ title: '錢已經付了嗎？', text: `${line}。${t.from === uid || t.to === uid ? '' : '這不是你的帳，確認過再按。'}`, yes: '已經付了' });
-    if (yes) run(() => markPaid(table.id, t.id, !t.paid), t.paid ? '改回未還了' : '記好了');
+    if (yes && await run(() => markPaid(table.id, t.id, !t.paid), t.paid ? '改回未還了' : '記好了') && !t.paid) notify(table.id, 'paid', t.id);
   };
+  const canPush = usePushKey();
+  const nudge = async (t) => { const sent = await notify(table.id, 'owe', t.id); toast(sent ? `已通知${person(t.from).name}` : `通知沒有送到，${person(t.from).name}可能還沒開通知，改用複製催款文字吧`); };
   const exportCsv = () => {
     // 開頭加 BOM，Excel 才會用 UTF-8 顯示中文
     const url = URL.createObjectURL(new Blob(['\ufeff', billsCsv(bills, meets, people)], { type: 'text/csv;charset=utf-8' }));
@@ -221,7 +226,7 @@ function Settle({ table, uid, people, meets, bills, transfers, run }) {
       {stale && (
         <div className="stale">
           <p>{transfers.length ? '帳單有變動，請重新結算。已還的錢會保留。' : '把所有聚會的帳合在一起，互相抵銷。'}</p>
-          <button className="btn primary wide" disabled={run.busy} onClick={() => run.once(() => settleTable(table.id, bills, transfers, ids), '算好了')}>{transfers.length ? '重新結算' : '結算'}</button>
+          <button className="btn primary wide" disabled={run.busy} onClick={() => run.once(() => settleTable(table.id, bills, transfers, ids), '算好了').then((ok) => ok && notify(table.id, 'settle'))}>{transfers.length ? '重新結算' : '結算'}</button>
         </div>
       )}
       <ul className="debts">
@@ -235,6 +240,7 @@ function Settle({ table, uid, people, meets, bills, transfers, run }) {
             {!t.paid && t.from === uid && !person(t.to).guest && <PayoutReveal tid={table.id} transfer={t} me={person(uid)} payee={person(t.to)} />}
             <div className="row links">
               <span className="state">{t.paid ? '已還' : '還沒還'}</span>
+              {!t.paid && canPush && t.from !== uid && !person(t.from).guest && <button className="link" onClick={() => nudge(t)}>傳通知提醒</button>}
               {!t.paid && <button className="link" onClick={() => run(() => copyText(remind(t)), '已複製，可以貼到 LINE')}>複製催款文字</button>}
               <button className="link" onClick={() => mark(t)}>{t.paid ? '改回未還' : '標記已還'}</button>
             </div>

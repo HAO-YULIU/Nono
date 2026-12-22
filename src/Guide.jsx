@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Figure } from './art.jsx';
 import { GROUPS, MY_GROUPS } from './features.js';
-import { Crew, Icon } from './scenes.jsx';
+import { Gathering, Icon } from './scenes.jsx';
 
 const PAGES = [...GROUPS, { name: '自己用也可以', look: 'clam', intro: '在「一人桌」，只有你看得到。', items: MY_GROUPS.slice(0, 2).flatMap((g) => g.items) }];
 const KEY = 'kaizhuo-guide';
@@ -37,10 +37,9 @@ export function Guide({ invited, done }) {
       <section className="guide-body" key={step}>
         {step === 0 && (
           <div className="guide-hello">
-            <h1 className="sign" ref={title} tabIndex="-1">開桌</h1>
-            <h2>跟朋友聚會，<br />從約時間到算清錢</h2>
+            <Gathering />
+            <h1 ref={title} tabIndex="-1">跟朋友聚會，<br />從約時間到算清錢</h1>
             <p>不用下載，也不用註冊。</p>
-            <Crew />
           </div>
         )}
         {group && (

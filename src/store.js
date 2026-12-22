@@ -151,6 +151,7 @@ export function renameTable(tid, name) {
 export async function deleteTable({ id: tid, hostId, people }) {
   const snaps = await Promise.all(['meets', 'bills', 'transfers', 'pool'].map((name) => getDocs(list('tables', tid, name))));
   const refs = snaps.flatMap((snap) => snap.docs.map((d) => d.ref));
+  await getDocs(list('tables', tid, 'push')).then((snap) => refs.push(...snap.docs.map((d) => d.ref))).catch(() => {}); // 沒開放通知時讀不到，不影響收桌
   for (let i = 0; i < refs.length; i += 400) {
     const batch = writeBatch(db);
     refs.slice(i, i + 400).forEach((ref) => batch.delete(ref));
@@ -169,6 +170,16 @@ export function setFreeUntil(uid, until, tableIds) {
   tableIds.forEach((tid) => batch.update(at('tables', tid), { [`people.${uid}.freeUntil`]: until }));
   return batch.commit();
 }
+
+/** 手機通知的登記：每人每桌一份，最多記 5 台裝置。 */
+export const savePush = (tid, uid, sub) => runTransaction(db, async (tx) => {
+  const old = (await tx.get(at('tables', tid, 'push', uid))).data()?.subs || [];
+  tx.set(at('tables', tid, 'push', uid), { subs: [...old.filter((s) => s.endpoint !== sub.endpoint), sub].slice(-5) });
+});
+export const removePush = (tid, uid, endpoint) => runTransaction(db, async (tx) => {
+  const old = (await tx.get(at('tables', tid, 'push', uid))).data()?.subs || [];
+  tx.set(at('tables', tid, 'push', uid), { subs: old.filter((s) => s.endpoint !== endpoint) });
+});
 
 /** 公費進出：交錢是正數，退錢是負數。 */
 export const addPool = (tid, uid, who, amount) => addDoc(list('tables', tid, 'pool'), { who, amount, by: uid, createdAt: Date.now() });

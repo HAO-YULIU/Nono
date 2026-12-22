@@ -1,98 +1,142 @@
 import { useEffect, useState } from 'react';
 import { Avatar, RoundTable } from './art.jsx';
-import { Scene, ThemePicker, useTheme } from './themes.jsx';
-import { clockText } from './time.js';
-import { countdown } from './logic.js';
+import { NotifyHint } from './Notify.jsx';
+import { Icon } from './scenes.jsx';
+import { ThemePicker, themeOf, useTheme } from './themes.jsx';
+import { clockText, phaseOf, taiwan } from './time.js';
+import { countdown, meetTime, voteClosed, waitingFor } from './logic.js';
 import { MAX_TABLES, createTable, peopleOf, saveTheme, setFreeUntil, useList, useMyTables } from './store.js';
 import { AddLine, dateText, money, useAction, useNow } from './ui.jsx';
 
-/** 讀這一桌還沒還的轉帳，算出我的淨額，並回報給大廳加總。 */
-function TableCard({ table, uid, index, onOwe }) {
+const HELLO = { morning: '早安', day: '午安', dusk: '傍晚好', night: '晚安' };
+
+/** 一張群組卡；同時把這一桌的聚會和欠款回報給首頁整理。 */
+function TableCard({ table, uid, onData }) {
   const transfers = useList(`tables/${table.id}/transfers`);
   const meets = useList(`tables/${table.id}/meets`);
   const now = useNow();
-  const next = (meets || []).filter((m) => m.slotId && m.slots[m.slotId] > now).sort((a, b) => a.slots[a.slotId] - b.slots[b.slotId])[0];
-  const around = peopleOf(table).filter((p) => !p.gone && p.id !== uid && p.freeUntil > now);
-  const mine = (transfers || []).filter((t) => !t.paid);
-  const owe = mine.filter((t) => t.from === uid).reduce((sum, t) => sum + t.amount, 0);
-  const due = mine.filter((t) => t.to === uid).reduce((sum, t) => sum + t.amount, 0);
-  useEffect(() => { onOwe(table.id, { owe, due }); }, [table.id, owe, due]);
+  useEffect(() => { onData(table.id, { transfers: transfers || [], meets: meets || [] }); }, [table.id, transfers, meets]);
   const people = peopleOf(table).filter((p) => !p.gone);
+  const around = people.filter((p) => p.id !== uid && p.freeUntil > now);
+  const next = (meets || []).filter((m) => m.slotId && meetTime(m) > now).sort((a, b) => meetTime(a) - meetTime(b))[0];
+  const mine = (transfers || []).filter((t) => !t.paid);
+  const sum = (side) => mine.filter((t) => t[side] === uid).reduce((total, t) => total + t.amount, 0);
+  const owe = sum('from');
+  const due = sum('to');
   return (
-    <a className="table-card" href={`#/t/${table.id}`} style={{ '--n': index }}>
-      <RoundTable people={people}><strong>{table.name}</strong><small>{people.length} 人</small></RoundTable>
-      {next && <span className="tag next"><b>{countdown(next.slots[next.slotId], now)}</b>{next.name}<small>{dateText(next.slots[next.slotId])}</small></span>}
-      {around.length > 0 && <span className="tag free">{around.map((p) => p.name).join('、')}有空</span>}
-      {owe > 0 && <span className="tag owe">要付 {money(owe)} 元</span>}
-      {!owe && due > 0 && <span className="tag due">可收 {money(due)} 元</span>}
+    <a className="table-card" data-theme={themeOf(table.theme).id} href={`#/t/${table.id}`}>
+      <RoundTable people={people}><b>{people.length} 人</b></RoundTable>
+      <strong>{table.name}</strong>
+      {owe > 0 ? <span className="tag owe">要付 {money(owe)} 元</span>
+        : around.length > 0 ? <span className="tag free">{around.map((p) => p.name).join('、')}有空</span>
+          : next ? <span className="tag">{countdown(meetTime(next), now)}聚會</span>
+            : due > 0 ? <span className="tag due">可收 {money(due)} 元</span>
+              : <span className="tag">{meets?.length ? '最近沒有聚會' : '還沒聚過'}</span>}
     </a>
+  );
+}
+
+/** 首頁最上面：下一場聚會。沒有的話，直接給一個開始的按鈕。 */
+function Next({ next, tables, now, onOpen }) {
+  if (!next) {
+    return (
+      <section className="next-up empty">
+        <div><h2>{tables.length ? '接下來沒有聚會' : '開第一桌，揪朋友來'}</h2>
+          <p>{tables.length ? '挑一桌，花一分鐘揪大家。' : '取個桌名，把連結傳到 LINE，朋友點開就入座。'}</p>
+          {tables.length ? <a className="btn" href={`#/t/${tables[0].id}/meets`}>揪一次聚會</a> : <button className="btn" onClick={onOpen}>開一桌</button>}</div>
+      </section>
+    );
+  }
+  const { meet, table } = next;
+  const coming = peopleOf(table).filter((p) => !p.gone && !meet.absent[p.id]);
+  return (
+    <a className="next-up" data-theme={themeOf(table.theme).id} href={`#/t/${table.id}/m/${meet.id}`}>
+      <span className="grow"><small>{table.name}</small><b>{countdown(meetTime(meet), now) || '現在'}</b><strong>{meet.name}</strong>
+        <span>{dateText(meetTime(meet))}{meet.places[meet.placeId] && <><br />{meet.places[meet.placeId].name}</>}</span></span>
+      <RoundTable people={coming} seats={Math.min(8, Math.max(4, coming.length))}><b>{coming.length} 人</b></RoundTable>
+    </a>
+  );
+}
+
+/** 集章卡：每個月只要聚過一次，就蓋一個章。 */
+function StampCard({ meets, now }) {
+  const { year, month } = taiwan(now);
+  const times = meets.map(meetTime).map(taiwan).filter((t) => t.year === year);
+  const count = (m) => times.filter((t) => t.month === m).length;
+  return (
+    <section className="stamps">
+      <header><h2>{year} 聚會集章</h2><span>今年聚了 {times.length} 次</span></header>
+      <ol>{Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+        <li key={m} data-got={count(m) > 0} data-now={m === month}><b>{m}</b><span>{count(m) ? `${count(m)} 次` : '月'}</span></li>
+      ))}</ol>
+      <p>{count(month) ? '這個月的章拿到了。' : '這個月還沒聚，聚一次就蓋章。'}</p>
+    </section>
   );
 }
 
 export default function Lobby({ uid, profile }) {
   const run = useAction();
   const tables = useMyTables(uid);
-  const [sums, setSums] = useState({});
+  const [feeds, setFeeds] = useState({});
   const [opening, setOpening] = useState(false);
   const [decorating, setDecorating] = useState(false);
   useTheme(profile.theme);
-  const report = (id, value) => setSums((old) => ({ ...old, [id]: value }));
-  const total = (key) => (tables || []).reduce((sum, t) => sum + (sums[t.id]?.[key] || 0), 0);
   const now = useNow();
-  const freeUntil = Math.max(0, ...(tables || []).map((t) => t.people[uid].freeUntil || 0));
+  const mine = tables || [];
+  const report = (id, value) => setFeeds((old) => ({ ...old, [id]: value }));
+  const debts = mine.flatMap((t) => (feeds[t.id]?.transfers || []).filter((x) => !x.paid));
+  const total = (side) => debts.filter((t) => t[side] === uid).reduce((sum, t) => sum + t.amount, 0);
+  const owe = total('from');
+  const due = total('to');
+  const all = mine.flatMap((table) => (feeds[table.id]?.meets || []).filter((m) => !m.absent[uid]).map((meet) => ({ meet, table })));
+  const next = all.filter(({ meet }) => meet.slotId && meetTime(meet) > now - 3 * 3600000).sort((a, b) => meetTime(a.meet) - meetTime(b.meet))[0];
+  const waiting = all.filter(({ meet }) => !voteClosed(meet, now) && waitingFor(meet, [{ id: uid }]).length > 0);
+  const freeUntil = Math.max(0, ...mine.map((t) => t.people[uid].freeUntil || 0));
   const amFree = freeUntil > now;
-  const toggleFree = () => run(() => setFreeUntil(uid, amFree ? 0 : Date.now() + 3 * 3600000, tables.map((t) => t.id)), amFree ? '已關掉' : '朋友看得到你有空了，3 小時後自動關掉');
-  const free = tables ? Math.max(0, MAX_TABLES - tables.length) : 0;
+  const toggleFree = () => run(() => setFreeUntil(uid, amFree ? 0 : Date.now() + 3 * 3600000, mine.map((t) => t.id)), amFree ? '已關掉' : '朋友看得到你有空了，3 小時後自動關掉');
+  const free = tables ? Math.max(0, MAX_TABLES - mine.length) : 0;
   const create = (name) => run(async () => { location.hash = `#/t/${await createTable(uid, profile, name)}`; });
-
-  const open = () => { setOpening(true); setTimeout(() => document.querySelector('.open-form input')?.focus()); };
+  const open = () => { setOpening(true); setTimeout(() => { const box = document.querySelector('.open-form input'); box?.focus(); box?.scrollIntoView({ block: 'center' }); }); };
 
   return (
-    <main className="lobby">
-      <header className="shop">
-        <div className="awning" aria-hidden="true" />
-        <Scene theme={profile.theme} sign="開桌">
-          <a className="me" href="#/me"><Avatar person={profile} size={44} label={false} /><span>{profile.name}</span></a>
-        </Scene>
+    <main className="page home">
+      <header className="shop" data-theme={themeOf(profile.theme).id}>
+        <a className="me" href="#/me" aria-label={`${profile.name}，我的`}><Avatar person={profile} size={48} label={false} /></a>
+        <div className="grow"><h1>{HELLO[phaseOf(now)]}，{profile.name}</h1><p>{dateText(now)}</p></div>
+        <a className="round-btn" href="#/help" aria-label="怎麼用"><Icon name="help" /></a>
+        <button className="round-btn" aria-label={decorating ? '收起' : '換風格'} aria-expanded={decorating} onClick={() => setDecorating(!decorating)}><Icon name="color" /></button>
       </header>
-      <div className="floor">
-        <div className="tools">
-          {tables?.length > 0 && <button className="free-switch" aria-pressed={amFree} onClick={toggleFree}><i />{amFree ? `有空到 ${clockText(freeUntil)}` : '我現在有空'}</button>}
-          <span className="row links"><a className="link" href="#/help">怎麼用</a>
-            <button className="link" aria-expanded={decorating} onClick={() => setDecorating(!decorating)}>{decorating ? '收起' : '換風格'}</button></span>
-        </div>
-        {decorating && (
-          <section className="slip open-form">
-            <h2>換大廳風格</h2>
-            <ThemePicker value={profile.theme} onPick={(theme) => run(() => saveTheme(uid, theme), '大廳換好了')} />
-            <p className="muted">只有你自己看得到。朋友群組的大廳，由桌長在那一桌布置。</p>
-          </section>
-        )}
-        {(total('owe') > 0 || total('due') > 0) && (
-          <p className="totals">{total('owe') > 0 && <span>總共要付<b>{money(total('owe'))}</b></span>}{total('due') > 0 && <span>總共可收<b>{money(total('due'))}</b></span>}</p>
-        )}
-        {tables === null && <p className="slip error">讀不到你的桌子，請重新整理再試。</p>}
+      {decorating && (
+        <section className="slip">
+          <h2>換風格</h2>
+          <ThemePicker value={profile.theme} onPick={(theme) => run(() => saveTheme(uid, theme), '風格換好了')} />
+          <p className="muted">只有你自己看得到。朋友群組的風格，由桌長在那一桌布置。</p>
+        </section>
+      )}
+      {tables === null && <p className="slip error">讀不到你的桌子，請重新整理再試。</p>}
+      {tables && <Next next={next} tables={mine} now={now} onOpen={open} />}
+      {waiting.map(({ meet, table }) => <a key={meet.id} className="reply" href={`#/t/${table.id}/m/${meet.id}`}><span className="grow"><b>「{meet.name}」等你回覆</b><small>{table.name}</small></span>去回覆</a>)}
+      {(owe > 0 || due > 0) && (
+        <div className="totals"><a href="#/me/money" data-owe={owe > 0}>總共要付<b className="num">{money(owe)}</b></a><a href="#/me/money">總共可收<b className="num">{money(due)}</b></a></div>
+      )}
+      <NotifyHint uid={uid} />
+      <section className="mine">
+        <header><h2>我的桌子</h2>
+          {mine.length > 0 && <button className="free-switch" aria-pressed={amFree} onClick={toggleFree}><i />{amFree ? `有空到 ${clockText(freeUntil)}` : '我現在有空'}</button>}</header>
         {opening && free > 0 && (
-          <section className="slip open-form">
-            <AddLine label="這一桌叫什麼？" button="開桌" empty="請輸入桌名" maxLength={40} placeholder="例如：大學室友" onAdd={create} />
-          </section>
+          <div className="slip open-form"><AddLine label="這一桌叫什麼？" button="開桌" empty="請輸入桌名" maxLength={40} placeholder="例如：大學室友" onAdd={create} /></div>
         )}
-        <p className="lead">一人桌是自己用的，圓桌是跟朋友一起用的。</p>
         <div className="tables">
-          <a className="table-card solo" href="#/me" style={{ '--n': 0 }}>
-            <RoundTable people={[profile]} seats={1}><strong>一人桌</strong><small>私人空間</small></RoundTable>
-            <span className="tag">自己用的功能</span>
+          {mine.map((t) => <TableCard key={t.id} table={t} uid={uid} onData={report} />)}
+          <a className="table-card solo" href="#/me">
+            <span className="alone"><Avatar person={profile} size={76} label={false} /></span>
+            <strong>一人桌</strong><span className="tag">只有你看得到</span>
           </a>
-          {tables?.map((t, i) => <TableCard key={t.id} table={t} uid={uid} index={i + 1} onOwe={report} />)}
-          {free > 0 && (
-            <div className="table-card empty" style={{ '--n': tables.length + 1 }}>
-              <button onClick={open}><RoundTable people={[]} seats={4}><b aria-hidden="true">＋</b><strong>開新桌</strong></RoundTable></button>
-              <span className="tag">{tables.length ? `還能開 ${free} 桌` : '揪朋友從這裡開始'}</span>
-            </div>
-          )}
+          {free > 0 && <button className="table-card add-table" aria-label="開新桌" onClick={open}><b aria-hidden="true">＋</b><strong>開新桌</strong><span className="tag">還能開 {free} 桌</span></button>}
         </div>
-        {tables && <p className="count">你的世界 {tables.length + 1}/{MAX_TABLES + 1}{!free && '，離開或收掉一桌才能再開'}</p>}
-      </div>
+        {tables && <p className="count">你的世界 {mine.length + 1}/{MAX_TABLES + 1}{!free && '，離開或收掉一桌才能再開'}</p>}
+      </section>
+      {mine.length > 0 && <StampCard meets={all.map((x) => x.meet).filter((m) => m.slotId && meetTime(m) < now)} now={now} />}
     </main>
   );
 }

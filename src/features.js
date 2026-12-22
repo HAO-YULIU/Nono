@@ -45,6 +45,7 @@ export const MY_GROUPS = [
   { id: 'setting', name: '我的設定', items: [
     { id: 'look', name: '我的角色', about: '改名字、頭像、忌口、生日' },
     { id: 'pay', name: '收款方式', about: '朋友要還錢時看得到帳號' },
+    { id: 'notify', name: '手機通知', about: '朋友揪你、要付錢時提醒你' },
     { id: 'account', name: '帳號', about: '綁 Email，換手機不會不見' },
   ] },
 ];

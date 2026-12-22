@@ -1,4 +1,4 @@
-// 全站插圖：熱炒店角色、燈籠、桌椅。都是自己畫的向量圖。
+// 全站插圖：角色、圓桌、結清章。都是自己畫的向量圖。
 const INK = '#1F2A44';
 const Eyes = ({ x = 32, y = 34, gap = 7 }) => (
   <g fill={INK}><circle cx={x - gap} cy={y} r="2.400" /><circle cx={x + gap} cy={y} r="2.400" /></g>
@@ -98,20 +98,8 @@ export function Avatar({ person, size = 44, label = true }) {
   );
 }
 
-export const Lantern = ({ text }) => (
-  <svg className="lantern" viewBox="0 0 60 104" aria-hidden="true">
-    <path d="M30 0v14" stroke={INK} strokeWidth="2" />
-    <rect x="19" y="12" width="22" height="7" rx="2" fill={INK} />
-    <ellipse cx="30" cy="47" rx="27" ry="30" fill="#D5302B" />
-    <path d="M30 17v60M17 21q-11 26 0 52M43 21q11 26 0 52" fill="none" stroke="#A31922" strokeWidth="1.500" />
-    <text x="30" y="57" textAnchor="middle" fontSize="28" fontFamily="Huninn, sans-serif" fill="#FFE9A8">{text}</text>
-    <rect x="19" y="75" width="22" height="7" rx="2" fill={INK} />
-    <path d="M25 82v14M30 82v19M35 82v14" stroke="#E8B23A" strokeWidth="2.500" strokeLinecap="round" />
-  </svg>
-);
-
-/** 俯視的不鏽鋼圓桌，椅子上坐著成員。 */
-export function RoundTable({ people, seats = 8, className = '', top, children }) {
+/** 俯視的圓桌，成員圍著桌子坐。 */
+export function RoundTable({ people, seats = 8, className = '', children }) {
   const shown = people.slice(0, seats);
   const extra = people.length - shown.length;
   return (
@@ -121,14 +109,14 @@ export function RoundTable({ people, seats = 8, className = '', top, children })
           <span className="stool">{shown[i] && <Avatar person={shown[i]} size={40} />}</span>
         </span>
       ))}
-      <span className="top-plate">{top}<span className="plate-text">{children}{extra > 0 && <small>還有 {extra} 人</small>}</span></span>
+      <span className="top-plate"><span className="plate-text">{children}{extra > 0 && <small>還有 {extra} 人</small>}</span></span>
     </div>
   );
 }
 
 export const Stamp = () => (
   <svg className="stamp" viewBox="0 0 150 90" role="img" aria-label="結清">
-    <g fill="none" stroke="#C8202F"><rect x="5" y="5" width="140" height="80" rx="9" strokeWidth="6" /><rect x="14" y="14" width="122" height="62" rx="4" strokeWidth="2" /></g>
-    <text x="75" y="61" textAnchor="middle" fontSize="46" fontFamily="Huninn, sans-serif" fill="#C8202F" letterSpacing="5">結清</text>
+    <g fill="none" stroke="#CB2E21"><rect x="5" y="5" width="140" height="80" rx="9" strokeWidth="6" /><rect x="14" y="14" width="122" height="62" rx="4" strokeWidth="2" /></g>
+    <text x="75" y="61" textAnchor="middle" fontSize="46" fontFamily="Noto Sans TC, sans-serif" fill="#CB2E21" letterSpacing="5">結清</text>
   </svg>
 );

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Avatar, COLORS, LOOKS } from './art.jsx';
-import { Crew } from './scenes.jsx';
+import { Gathering } from './scenes.jsx';
 import { bindEmail, errorText, login, resetPassword, startAnonymous } from './auth.js';
 import { joinTable, saveProfile } from './store.js';
 import { Slip, useAction } from './ui.jsx';
@@ -173,9 +173,9 @@ export function Entrance({ invited, uid, onEntering }) {
   return (
     <main className="entrance">
       <header className="hero">
-        <h1 className="sign">開桌</h1>
-        <p>{invited ? '朋友幫你留了位子，取個名字就能入座。' : '先取個名字，選一個角色。'}</p>
-        <Crew />
+        <Gathering />
+        <h1>{invited ? '朋友幫你留了位子' : '歡迎來開桌'}</h1>
+        <p>{invited ? '取個名字就能入座。' : '先取個名字，選一個角色。'}</p>
       </header>
       {mode === 'new' && (
         <Slip title="你是誰？">
