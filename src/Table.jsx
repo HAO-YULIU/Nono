@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Avatar, RoundTable, Stamp } from './art.jsx';
+import { PayoutReveal } from './Payout.jsx';
 import { balances, billTotal, meetTime, needsSettling, yearReview } from './logic.js';
-import { addGuest, createMeet, deleteTable, joinTable, leaveTable, markPaid, peopleOf, settleTable, useDocument, useList } from './store.js';
-import { AddLine, Loading, Slip, dateText, money, useAction } from './ui.jsx';
+import { addGuest, createMeet, deleteTable, joinTable, leaveTable, markPaid, peopleOf, renameTable, settleTable, useDocument, useList } from './store.js';
+import { AddLine, Loading, askName, Slip, dateText, money, useAction } from './ui.jsx';
 
 function Join({ tid, uid, profile, onJoined }) {
   const run = useAction();
@@ -100,6 +101,7 @@ function Seated({ table, uid, run }) {
           <summary>桌長設定</summary>
           <AddLine label="代加沒用網頁的朋友" button="加入" empty="請輸入暱稱" maxLength={20} onAdd={(v) => run(() => addGuest(tid, v), '已加入')} />
           <p className="muted">代加的朋友可以列入分帳，但不能投票。</p>
+          <button className="btn" onClick={() => { const name = askName('桌名', table.name, 40); if (name) run(() => renameTable(tid, name), '已改名'); }}>修改桌名</button>
           <button className="btn danger" onClick={() => {
             if (confirm(`確定收桌？「${table.name}」的聚會和帳單會全部刪除，無法復原。`)) {
               run(async () => { await deleteTable(table); location.hash = '#/'; }, '已收桌');
@@ -140,7 +142,7 @@ function Settle({ table, uid, people, bills, transfers, run }) {
   const stale = needsSettling(bills, transfers, ids);
   const unpaid = transfers.filter((t) => !t.paid);
   const left = unpaid.reduce((sum, t) => sum + t.amount, 0);
-  const remind = (t) => `「${table.name}」的帳算好了，${person(t.from).name}要付給${person(t.to).name} ${money(t.amount)} 元，有空再轉就好，謝謝！`;
+  const remind = (t) => `「${table.name}」的帳算好了，${person(t.from).name}要付給${person(t.to).name} ${money(t.amount)} 元，有空再轉就好，謝謝！${person(t.to).pay ? `\n可以收：${person(t.to).pay}。到「結帳」按「我要付錢」就看得到帳號：${location.origin}${location.pathname}#/t/${table.id}` : ''}`;
   const cleared = !stale && transfers.length > 0 && left === 0;
   return (
     <Slip title="結帳" note={`未還 ${money(left)} 元`} tone={cleared ? 'cleared' : ''}>
@@ -158,6 +160,8 @@ function Settle({ table, uid, people, bills, transfers, run }) {
               <Avatar person={person(t.from)} size={42} label={false} /><span>{person(t.from).name}<i aria-label="付給"> → </i>{person(t.to).name}</span>
               <Avatar person={person(t.to)} size={42} label={false} /><b className="num">{money(t.amount)}</b>
             </div>
+            {!t.paid && person(t.to).pay && <p className="pay">可以收：{person(t.to).pay}</p>}
+            {!t.paid && t.from === uid && !person(t.to).guest && <PayoutReveal tid={table.id} transfer={t} me={person(uid)} payee={person(t.to)} />}
             <div className="row links">
               <span className="state">{t.paid ? '已還' : '還沒還'}</span>
               {!t.paid && <button className="link" onClick={() => run(() => navigator.clipboard.writeText(remind(t)), '已複製，可以貼到 LINE')}>複製催款文字</button>}

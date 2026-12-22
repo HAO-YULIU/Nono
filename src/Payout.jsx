@@ -1,0 +1,81 @@
+import { useState } from 'react';
+import { BANKS, MAX_METHODS, WALLETS, makeMethod, mask } from './pay.js';
+import { revealPayout, savePayout, useDocument, useList } from './store.js';
+import { Slip, dateText, useAction } from './ui.jsx';
+
+/** 一人桌裡管理自己的收款方式。 */
+export function PayoutEditor({ uid, tableIds }) {
+  const run = useAction();
+  const saved = useDocument(`payouts/${uid}`);
+  const peeks = useList(`payouts/${uid}/peeks`) || [];
+  const [form, setForm] = useState({ kind: 'bank', bank: '', account: '' });
+  const [error, setError] = useState('');
+  const [shown, setShown] = useState(false);
+  const methods = saved?.methods || [];
+  const set = (patch) => { setForm({ ...form, ...patch }); setError(''); };
+  const add = async (e) => {
+    e.preventDefault();
+    const { method, error: problem } = makeMethod(form);
+    if (problem) return setError(problem);
+    if (await run(() => savePayout(uid, [...methods, method], tableIds), '已加入收款方式')) setForm({ ...form, account: '' });
+  };
+  return (
+    <Slip title="我的收款方式" note={methods.length ? `${methods.length} 種` : ''}>
+      <p className="muted">同桌的人只看得到你可以收哪幾種。帳號只有要付你錢的人，按下付款時才看得到。</p>
+      <ul className="lines">
+        {methods.map((m, i) => (
+          <li key={i}><span className="grow">{m.label}{m.account && <small className="num">{shown ? m.account : mask(m.account)}</small>}</span>
+            <button className="link" aria-label={`刪除 ${m.label}`} onClick={() => run(() => savePayout(uid, methods.filter((_, k) => k !== i), tableIds))}>刪除</button></li>
+        ))}
+      </ul>
+      {methods.some((m) => m.account) && <button className="link" onClick={() => setShown(!shown)}>{shown ? '隱藏帳號' : '顯示帳號'}</button>}
+      {saved !== undefined && methods.length < MAX_METHODS && (
+        <form className="stack" onSubmit={add} noValidate>
+          <label>種類
+            <select value={form.kind} onChange={(e) => set({ kind: e.target.value })}>
+              <option value="bank">銀行轉帳</option>
+              {WALLETS.map((w) => <option key={w}>{w}</option>)}
+            </select>
+          </label>
+          {form.kind === 'bank' && (
+            <label>哪一家銀行
+              <select value={form.bank} onChange={(e) => set({ bank: e.target.value })}>
+                <option value="">請選擇</option>
+                {BANKS.map(([code, name]) => <option key={code} value={code}>{code} {name}</option>)}
+              </select>
+            </label>
+          )}
+          <label>{form.kind === 'bank' ? '銀行帳號' : form.kind === '現金' ? '備註（可留空）' : '帳號、ID 或手機號碼'}
+            <input value={form.account} maxLength={100} autoComplete="off" inputMode={form.kind === 'bank' ? 'numeric' : 'text'} onChange={(e) => set({ account: e.target.value })} />
+          </label>
+          <p className="muted">不要填密碼、信用卡號或驗證碼。</p>
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="btn">加入收款方式</button>
+        </form>
+      )}
+      {peeks.length > 0 && (
+        <details><summary>看過帳號的人（{peeks.length}）</summary>
+          <ul className="lines">{[...peeks].reverse().map((p) => <li key={p.id}><span className="grow">{p.name}</span><small>{dateText(p.createdAt)}</small></li>)}</ul>
+        </details>
+      )}
+    </Slip>
+  );
+}
+
+/** 結帳時，付款的人按下後才讀取對方帳號。 */
+export function PayoutReveal({ tid, transfer, me, payee }) {
+  const run = useAction();
+  const [methods, setMethods] = useState(null);
+  if (!methods) {
+    return <button className="btn primary" onClick={() => run(async () => setMethods(await revealPayout(tid, transfer, me)))}>我要付錢</button>;
+  }
+  if (!methods.length) return <p className="payout">{payee.name}還沒填收款方式，直接問他怎麼收吧。</p>;
+  return (
+    <ul className="payout">
+      {methods.map((m, i) => (
+        <li key={i}><span className="grow"><b>{m.label}</b>{m.account && <span className="account">{m.account}</span>}</span>
+          {m.account && <button className="btn" onClick={() => run(() => navigator.clipboard.writeText(m.account), '已複製帳號')}>複製</button>}</li>
+      ))}
+    </ul>
+  );
+}

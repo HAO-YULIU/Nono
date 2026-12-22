@@ -63,5 +63,10 @@ export const money = (n) => n.toLocaleString('zh-TW');
 export const dateText = (ms) => new Intl.DateTimeFormat('zh-TW', {
   month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
 }).format(ms);
+/** 改名：用瀏覽器內建的輸入框，空白或取消就不改。 */
+export const askName = (label, current, max) => {
+  const next = prompt(label, current)?.trim().slice(0, max);
+  return next && next !== current ? next : '';
+};
 /** 單字代稱：中文取最後一字，其他取前兩個字。 */
 export const shortName = (name) => (/\p{Script=Han}$/u.test(name) ? [...name].at(-1) : [...name].slice(0, 2).join(''));

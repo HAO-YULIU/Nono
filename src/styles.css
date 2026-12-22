@@ -141,6 +141,10 @@ body.night { --floor: #18223f; --on-floor: #f3ead8; --paper: #f7efdf; --red: #a8
 .matrix th:first-child { text-align: left; min-width: 74px; position: sticky; left: 0; background: var(--paper); overflow-wrap: anywhere; } .matrix thead th { font-size: 14px; } .matrix tfoot { font-weight: 700; } .matrix tfoot td, .matrix tfoot th { border-top: 3px solid var(--ink); font-weight: 700; font-size: 15px; } .matrix .aside { color: var(--soft); font-size: 13px; }
 .sum { display: flex; justify-content: space-between; align-items: baseline; font-size: 17px; } .sum b { font: 30px var(--display); color: var(--red); font-variant-numeric: tabular-nums; }
 
+.modes { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; } .modes button { min-height: 46px; border: 0; background: #fff; color: var(--ink); font: 700 16px 'Noto Sans TC', sans-serif; cursor: pointer; } .modes [aria-pressed=true] { background: var(--ink); color: #fff; } .modes button:focus-visible { outline-offset: -4px; }
+.middle { justify-content: center; } .pay { margin-top: 8px; overflow-wrap: anywhere; } .payout { background: #fff; padding: 6px 12px; margin-top: 6px; } .debts .payout li { display: flex; align-items: center; gap: 12px; padding: 8px 0; background: none; } .account { display: block; font-size: 20px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; user-select: all; } .debts .btn.primary { margin-top: 8px; } details summary { cursor: pointer; min-height: 32px; } .tag.next { background: var(--yellow); text-align: center; max-width: 100%; overflow-wrap: anywhere; }
+.manage .btn { margin-right: 10px; }
+
 /* 結帳 */
 .stale { display: grid; gap: 12px; } .debts { display: grid; gap: 10px; } .debts li { background: var(--pink); padding: 12px 14px 4px; } .debts li[data-paid=true] { background: #dcebe0; }
 .flow { display: flex; align-items: center; gap: 9px; font-weight: 500; } .flow span:not(.avatar) { overflow-wrap: anywhere; } .flow i { font-style: normal; } .flow b { margin-left: auto; font: 26px var(--display); }

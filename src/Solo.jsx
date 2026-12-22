@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Avatar } from './art.jsx';
 import { logout } from './auth.js';
 import { BindEmail, CharacterForm } from './Character.jsx';
+import { PayoutEditor } from './Payout.jsx';
 import { mapUrl } from './logic.js';
 import { addSpend, addWish, removeOwn, saveProfile, useList, useMyTables } from './store.js';
 import { AddLine, Slip, dateText, money, useAction } from './ui.jsx';
@@ -36,7 +37,7 @@ export default function Solo({ user, uid, profile }) {
       <header className="who">
         <Avatar person={profile} size={84} label={false} />
         <div><h1>{profile.name}的一人桌</h1><p>{profile.diet || '沒有忌口'}</p></div>
-        <button className="btn" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? '收起' : '換造型'}</button>
+        <button className="btn" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? '收起' : '編輯角色'}</button>
       </header>
       {editing && tables && (
         <Slip title="我的角色">
@@ -69,6 +70,7 @@ export default function Solo({ user, uid, profile }) {
           ))}
         </ul>
       </Slip>
+      {tables && <PayoutEditor uid={uid} tableIds={tables.map((t) => t.id)} />}
       <Slip title="帳號">
         {user.email
           ? <><p>已綁定 {user.email}</p><button className="btn" onClick={() => { location.hash = '#/'; logout(); }}>登出</button></>

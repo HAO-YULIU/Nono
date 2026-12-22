@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { allocate, balances, billShares, billTotal, groupOrders, lateMinutes, leaders, needsSettling, removeEater, settle, suggestPayer, validateBill, yearReview } from '../src/logic.js';
+import { makeMethod, mask, summarize } from '../src/pay.js';
 
 const ids = ['明', '華', '美', '傑'];
 const food = {
@@ -100,4 +101,15 @@ test('Story 16：年度回顧', () => {
   assert.equal(r.spent, 2102);
   assert.deepEqual(r.places, [['阿明熱炒', 2]]);
   assert.deepEqual(r.late[0], ['傑', 24]);
+});
+
+test('收款方式：檢查銀行與帳號，摘要不含帳號', () => {
+  assert.equal(makeMethod({ kind: 'bank', bank: '', account: '1234567890' }).error, '請選擇哪一家銀行');
+  assert.equal(makeMethod({ kind: 'bank', bank: '808', account: '123' }).error, '銀行帳號應為 10 到 16 位數字');
+  assert.ok(makeMethod({ kind: 'LINE Pay', bank: '', account: ' ' }).error);
+  assert.ok(makeMethod({ kind: '現金', bank: '', account: '' }).method);
+  const { method } = makeMethod({ kind: 'bank', bank: '808', account: '1234-567-890123' });
+  assert.deepEqual(method, { label: '玉山銀行（808）', account: '1234567890123' });
+  assert.equal(summarize([method, method, { label: 'LINE Pay', account: 'ming' }]), '玉山銀行（808）、LINE Pay');
+  assert.equal(mask(method.account), '••••0123');
 });

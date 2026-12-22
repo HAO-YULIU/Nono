@@ -3,7 +3,7 @@ import { Avatar } from './art.jsx';
 import { BillForm, BillSlip } from './Bill.jsx';
 import { groupOrders, lateMinutes, leaders, mapUrl } from './logic.js';
 import { meetActions, peopleOf, useDocument, useList } from './store.js';
-import { AddLine, Check, Loading, Slip, dateText, useAction } from './ui.jsx';
+import { AddLine, Check, askName, Loading, Slip, dateText, useAction } from './ui.jsx';
 
 const TABS = [['plan', '約好'], ['bills', '記帳'], ['day', '當天']];
 
@@ -24,6 +24,10 @@ export default function Meet({ tid, mid, uid }) {
   const canManage = meet.by === uid || table.hostId === uid;
   const mine = bills.filter((b) => b.meetId === mid);
   const props = { table, meet, people, uid, act, run, canManage };
+  const rename = () => {
+    const name = askName('聚會名稱', meet.name, 40);
+    if (name) run(() => act.rename(name), '已改名');
+  };
   const cancel = () => {
     if (mine.length) return alert('這次聚會還有帳單，請先刪除帳單。');
     if (confirm(`確定取消「${meet.name}」？`)) run(async () => { await act.remove(); location.hash = `#/t/${tid}`; }, '已取消聚會');
@@ -41,7 +45,12 @@ export default function Meet({ tid, mid, uid }) {
       {tab === 'plan' && <><Time {...props} /><Places {...props} /></>}
       {tab === 'bills' && <Bills {...props} bills={mine} allBills={bills} transfers={transfers} />}
       {tab === 'day' && <><Arrivals {...props} /><Orders {...props} /><Chores {...props} /></>}
-      {canManage && <button className="link center" onClick={cancel}>取消這次聚會</button>}
+      {canManage && (
+        <div className="row links middle">
+          <button className="link" onClick={rename}>修改聚會名稱</button>
+          <button className="link" onClick={cancel}>取消這次聚會</button>
+        </div>
+      )}
     </main>
   );
 }
@@ -66,6 +75,7 @@ function Time({ meet, people, uid, act, run, canManage }) {
             {best.includes(s) && <span className="best">最多人有空 {free(s.id).length}/{voters.length}</span>}
             {meet.slotId === s.id && <span className="picked">就這天</span>}
             {canManage && meet.slotId !== s.id && <button className="link" onClick={() => run(() => act.pickSlot(s.id), '時間定了')}>選這個</button>}
+            {canManage && meet.slotId !== s.id && <button className="link" aria-label={`刪除 ${dateText(s.ms)}`} onClick={() => run(() => act.removeSlot(s.id))}>刪除</button>}
           </li>
         ))}
       </ul>
@@ -104,6 +114,7 @@ function Places({ meet, people, uid, act, run, canManage }) {
             {meet.placeId === p.id && <span className="picked">就這家</span>}
             <a className="link" href={mapUrl(p.name)} target="_blank" rel="noreferrer">看地圖</a>
             {canManage && meet.placeId !== p.id && <button className="link" onClick={() => run(() => act.pickPlace(p.id), '地點定了')}>選這家</button>}
+            {(canManage || p.by === uid) && meet.placeId !== p.id && <button className="link" aria-label={`刪除 ${p.name}`} onClick={() => run(() => act.removePlace(p.id))}>刪除</button>}
           </li>
         ))}
       </ul>
@@ -157,7 +168,7 @@ function Wheel({ options, onPick }) {
 
 function Bills({ table, meet, people, uid, act, run, bills, allBills, transfers }) {
   const [editing, setEditing] = useState(null);
-  const form = { tid: table.id, meetId: meet.id, absent: meet.absent, people, bills: allBills, transfers, onClose: () => setEditing(null) };
+  const form = { tid: table.id, meetId: meet.id, absent: meet.absent, orders: meet.orders, people, bills: allBills, transfers, onClose: () => setEditing(null) };
   const seated = people.filter((p) => !p.gone);
   const came = seated.filter((p) => !meet.absent[p.id]);
   const toggle = (p, on) => {

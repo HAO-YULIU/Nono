@@ -18,7 +18,7 @@ const [host, friend, stranger] = ['host', 'friend', 'stranger'].map(as);
 const nobody = as('nobody');
 const allow = (p) => p;
 const deny = (p) => assert.rejects(p, { code: 'permission-denied' });
-const person = (slot, extra) => ({ name: '小明', look: 'beer', color: 'mint', photo: '', diet: '', guest: !slot, slot, joinedAt: 1, ...extra });
+const person = (slot, extra) => ({ name: '小明', look: 'beer', color: 'mint', photo: '', diet: '', pay: '', guest: !slot, slot, joinedAt: 1, ...extra });
 const T = `table${run}`;
 
 const open = (u, tid, slot, extra) => {
@@ -55,7 +55,7 @@ test('個人空間只有本人能讀寫', async () => {
 });
 
 test('頭像不能放外部網址或過大的檔案', async () => {
-  const p = { name: 'a', look: 'beer', color: 'mint', diet: '' };
+  const p = { name: 'a', look: 'beer', color: 'mint', diet: '', pay: '' };
   await allow(setDoc(host.at('users', host.uid), { ...p, photo: 'data:image/jpeg;base64,AAAA' }));
   await deny(setDoc(host.at('users', host.uid), { ...p, photo: 'https://example.com/a.jpg' }));
   await deny(setDoc(host.at('users', host.uid), { ...p, photo: `data:image/jpeg;base64,${'A'.repeat(40001)}` }));
@@ -96,6 +96,11 @@ test('投票只能投自己的；時間地點由發起人決定', async () => {
   await deny(updateDoc(host.at(...m), { [`arrivals.${friend.uid}`]: 5 }));
   await allow(setDoc(host.at('tables', T, 'meets', 'm2'), meet(host.uid)));
   await deny(updateDoc(friend.at('tables', T, 'meets', 'm2'), { slotId: 'x' }));
+  await deny(updateDoc(friend.at('tables', T, 'meets', 'm2'), { name: '改名' }));
+  await deny(updateDoc(friend.at('tables', T), { name: '改名' }));
+  await deny(updateDoc(friend.at('invites', T), { name: '改名' }));
+  await allow(updateDoc(host.at('tables', T), { name: '新桌名' }));
+  await allow(updateDoc(host.at('invites', T), { name: '新桌名' }));
   await deny(deleteDoc(friend.at('tables', T, 'meets', 'm2')));
 });
 
@@ -107,6 +112,26 @@ test('帳單和轉帳', async () => {
   await deny(updateDoc(friend.at(...t), { amount: 1 }));
   await allow(updateDoc(friend.at(...t), { paid: true }));
   await deny(deleteDoc(friend.at(...t)));
+});
+
+test('收款帳號：欠錢的人登記後才看得到，還清就關閉', async () => {
+  const account = ['payouts', host.uid];
+  await allow(setDoc(host.at(...account), { methods: [{ label: '玉山銀行（808）', account: '1234567890123' }] }));
+  await deny(getDoc(friend.at(...account)));
+  const t = ['tables', T, 'transfers', 'pay'];
+  await allow(setDoc(host.at(...t), { from: friend.uid, to: host.uid, amount: 9, paid: false, createdAt: 1 }));
+  await deny(getDoc(friend.at(...account)));
+  const peek = { tid: T, transfer: 'pay', name: '小華', createdAt: 1 };
+  await deny(setDoc(stranger.at(...account, 'peeks', stranger.uid), peek));
+  await deny(setDoc(friend.at(...account, 'peeks', friend.uid), { ...peek, transfer: 't' }));
+  await allow(setDoc(friend.at(...account, 'peeks', friend.uid), peek));
+  await allow(getDoc(friend.at(...account)));
+  await deny(getDoc(stranger.at(...account)));
+  await deny(deleteDoc(friend.at(...account, 'peeks', friend.uid)));
+  await allow(getDocs(host.list(...account, 'peeks')));
+  await deny(setDoc(friend.at(...account), { methods: [] }));
+  await allow(updateDoc(host.at(...t), { paid: true }));
+  await deny(getDoc(friend.at(...account)));
 });
 
 test('最多 5 個世界：第 5 桌會被擋，離開後才空出名額', async () => {

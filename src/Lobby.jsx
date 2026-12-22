@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Avatar, Lantern, RoundTable } from './art.jsx';
 import { MAX_TABLES, createTable, peopleOf, useList, useMyTables } from './store.js';
-import { AddLine, money, useAction } from './ui.jsx';
+import { AddLine, dateText, money, useAction } from './ui.jsx';
 
 /** 讀這一桌還沒還的轉帳，算出我的淨額，並回報給大廳加總。 */
 function TableCard({ table, uid, index, onOwe }) {
   const transfers = useList(`tables/${table.id}/transfers`);
+  const meets = useList(`tables/${table.id}/meets`);
+  const now = Date.now();
+  const next = (meets || []).filter((m) => m.slotId && m.slots[m.slotId] > now).sort((a, b) => a.slots[a.slotId] - b.slots[b.slotId])[0];
   const mine = (transfers || []).filter((t) => !t.paid);
   const owe = mine.filter((t) => t.from === uid).reduce((sum, t) => sum + t.amount, 0);
   const due = mine.filter((t) => t.to === uid).reduce((sum, t) => sum + t.amount, 0);
@@ -14,6 +17,7 @@ function TableCard({ table, uid, index, onOwe }) {
   return (
     <a className="table-card" href={`#/t/${table.id}`} style={{ '--n': index }}>
       <RoundTable people={people}><strong>{table.name}</strong><small>{people.length} 人</small></RoundTable>
+      {next && <span className="tag next">{dateText(next.slots[next.slotId])} {next.name}</span>}
       {owe > 0 && <span className="tag owe">要付 {money(owe)} 元</span>}
       {!owe && due > 0 && <span className="tag due">可收 {money(due)} 元</span>}
       {!owe && !due && <span className="tag">沒有欠款</span>}

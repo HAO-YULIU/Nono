@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
-  addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDocs,
+  addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs,
   onSnapshot, query, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebase.js';
+import { summarize } from './pay.js';
 import { balances, removeEater, settle } from './logic.js';
 
 const at = (...path) => doc(db, path.join('/'));
@@ -50,7 +51,7 @@ export const peopleOf = (table) => Object.entries(table.people)
 
 /* ---------- 角色與一人桌 ---------- */
 
-const profileFields = ({ name, look, color, photo, diet }) => ({ name, look, color, photo, diet });
+const profileFields = ({ name, look, color, photo, diet, pay = '' }) => ({ name, look, color, photo, diet, pay });
 const seat = (profile, slot) => ({ ...profileFields(profile), guest: !slot, slot, joinedAt: Date.now() });
 
 /** 每人最多 5 個世界：一人桌加 4 桌。位子編號 1 到 4，由安全規則確認沒有超過。 */
@@ -73,6 +74,22 @@ export function saveProfile(uid, profile, tableIds = []) {
     ));
   }
   return batch.commit();
+}
+
+/** 帳號另外存，只有本人和正要付錢的人讀得到；角色上只放「可收哪幾種」。 */
+export function savePayout(uid, methods, tableIds) {
+  const pay = summarize(methods);
+  const batch = writeBatch(db);
+  batch.set(at('payouts', uid), { methods });
+  batch.update(at('users', uid), { pay });
+  tableIds.forEach((tid) => batch.update(at('tables', tid), { [`people.${uid}.pay`]: pay }));
+  return batch.commit();
+}
+
+/** 先登記「我因為哪一筆欠款要看」，安全規則確認屬實才會給帳號。 */
+export async function revealPayout(tid, transfer, me) {
+  await setDoc(at('payouts', transfer.to, 'peeks', me.id), { tid, transfer: transfer.id, name: me.name, createdAt: Date.now() });
+  return (await getDoc(at('payouts', transfer.to))).data()?.methods || [];
 }
 
 export const addSpend = (uid, name, amount) => addDoc(list('users', uid, 'spends'), { name, amount, createdAt: Date.now() });
@@ -112,6 +129,13 @@ export const addGuest = (tid, name) =>
     [`people.${newId()}`]: seat({ name, look: 'beer', color: 'steel', photo: '', diet: '' }, ''),
   });
 
+export function renameTable(tid, name) {
+  const batch = writeBatch(db);
+  batch.update(at('tables', tid), { name });
+  batch.update(at('invites', tid), { name });
+  return batch.commit();
+}
+
 export async function deleteTable({ id: tid, hostId, people }) {
   const snaps = await Promise.all(['meets', 'bills', 'transfers'].map((name) => getDocs(list('tables', tid, name))));
   const refs = snaps.flatMap((snap) => snap.docs.map((d) => d.ref));
@@ -141,6 +165,9 @@ export async function createMeet(tid, uid, name) {
 export function meetActions(tid, mid, uid) {
   const patch = (data) => updateDoc(at('tables', tid, 'meets', mid), data);
   return {
+    rename: (name) => patch({ name }),
+    removeSlot: (id) => patch({ [`slots.${id}`]: deleteField() }),
+    removePlace: (id) => patch({ [`places.${id}`]: deleteField() }),
     addSlot: (ms) => patch({ [`slots.${newId()}`]: ms }),
     setFree: (slotId, on) => patch({ [`free.${uid}`]: on ? arrayUnion(slotId) : arrayRemove(slotId) }),
     pickSlot: (slotId) => patch({ slotId }),

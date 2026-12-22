@@ -10,6 +10,7 @@ service cloud.firestore {
     function validPerson(p) {
       return text(p.name, 20) && text(p.look, 20) && text(p.color, 20)
         && p.diet is string && p.diet.size() <= 100
+        && p.pay is string && p.pay.size() <= 200
         && p.photo is string && p.photo.size() <= 40000
         && (p.photo == '' || p.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'));
     }
@@ -18,7 +19,7 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if signedIn() && uid() == userId;
       allow create, update: if signedIn() && uid() == userId
-        && request.resource.data.keys().hasOnly(['name', 'look', 'color', 'photo', 'diet'])
+        && request.resource.data.keys().hasOnly(['name', 'look', 'color', 'photo', 'diet', 'pay'])
         && validPerson(request.resource.data);
 
       match /spends/{id} {
@@ -42,6 +43,29 @@ service cloud.firestore {
       }
     }
 
+    // 收款帳號：本人，或還欠他錢的人登記要付款後才讀得到。還清後就看不到了。
+    match /payouts/{owner} {
+      function owesOwner(tid, transferId) {
+        let t = get(/databases/$(database)/documents/tables/$(tid)/transfers/$(transferId)).data;
+        return t.from == uid() && t.to == owner && t.paid == false;
+      }
+      function peek() { return get(/databases/$(database)/documents/payouts/$(owner)/peeks/$(uid())).data; }
+      allow get: if signedIn() && (uid() == owner || owesOwner(peek().tid, peek().transfer));
+      allow create, update: if signedIn() && uid() == owner
+        && request.resource.data.keys().hasOnly(['methods'])
+        && request.resource.data.methods is list && request.resource.data.methods.size() <= 6;
+      allow delete: if signedIn() && uid() == owner;
+
+      // 誰看過帳號：本人看得到，看的人刪不掉。
+      match /peeks/{viewer} {
+        allow read: if signedIn() && uid() == owner;
+        allow create, update: if signedIn() && uid() == viewer
+          && request.resource.data.keys().hasOnly(['tid', 'transfer', 'name', 'createdAt'])
+          && text(request.resource.data.name, 20)
+          && owesOwner(request.resource.data.tid, request.resource.data.transfer);
+      }
+    }
+
     // 邀請卡：拿到連結的人看得到桌名和桌長；不能列出全部。
     match /invites/{tid} {
       allow get: if signedIn();
@@ -49,6 +73,9 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/tables/$(tid)).data.hostId == uid()
         && request.resource.data.keys().hasOnly(['name', 'hostName'])
         && text(request.resource.data.name, 40) && text(request.resource.data.hostName, 20);
+      allow update: if signedIn()
+        && get(/databases/$(database)/documents/tables/$(tid)).data.hostId == uid()
+        && changed().hasOnly(['name']) && text(request.resource.data.name, 40);
       allow delete: if signedIn()
         && get(/databases/$(database)/documents/tables/$(tid)).data.hostId == uid();
     }
@@ -91,6 +118,8 @@ service cloud.firestore {
           && peopleChanged().hasOnly([uid()])
           && validPerson(me()) && me().guest == false
           && me().slot == resource.data.people[uid()].slot)
+        // 桌長改桌名。
+        || (uid() == resource.data.hostId && changed().hasOnly(['name']) && text(request.resource.data.name, 40))
         // 桌長代加沒用網頁的朋友：只能新增，不能改別人。
         || (uid() == resource.data.hostId
           && changed().hasOnly(['people'])
@@ -114,9 +143,10 @@ service cloud.firestore {
           && request.resource.data.chores == {} && request.resource.data.absent == {}
           && request.resource.data.slotId == '' && request.resource.data.placeId == '';
         allow update: if isMember()
-          && changed().hasOnly(['slots', 'slotId', 'free', 'places', 'placeId', 'votes', 'arrivals', 'orders', 'chores', 'absent'])
+          && changed().hasOnly(['name', 'slots', 'slotId', 'free', 'places', 'placeId', 'votes', 'arrivals', 'orders', 'chores', 'absent'])
           && ownOnly('free') && ownOnly('votes') && ownOnly('arrivals') && ownOnly('orders')
-          && (!changed().hasAny(['slots', 'slotId', 'placeId']) || canManage());
+          && (!changed().hasAny(['name', 'slots', 'slotId', 'placeId']) || canManage())
+          && text(request.resource.data.name, 40);
         allow delete: if isMember() && canManage();
       }
 

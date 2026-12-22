@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { balances, billShares, billTotal, itemsTotal, suggestPayer, validateBill } from './logic.js';
-import { removeBill, saveBill } from './store.js';
+import { balances, groupOrders, billShares, billTotal, itemsTotal, suggestPayer, validateBill } from './logic.js';
+import { addSpend, removeBill, saveBill } from './store.js';
 import { Check, Tick, money, shortName, useAction } from './ui.jsx';
 
 const toInt = (text) => (/^\d{1,8}$/.test(text) ? Number(text) : NaN);
 
 const involved = (bill, id) => !!bill && (bill.payerId === id || bill.items.some((it) => it.eaters.includes(id)));
 
-export function BillForm({ tid, meetId, absent, people, bill, bills, transfers, onClose }) {
+export function BillForm({ tid, meetId, absent, orders, people, bill, bills, transfers, onClose }) {
   const run = useAction();
   const everyone = people.map((p) => p.id);
   // 沒來或已離開的人，只在原本就有他的帳單裡出現
@@ -23,9 +23,21 @@ export function BillForm({ tid, meetId, absent, people, bill, bills, transfers, 
   const [discount, setDiscount] = useState(String(bill?.discount || ''));
   const [error, setError] = useState('');
 
+  const [split, setSplit] = useState(!bill || (bill.items.length === 1 && bill.items[0].name === bill.name));
+  const ordered = bill ? [] : groupOrders(orders);
+  const fromOrders = () => {
+    setSplit(false);
+    setItems(ordered.map((o, key) => ({ name: o.text, amount: '', eaters: o.ids.filter((id) => ids.includes(id)), key })));
+    if (!name) setName('點餐');
+  };
+  const mode = (whole) => {
+    setSplit(whole);
+    if (whole) setItems([{ ...items[0], name: '' }]);
+  };
+
   const clean = {
     name: name.trim(), payerId, meetId,
-    items: items.map((it) => ({ name: it.name.trim(), amount: toInt(it.amount), eaters: it.eaters })),
+    items: items.map((it) => ({ name: split ? name.trim() : it.name.trim(), amount: toInt(it.amount), eaters: it.eaters })),
     service: service ? toInt(service) : 0,
     discount: discount ? toInt(discount) : 0,
   };
@@ -50,11 +62,16 @@ export function BillForm({ tid, meetId, absent, people, bill, bills, transfers, 
       {suggestion && (
         <p className="hint">建議這次由{people.find((p) => p.id === suggestion.id).name}先付，因為目前欠最多（{money(suggestion.owes)} 元）</p>
       )}
+      <div className="modes" role="group" aria-label="分帳方式">
+        <button type="button" aria-pressed={split} onClick={() => mode(true)}>整筆均分</button>
+        <button type="button" aria-pressed={!split} onClick={() => mode(false)}>逐道分</button>
+      </div>
+      {ordered.length > 0 && <button type="button" className="btn" onClick={fromOrders}>帶入大家的點餐（填價錢就好）</button>}
       {items.map((it, i) => (
         <fieldset key={it.key} className="dish">
-          <legend>第 {i + 1} 道</legend>
-          <div className="dish-line">
-            <label>品名<input value={it.name} maxLength={30} onChange={(e) => change(it.key, { name: e.target.value })} /></label>
+          <legend>{split ? '誰要分' : `第 ${i + 1} 道`}</legend>
+          <div className={split ? '' : 'dish-line'}>
+            {!split && <label>品名<input value={it.name} maxLength={40} onChange={(e) => change(it.key, { name: e.target.value })} /></label>}
             <label className="price">金額<input value={it.amount} inputMode="numeric" onChange={(e) => change(it.key, { amount: e.target.value.trim() })} /></label>
           </div>
           <div className="eaters" role="group" aria-label="誰有吃">
@@ -66,8 +83,8 @@ export function BillForm({ tid, meetId, absent, people, bill, bills, transfers, 
           {items.length > 1 && <button type="button" className="link" onClick={() => setItems(items.filter((x) => x.key !== it.key))}>刪掉這道</button>}
         </fieldset>
       ))}
-      <button type="button" className="btn" disabled={items.length >= 50}
-        onClick={() => setItems([...items, { name: '', amount: '', eaters: ids, key: Math.max(...items.map((x) => x.key)) + 1 }])}>加一道菜</button>
+      {!split && <button type="button" className="btn" disabled={items.length >= 50}
+        onClick={() => setItems([...items, { name: '', amount: '', eaters: ids, key: Math.max(...items.map((x) => x.key)) + 1 }])}>加一道菜</button>}
       <div className="dish-line even">
         <label>服務費<input value={service} inputMode="numeric" placeholder="0" onChange={(e) => setService(e.target.value.trim())} /></label>
         <label>折扣<input value={discount} inputMode="numeric" placeholder="0" onChange={(e) => setDiscount(e.target.value.trim())} /></label>
@@ -106,6 +123,7 @@ export function BillSlip({ tid, bill, absent, people: everyone, uid, tableName, 
       <div className="row links">
         <button className="link" onClick={onEdit}>修改</button>
         <button className="link" onClick={() => run(() => saveImage(bill, people, shares, payer, tableName))}>存成圖片</button>
+        {shares[uid] > 0 && <button className="link" onClick={() => run(() => addSpend(uid, bill.name, shares[uid]), '已記到你的一人桌')}>記到我的花費</button>}
         <button className="link" onClick={() => confirm(`確定刪除「${bill.name}」？`) && run(() => removeBill(tid, bill.id), '已刪除')}>刪除</button>
       </div>
     </section>
