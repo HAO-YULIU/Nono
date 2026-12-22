@@ -290,9 +290,9 @@ export function LoveCard({ couple, uid, now }) {
   const people = couple ? loversOf(couple).sort((a, b) => (b.id === uid) - (a.id === uid)) : [];
   const nth = couple ? dayTogether(couple.since, now) : 0;
   return (
-    <a className="love-card" data-theme="love" href={couple ? `#/c/${couple.id}` : '#/c/new'}>
-      {couple ? <span className="faces">{people.map((p) => <Avatar key={p.id} person={p} size={46} label={false} />)}</span> : <span className="disc"><Icon name="love" /></span>}
-      <span className="grow"><b>{nth ? `在一起第 ${nth.toLocaleString('zh-TW')} 天` : '情侶世界'}</b><small>{!couple ? '只有兩個人的空間，一起記帳、記紀念日' : people.length < 2 ? '還在等對方加入' : `和${people[1].name}的世界`}</small></span><i>›</i>
+    <a className="place-row love-card" data-theme="love" href={couple ? `#/c/${couple.id}` : '#/c/new'}>
+      {couple ? <span className="faces">{people.map((p) => <Avatar key={p.id} person={p} size={40} label={false} />)}</span> : <span className="disc"><Icon name="love" /></span>}
+      <span className="grow"><b>{nth ? `在一起第 ${nth.toLocaleString('zh-TW')} 天` : '情侶世界'}</b><small>{!couple ? '兩個人用：一起記帳、記紀念日' : people.length < 2 ? '還在等對方加入' : `和${people[1].name}的世界`}</small></span><i>›</i>
     </a>
   );
 }

@@ -14,6 +14,7 @@ import { Say } from './scenes.jsx';
 import { dayNumber } from './time.js';
 import { MY_GROUPS } from './features.js';
 import { Menu } from './Menu.jsx';
+import { PayHint } from './Payout.jsx';
 import { MyMeets, MyMoney, MyTodo, PickMeal, TableFeed } from './Mine.jsx';
 import { mapUrl, meetTime, sameName, voteClosed, waitingFor } from './logic.js';
 import { addWish, removeOwn, saveProfile, soloBox, useCouple, useList, useMyTables } from './store.js';
@@ -57,6 +58,8 @@ export default function Solo({ user, uid, profile, part: asked }) {
             <div><h1>{profile.name}的一人桌</h1><p>這裡的內容只有你看得到。</p></div>
           </header>
           <Today box={box} spends={spends} notes={notes} now={now} run={run} />
+          <PayHint uid={uid} />
+          {!user.email && <div className="pay-hint"><span className="grow"><b>換手機也不怕不見</b><small>綁一個 Email，之後能登入回來</small></span><a className="btn" href="#/me/account">綁定</a></div>}
           <Menu groups={MY_GROUPS} link={(f) => `#/me/${f.id}`} badge={(f) => (f.id === 'account' ? !user.email && '還沒綁' : count[f.id])} />
         </>
       )}
@@ -87,10 +90,11 @@ export default function Solo({ user, uid, profile, part: asked }) {
       </Slip>}
       {part === 'pay' && tables && <PayoutEditor uid={uid} tableIds={tables.map((t) => t.id)} />}
       {part === 'notify' && tables && couple !== undefined && <NotifySettings uid={uid} tables={pushRooms(tables, couple)} />}
-      {part === 'account' && <Slip title="帳號">
+      {part === 'account' && <Slip title="登入 Email">
         {user.email
           ? <><p>已綁定 {user.email}</p><button className="btn" onClick={async () => { if (await ask({ title: '要登出嗎？', text: `之後用 ${user.email} 登入，資料都還在。`, yes: '登出' })) { location.hash = '#/'; logout(); } }}>登出</button></>
           : <BindEmail />}
+        <p className="muted">要加銀行帳號或 LINE Pay？<a className="link" href="#/me/pay">去收款帳號</a></p>
       </Slip>}
     </main>
   );

@@ -24,7 +24,7 @@ export function PayoutEditor({ uid, tableIds }) {
     if (await run.once(async () => setLatest(await addPayout(uid, method, tableIds)), '已加入收款方式')) setForm((f) => (f === form ? { ...f, account: '' } : f)); // 存檔期間又改了就不清
   };
   return (
-    <Slip title="我的收款方式" note={methods.length ? `${methods.length} 種` : ''}>
+    <Slip title="我的收款帳號" note={methods.length ? `${methods.length} 種` : ''}>
       <p className="muted">同桌的人只看得到你可以收哪幾種。帳號只有要付你錢的人，按下付款時才看得到。</p>
       <ul className="lines">
         {methods.map((m, i) => (
@@ -35,12 +35,10 @@ export function PayoutEditor({ uid, tableIds }) {
       {methods.some((m) => m.account) && <button className="link" onClick={() => setShown(!shown)}>{shown ? '隱藏帳號' : '顯示帳號'}</button>}
       {saved !== undefined && methods.length < MAX_METHODS && (
         <form className="stack" onSubmit={add} noValidate>
-          <label>種類
-            <select value={form.kind} onChange={(e) => set({ kind: e.target.value })}>
-              <option value="bank">銀行轉帳</option>
-              {WALLETS.map((w) => <option key={w}>{w}</option>)}
-            </select>
-          </label>
+          <div className="field"><span>{methods.length ? '再加一種' : '選一種加入'}</span>
+            <div className="chips" role="group" aria-label="收款種類">
+              {[['bank', '銀行轉帳'], ...WALLETS.map((w) => [w, w])].map(([id, name]) => <button key={id} type="button" aria-pressed={form.kind === id} onClick={() => set({ kind: id, account: '' })}>{name}</button>)}
+            </div></div>
           {form.kind === 'bank' && (
             <label>哪一家銀行
               <select value={form.bank} onChange={(e) => set({ bank: e.target.value })}>
@@ -54,7 +52,7 @@ export function PayoutEditor({ uid, tableIds }) {
           </label>
           <p className="muted">不要填密碼、信用卡號或驗證碼。</p>
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="btn" disabled={run.busy}>加入收款方式</button>
+          <button className="btn primary wide" disabled={run.busy}><span aria-hidden="true">＋ </span>加入收款方式</button>
         </form>
       )}
       {peeks.length > 0 && (
@@ -63,6 +61,20 @@ export function PayoutEditor({ uid, tableIds }) {
         </details>
       )}
     </Slip>
+  );
+}
+
+/** 別的頁面也能直接去加收款帳號。always：加過了也顯示，方便修改。 */
+export function PayHint({ uid, always }) {
+  const saved = useDocument(`payouts/${uid}`);
+  if (saved === undefined) return null;
+  const methods = saved?.methods || [];
+  if (methods.length && !always) return null;
+  return (
+    <div className="pay-hint">
+      <span className="grow"><b>{methods.length ? '你的收款帳號' : '朋友要怎麼付錢給你？'}</b><small>{methods.length ? [...new Set(methods.map((m) => m.label))].join('、') : '還沒加，朋友看不到帳號'}</small></span>
+      <a className={methods.length ? 'btn' : 'btn primary'} href="#/me/pay">{methods.length ? '新增或修改' : '加收款帳號'}</a>
+    </div>
   );
 }
 

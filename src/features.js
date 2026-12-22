@@ -30,8 +30,8 @@ export const FEATURES = GROUPS.flatMap((g) => g.items);
 export const TABLE_TABS = [{ id: 'meets', name: '聚會' }, ...FEATURES.filter((f) => f.view).map((f) => ({ id: f.id, name: { food: '美食' }[f.id] || f.name }))];
 export const isOn = (table, id) => !(table.off || []).includes(id);
 
-// 情侶世界要等安全規則發布後才打開；本機測試時一律打開。
-export const COUPLE_OPEN = !!import.meta.env?.VITE_EMULATOR;
+// 情侶世界的開關；安全規則已發布，所以打開。
+export const COUPLE_OPEN = true;
 
 // 一人桌：只有自己看得到。id 就是網址 #/me/{id}。
 export const MY_GROUPS = [
@@ -53,9 +53,9 @@ export const MY_GROUPS = [
   ] },
   { id: 'setting', name: '我的設定', items: [
     { id: 'look', name: '我的角色', about: '改名字、頭像、忌口、生日' },
-    { id: 'pay', name: '收款方式', about: '朋友要還錢時看得到帳號' },
+    { id: 'pay', name: '收款帳號', about: '加銀行、LINE Pay，朋友才知道怎麼付你' },
     { id: 'notify', name: '手機通知', about: '朋友揪你、要付錢時提醒你' },
-    { id: 'account', name: '帳號', about: '綁 Email，換手機不會不見' },
+    { id: 'account', name: '登入 Email', about: '綁好後，換手機資料不會不見' },
   ] },
 ];
 

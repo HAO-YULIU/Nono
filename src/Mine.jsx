@@ -1,3 +1,4 @@
+import { PayHint } from './Payout.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { Avatar } from './art.jsx';
 import { Wheel } from './Meet.jsx';
@@ -52,6 +53,7 @@ export function MyMoney({ debts, uid }) {
   );
   return (
     <Slip id="money" title="要付可收">
+      <PayHint uid={uid} always />
       {!debts.length && <Say look="clam">目前沒有欠款。朋友那桌按過「結算」後，才會算進來。</Say>}
       {part('我要付', debts.filter((d) => d.t.from === uid), 'to')}
       {part('我可以收', debts.filter((d) => d.t.to === uid), 'from')}

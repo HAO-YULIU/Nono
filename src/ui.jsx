@@ -82,7 +82,7 @@ export function AddLine({ label, button, empty, type = 'text', maxLength, placeh
         <input type={type} value={value} maxLength={maxLength} placeholder={placeholder} list={list} onChange={(e) => { setValue(e.target.value); setError(''); }} />
       </label>
       {children}
-      <button className="btn" disabled={busy}>{button}</button>
+      <button className="btn primary" disabled={busy}>{button}</button>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
   );

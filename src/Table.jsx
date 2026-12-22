@@ -7,7 +7,7 @@ import { useTheme } from './themes.jsx';
 import { taiwan } from './time.js';
 import { Avatar, RoundTable, Stamp } from './art.jsx';
 import { Icon, Say } from './scenes.jsx';
-import { PayoutReveal } from './Payout.jsx';
+import { PayHint, PayoutReveal } from './Payout.jsx';
 import { MonthBars } from './Chart.jsx';
 import { badges, balances, billsCsv, birthdayIn, billTotal, poolStatus, meetTime, needsSettling, sameName, yearReview } from './logic.js';
 import { TEMPLATES } from './decks.js';
@@ -221,6 +221,7 @@ function Settle({ table, uid, people, meets, bills, transfers, run }) {
           <button className="btn primary wide" disabled={run.busy} onClick={() => run.once(() => settleTable(table.id, bills, transfers, ids), '算好了').then((ok) => ok && notify(table.id, 'settle'))}>{transfers.length ? '重新結算' : '結算'}</button>
         </div>
       )}
+      {unpaid.some((t) => t.to === uid) && <PayHint uid={uid} />}
       <ul className="debts">
         {transfers.map((t) => (
           <li key={t.id} data-paid={t.paid} data-mine={t.from === uid || t.to === uid}>

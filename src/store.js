@@ -94,10 +94,11 @@ export async function createCouple(uid, profile, since) {
   return cid;
 }
 export function joinCouple(cid, uid, profile) {
-  const batch = writeBatch(db);
-  batch.set(at('users', uid, 'love', 'now'), { cid });
-  batch.update(at('couples', cid), { memberIds: arrayUnion(uid), [`people.${uid}`]: lover(profile) });
-  return batch.commit();
+  // 用交易：等伺服器收下才換畫面。先換畫面的話，會太早去讀帳本而被拒絕。
+  return runTransaction(db, async (tx) => {
+    tx.set(at('users', uid, 'love', 'now'), { cid });
+    tx.update(at('couples', cid), { memberIds: arrayUnion(uid), [`people.${uid}`]: lover(profile) });
+  });
 }
 export const setSince = (cid, since) => updateDoc(at('couples', cid), { since });
 /** 還有對方在：只有自己離開，紀錄留給對方。只剩自己：整個刪掉。 */
