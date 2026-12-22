@@ -3,13 +3,16 @@ import { Avatar } from './art.jsx';
 import { logout } from './auth.js';
 import { BindEmail, CharacterForm } from './Character.jsx';
 import { PayoutEditor } from './Payout.jsx';
+import { MonthBars } from './Chart.jsx';
 import { Counter, Say } from './scenes.jsx';
 import { taiwan, taiwanMidnight } from './time.js';
 import { mapUrl } from './logic.js';
 import { addSpend, addWish, removeOwn, saveProfile, useList, useMyTables } from './store.js';
 import { AddLine, Slip, dateText, money, useAction, useNow } from './ui.jsx';
 
-export default function Solo({ user, uid, profile }) {
+const PARTS = [['', '花費'], ['pocket', '口袋名單'], ['pay', '收款'], ['account', '帳號']];
+
+export default function Solo({ user, uid, profile, part }) {
   const run = useAction();
   const tables = useMyTables(uid);
   const spends = useList(`users/${uid}/spends`) || [];
@@ -35,10 +38,9 @@ export default function Solo({ user, uid, profile }) {
   return (
     <main className="page solo-space">
       <nav className="back"><a href="#/">回大廳</a></nav>
-      <div className="noren" aria-hidden="true"><i>一</i><i>人</i><i>桌</i></div>
       <Counter />
       <header className="who">
-        <Avatar person={profile} size={84} label={false} />
+        <Avatar person={profile} size={64} label={false} />
         <div><h1>{profile.name}的一人桌</h1><p>{profile.diet || '沒有忌口'}</p></div>
         <button className="btn" aria-expanded={editing} onClick={() => setEditing(!editing)}>{editing ? '收起' : '編輯角色'}</button>
       </header>
@@ -48,13 +50,15 @@ export default function Solo({ user, uid, profile }) {
             onSave={async (next) => { if (await run(() => saveProfile(uid, next, tables.map((t) => t.id)), '角色已更新')) setEditing(false); }} />
         </Slip>
       )}
-      <Slip title="我的花費" note={`本月 ${money(month)} 元`}>
+      <div className="tabs text" role="tablist">{PARTS.map(([id, name]) => <button key={id} role="tab" aria-selected={part === id} onClick={() => { location.hash = `#/me${id && `/${id}`}`; }}>{name}</button>)}</div>
+      {part === '' && <Slip title="我的花費" note={`本月 ${money(month)} 元`}>
         <form className="add two" onSubmit={add} noValidate>
           <label>項目<input value={name} maxLength={40} placeholder="例如：早餐" onChange={(e) => setName(e.target.value)} /></label>
           <label>金額<input value={amount} inputMode="numeric" onChange={(e) => setAmount(e.target.value.trim())} /></label>
           <button className="btn">記下來</button>
           {error && <p className="error" role="alert">{error}</p>}
         </form>
+        <MonthBars title="最近 6 個月（元）" entries={spends.map((s) => ({ at: s.createdAt, amount: s.amount }))} />
         {!spends.length && <Say look="beer">還沒有紀錄。這裡只記你自己的花費，跟朋友的帳在各桌裡。</Say>}
         <ul className="lines">
           {[...spends].reverse().map((s) => (
@@ -62,8 +66,8 @@ export default function Solo({ user, uid, profile }) {
               <button className="link" aria-label={`刪除 ${s.name}`} onClick={() => run(() => removeOwn(uid, 'spends', s.id))}>刪除</button></li>
           ))}
         </ul>
-      </Slip>
-      <Slip title="口袋名單" note={wishes.length ? `${wishes.length} 家` : ''} tone="yellow">
+      </Slip>}
+      {part === 'pocket' && <Slip title="口袋名單" note={wishes.length ? `${wishes.length} 家` : ''}>
         <AddLine label="想吃的店" button="放進口袋" empty="請輸入店名" maxLength={60} onAdd={(v) => run(() => addWish(uid, v))} />
         {!wishes.length && <Say look="clam">先存起來，之後在任何一桌都能直接提名。</Say>}
         <ul className="lines">
@@ -72,13 +76,13 @@ export default function Solo({ user, uid, profile }) {
               <button className="link" aria-label={`刪除 ${w.name}`} onClick={() => run(() => removeOwn(uid, 'wishes', w.id))}>刪除</button></li>
           ))}
         </ul>
-      </Slip>
-      {tables && <PayoutEditor uid={uid} tableIds={tables.map((t) => t.id)} />}
-      <Slip title="帳號">
+      </Slip>}
+      {part === 'pay' && tables && <PayoutEditor uid={uid} tableIds={tables.map((t) => t.id)} />}
+      {part === 'account' && <Slip title="帳號">
         {user.email
           ? <><p>已綁定 {user.email}</p><button className="btn" onClick={() => { location.hash = '#/'; logout(); }}>登出</button></>
           : <BindEmail />}
-      </Slip>
+      </Slip>}
     </main>
   );
 }

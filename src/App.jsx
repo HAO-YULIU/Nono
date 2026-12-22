@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { watchUser } from './auth.js';
 import { Entrance } from './Character.jsx';
+import { Guide, seenGuide } from './Guide.jsx';
 import Lobby from './Lobby.jsx';
 import Meet from './Meet.jsx';
 import Solo from './Solo.jsx';
@@ -10,13 +11,14 @@ import { phaseOf } from './time.js';
 import { Loading, Toast, useNow } from './ui.jsx';
 
 const readRoute = () => {
-  const [, page = '', tid = '', view = '', mid = '', tab = ''] = location.hash.split('/');
-  return { page, tid, view, mid: view === 'm' ? mid : '', tab };
+  const [, page = '', tid = '', view = '', mid = '', tab = '', spot = ''] = location.hash.split('/');
+  return { page, tid, view, mid: view === 'm' ? mid : '', tab, spot };
 };
 
 export default function App() {
   const [user, setUser] = useState();
   const [route, setRoute] = useState(readRoute);
+  const [greeted, setGreeted] = useState(seenGuide);
   const [message, setMessage] = useState('');
   const timer = useRef();
   const toast = useCallback((text) => {
@@ -43,7 +45,9 @@ export default function App() {
   if (user && profile) atDoor.current = false;
 
   let screen = <Loading />;
-  if (atDoor.current) screen = <Entrance invited={invited} uid={user?.uid} onEntering={setEntering} />;
+  if (!greeted || route.page === 'help') {
+    screen = <Guide invited={!!invited} done={() => { setGreeted(true); if (route.page === 'help') location.hash = '#/'; }} />;
+  } else if (atDoor.current) screen = <Entrance invited={invited} uid={user?.uid} onEntering={setEntering} />;
   else if (user && profile) screen = <Inside key={user.uid} user={user} uid={user.uid} profile={profile} route={route} />;
   return (
     <Toast.Provider value={toast}>
@@ -54,11 +58,11 @@ export default function App() {
 }
 
 function Inside({ route, ...props }) {
-  useEffect(() => scrollTo(0, 0), []); // 角色表單很長，進門後要回到最上面
+  useEffect(() => { scrollTo(0, 0); }, []); // 角色表單很長，進門後要回到最上面
   if (route.page === 't' && route.tid) {
     return route.mid
-      ? <Meet key={route.mid} {...props} tid={route.tid} mid={route.mid} startTab={route.tab} />
+      ? <Meet key={route.mid} {...props} tid={route.tid} mid={route.mid} startTab={route.tab} spot={route.spot} />
       : <Table key={route.tid} {...props} tid={route.tid} view={route.view} />;
   }
-  return route.page === 'me' ? <Solo {...props} /> : <Lobby {...props} />;
+  return route.page === 'me' ? <Solo {...props} part={route.tid} /> : <Lobby {...props} />;
 }

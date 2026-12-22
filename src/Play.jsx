@@ -1,19 +1,52 @@
 import { useState } from 'react';
 import { Avatar } from './art.jsx';
 import { DECKS, drawCard } from './decks.js';
-import { gameRanking } from './logic.js';
+import { gameRanking, splitTeams } from './logic.js';
 import { Say } from './scenes.jsx';
-import { Slip, Stars, money, useNow } from './ui.jsx';
+import { Check, Slip, Stars, money, useNow } from './ui.jsx';
 
 export function Icebreaker({ meet, people, uid, act, run }) {
-  const card = meet.card;
+  const card = meet.card?.kind in DECKS ? meet.card : null;
   const draw = (kind) => run(() => act.drawCard({ kind, text: drawCard(kind, card?.text), by: uid }));
   return (
-    <Slip title="破冰題庫" note="全桌看到同一張">
+    <Slip id="ice" title="破冰題庫" note="全桌看到同一張">
       {card
         ? <div className="play-card" key={card.text}><span>{card.kind}</span><b>{card.text}</b><small>{people.find((p) => p.id === card.by)?.name}抽的</small></div>
         : <Say look="chili">冷場了嗎？抽一張，大家的手機會同時翻開。</Say>}
       <div className="three">{Object.keys(DECKS).map((kind) => <button key={kind} className="btn" onClick={() => draw(kind)}>{kind}</button>)}</div>
+    </Slip>
+  );
+}
+
+const DRAW = '抽籤';
+/** 抽一個人或隨機分組，結果全桌同步。 */
+export function Draw({ meet, people, uid, act, run }) {
+  const all = people.filter((p) => !p.gone && !meet.absent[p.id]);
+  const [out, setOut] = useState({});
+  const [mode, setMode] = useState('one');
+  const [task, setTask] = useState('');
+  const [count, setCount] = useState(2);
+  const names = all.filter((p) => !out[p.id]).map((p) => p.name);
+  const card = meet.card?.kind === DRAW ? meet.card : null;
+  const most = Math.max(2, Math.min(6, Math.floor(names.length / 2) || 2));
+  const teams = Math.min(count, most);
+  const draw = () => {
+    if (names.length < 2) return alert('至少要兩個人才能抽。');
+    const text = mode === 'one'
+      ? `${names[Math.floor(Math.random() * names.length)]}${task.trim() ? `：${task.trim()}` : ''}`
+      : splitTeams(names, teams).map((t, i) => `第 ${i + 1} 組：${t.join('、')}`).join('\n');
+    run(() => act.drawCard({ kind: DRAW, text, by: uid, at: Date.now() }));
+  };
+  return (
+    <Slip id="draw" title="抽籤分組" note="全桌看到同一個結果">
+      {card && <div className="play-card" key={card.at}><span>抽到了</span><b>{card.text}</b><small>{people.find((p) => p.id === card.by)?.name}抽的</small></div>}
+      <div className="modes"><button aria-pressed={mode === 'one'} onClick={() => setMode('one')}>抽一個人</button><button aria-pressed={mode === 'teams'} onClick={() => setMode('teams')}>分組</button></div>
+      {mode === 'one'
+        ? <label>抽誰來做什麼（可留空）<input value={task} maxLength={30} placeholder="例如：去拿飲料" onChange={(e) => setTask(e.target.value)} /></label>
+        : <label>分成幾組<select value={teams} onChange={(e) => setCount(+e.target.value)}>{Array.from({ length: most - 1 }, (_, i) => <option key={i} value={i + 2}>{i + 2} 組</option>)}</select></label>}
+      <details><summary>誰參加：{names.length} 人</summary>
+        <div className="eaters">{all.map((p) => <Check key={p.id} checked={!out[p.id]} onChange={(on) => setOut({ ...out, [p.id]: !on })}>{p.name}</Check>)}</div></details>
+      <button className="btn primary" onClick={draw}>{mode === 'one' ? '抽！' : '開始分組'}</button>
     </Slip>
   );
 }
@@ -35,7 +68,7 @@ export function Games({ meet, people, act, run }) {
     if (await run(() => act.addGame(name.trim() || `第 ${games.length + 1} 局`, result), '記好了')) { setName(''); setScores({}); }
   };
   return (
-    <Slip title="桌遊計分板" note={games.length ? `${games.length} 局` : ''} tone="yellow">
+    <Slip id="games" title="桌遊計分板" note={games.length ? `${games.length} 局` : ''} tone="yellow">
       {games.length > 0 && (
         <ol className="lines">
           {gameRanking(meet.games).map((r) => (

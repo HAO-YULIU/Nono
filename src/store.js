@@ -205,6 +205,7 @@ export function meetActions(tid, mid, uid) {
     removePlace: (id) => patch({ [`places.${id}`]: deleteField() }),
     addSlot: (ms) => patch({ [`slots.${newId()}`]: ms }),
     setFree: (slotId, on) => patch({ [`free.${uid}`]: on ? arrayUnion(slotId) : arrayRemove(slotId) }),
+    setBudget: (list) => patch({ [`free.${uid}`]: list }),
     pickSlot: (slotId) => patch({ slotId }),
     addPlace: (name) => patch({ [`places.${newId()}`]: { name, by: uid, createdAt: Date.now() } }),
     vote: (placeId) => patch({ [`votes.${uid}`]: placeId }),

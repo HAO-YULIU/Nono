@@ -123,7 +123,8 @@ export const Dishes = () => (
 
 const ICONS = {
   meets: <><path d="M4 11h16M8 3v4M16 3v4" /><rect x="4" y="5" width="16" height="15" rx="2" /></>,
-  settle: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9.5 8h5M9.5 12h5" /></>,
+  bills: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9.5 8h5M9.5 12h5" /></>,
+  settle: <path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4" />,
   review: <path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.200L12 17l-5.6 3 1.2-6.200L3 9.500l6.3-.8z" />,
   day: <><path d="M6 8h9v10q0 2-2 2H8q-2 0-2-2z" /><path d="M15 10h3q2 0 2 2v2q0 3-5 3M6 8q-1-4 3-4 3-2 5 1 3 0 1 3" /></>,
 };
@@ -142,9 +143,17 @@ Object.assign(ICONS, {
   ice: <><path d="M4 5h16v11h-9l-5 4v-4H4z" /><path d="M10 8.5q2-2 3.5 0t-1.5 3M12 13.500h.01" /></>,
   games: <><rect x="3" y="12" width="5.5" height="8" /><rect x="9.5" y="6" width="5" height="14" /><rect x="15.5" y="14" width="5.5" height="6" /></>,
 });
+Object.assign(ICONS, {
+  time: ICONS.meets,
+  place: ICONS.food,
+  food: <><path d="M4 12h16q-1 7-6 8h-4q-5-1-6-8z" /><path d="M9 8q-2-2 0-4M14 8q-2-2 0-4" /></>,
+  budget: <><circle cx="12" cy="12" r="9" /><path d="M9 7l3 5 3-5M12 12v5M9 12.500h6M9 15h6" /></>,
+  wheel: <><circle cx="12" cy="12" r="9" /><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9" /></>,
+  draw: <><path d="M7 21V8M12 21V4M17 21V10" /><path d="M5 14h14l-1.500 7h-11z" /></>,
+  badges: <><circle cx="12" cy="9" r="6" /><path d="M8.500 14L7 21l5-3 5 3-1.500-7" /></>,
+});
 ICONS.game = ICONS.play;
 ICONS.plan = ICONS.meets;
-ICONS.bills = ICONS.settle;
 export const Icon = ({ name }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;
 
 /** 沒有資料時，由角色說明下一步 */

@@ -30,8 +30,8 @@ export const Stars = ({ value }) => <span className="stars" role="img" aria-labe
 
 export const Tick = () => <svg className="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l6 7L21 4" pathLength="1" /></svg>;
 
-export const Slip = ({ title, note, tone = '', children }) => (
-  <section className={`slip ${tone}`}>
+export const Slip = ({ id, title, note, tone = '', children }) => (
+  <section id={id} className={`slip ${tone}`}>
     {title && <header className="slip-head"><h2>{title}</h2>{note && <span>{note}</span>}</header>}
     {children}
   </section>

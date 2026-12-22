@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { allocate, balances, billShares, billTotal, groupOrders, lateMinutes, leaders, needsSettling, removeEater, settle, suggestPayer, validateBill, yearReview } from '../src/logic.js';
-import { POOL, billsCsv, birthdayIn, waitingFor, currentMeet, countdown, foodMap, gameRanking, poolStatus, voteClosed } from '../src/logic.js';
+import { POOL, badges, budgetResult, monthlyTotals, myBudget, splitTeams, withBudget, billsCsv, birthdayIn, waitingFor, currentMeet, countdown, foodMap, gameRanking, poolStatus, voteClosed } from '../src/logic.js';
 import { DECKS, drawCard } from '../src/decks.js';
 import { clockText, fromInput, phaseOf, taiwan, taiwanMidnight } from '../src/time.js';
 import { makeMethod, mask, summarize } from '../src/pay.js';
@@ -176,4 +176,42 @@ test('大廳選出目前的聚會', () => {
   assert.equal(currentMeet([m('舊', 1, 1), m('明天', 2, 100 * H + 24 * H), m('剛開始', 3, 98 * H), m('沒定', 9)], 100 * H).id, '剛開始');
   assert.equal(currentMeet([m('舊', 1, 1), m('沒定', 2)], 100 * H).id, '沒定');
   assert.equal(currentMeet([m('舊', 1, 1), m('次舊', 2, 2)], 100 * H).id, '次舊');
+});
+
+test('每月花費：依台灣時間分月，跨年也接得起來', () => {
+  const list = monthlyTotals([
+    { at: tw(2026, 12, 31, 23), amount: 100 }, { at: tw(2027, 1, 1, 0), amount: 50 }, { at: tw(2026, 1, 1), amount: 999 },
+  ], tw(2027, 1, 15));
+  assert.deepEqual(list.map((m) => m.month), [8, 9, 10, 11, 12, 1]);
+  assert.deepEqual(list.map((m) => m.total), [0, 0, 0, 0, 100, 50]);
+});
+
+test('預算投票：只留一個選項，不影響勾好的時段', () => {
+  const meet = { free: { 明: ['s1', 'budget:400'], 華: ['budget:200'] }, slots: { s1: 1 }, places: {}, votes: {} };
+  assert.deepEqual(withBudget(meet, '明', 600), ['s1', 'budget:600']);
+  assert.deepEqual(withBudget(meet, '明', 0), ['s1']);
+  assert.equal(myBudget(meet, '傑'), 0);
+  const r = budgetResult(meet, ids);
+  assert.equal(r.lowest, 200);
+  assert.equal(r.total, 2);
+  assert.deepEqual(waitingFor(meet, [{ id: '明' }, { id: '華' }]).map((p) => p.id), ['華'], '只選預算不算回覆時間');
+});
+
+test('分組：每人剛好一組，人數最多差 1', () => {
+  const teams = splitTeams(['a', 'b', 'c', 'd', 'e'], 2);
+  assert.deepEqual(teams.map((t) => t.length), [3, 2]);
+  assert.deepEqual(teams.flat().sort(), ['a', 'b', 'c', 'd', 'e']);
+});
+
+test('徽章：並列都算，資格不到就沒有', () => {
+  const at = tw(2026, 5, 1, 18);
+  const m = (id, by, extra) => ({ id, by, createdAt: at, slotId: 's', slots: { s: at }, arrivals: {}, absent: {}, ratings: {}, games: {}, ...extra });
+  const meets = [
+    m('1', '明', { arrivals: { 明: at, 華: at + 600000 }, games: { g: { scores: { 明: 3, 華: 3 } } } }),
+    m('2', '華', { arrivals: { 明: at - 1, 華: at }, absent: { 傑: true } }),
+  ];
+  const who = (data, now) => Object.fromEntries(badges(data, ids, now).map((b) => [b.id, b.who]));
+  const got = who({ meets, bills: [food, ktv], transfers: [{ from: '傑', to: '華', amount: 1, paid: true }, { from: '美', to: '明', amount: 1, paid: false }] }, at + 1);
+  assert.deepEqual(got, { full: ['明', '華', '美'], host: ['明', '華'], payer: ['華'], ontime: ['明'], clear: ['傑'], critic: [], gamer: ['明', '華'] });
+  assert.ok(Object.values(who({ meets: [], bills: [], transfers: [] }, at)).every((x) => x.length === 0));
 });

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { Avatar, COLORS, LOOKS, Lantern } from './art.jsx';
-import { Bulbs, Crew } from './scenes.jsx';
+import { Avatar, COLORS, LOOKS } from './art.jsx';
+import { Crew } from './scenes.jsx';
 import { bindEmail, errorText, login, resetPassword, startAnonymous } from './auth.js';
 import { joinTable, saveProfile } from './store.js';
 import { Slip, useAction } from './ui.jsx';
@@ -63,7 +63,7 @@ export function CharacterForm({ initial, button, onSave }) {
   return (
     <form className="stack" onSubmit={submit} noValidate>
       <div className="mirror">
-        <Avatar person={me} size={124} label={false} />
+        <Avatar person={me} size={96} label={false} />
         <div className="stack">
           <input ref={file} type="file" accept="image/*" hidden onChange={choosePhoto} data-testid="photo" />
           <button type="button" className="btn" onClick={() => file.current.click()}>上傳頭像</button>
@@ -82,6 +82,7 @@ export function CharacterForm({ initial, button, onSave }) {
           ))}
         </div>
       </fieldset>
+      <details className="fold" open={!!initial.name}><summary>忌口、生日、底色（可以之後再填）</summary><div className="stack">
       <fieldset>
         <legend>底色</legend>
         <div className="colors">
@@ -105,6 +106,7 @@ export function CharacterForm({ initial, button, onSave }) {
           <option value="">日</option>{range(month ? new Date(2024, month, 0).getDate() : 31).map((n) => <option key={n} value={n}>{+n} 日</option>)}
         </select>
       </fieldset>
+      </div></details>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>{busy ? '處理中…' : button}</button>
     </form>
@@ -171,14 +173,12 @@ export function Entrance({ invited, uid, onEntering }) {
   return (
     <main className="entrance">
       <header className="hero">
-        <Bulbs />
-        <div className="lanterns"><Lantern text="熱" /><Lantern text="炒" /></div>
         <h1 className="sign">開桌</h1>
-        <p>{invited ? '朋友幫你留了位子，取個名字就能入座。' : '約時間、選店、分帳、追還款，開一桌就搞定。'}</p>
+        <p>{invited ? '朋友幫你留了位子，取個名字就能入座。' : '先取個名字，選一個角色。'}</p>
         <Crew />
       </header>
       {mode === 'new' && (
-        <Slip title="你是今天的哪道菜？">
+        <Slip title="你是誰？">
           <CharacterForm initial={{ name: '', photo: '', diet: '', ...look }} button={invited ? '入座' : '進門'} onSave={enter} />
           {!uid && <button className="link" onClick={() => setMode('login')}>我有綁定過 Email，直接登入</button>}
         </Slip>

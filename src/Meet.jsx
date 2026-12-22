@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Avatar } from './art.jsx';
 import { Icon, Say } from './scenes.jsx';
 import { BillForm, BillSlip } from './Bill.jsx';
-import { Games, Icebreaker, Rating } from './Play.jsx';
-import { countdown, groupOrders, voteClosed, waitingFor, lateMinutes, leaders, mapUrl } from './logic.js';
+import { Draw, Games, Icebreaker, Rating } from './Play.jsx';
+import { budgetResult, countdown, groupOrders, myBudget, withBudget, voteClosed, waitingFor, lateMinutes, leaders, mapUrl } from './logic.js';
 import { meetActions, peopleOf, repeatMeet, useDocument, useList } from './store.js';
 import { isOn } from './features.js';
 import { fromInput, taiwan } from './time.js';
@@ -12,7 +12,7 @@ import { AddLine, Check, askName, Loading, Slip, dateText, useAction, useNow } f
 
 const TABS = [['plan', '約好'], ['bills', '記帳'], ['day', '當天'], ['play', '玩樂']];
 
-export default function Meet({ tid, mid, uid, startTab }) {
+export default function Meet({ tid, mid, uid, startTab, spot }) {
   const table = useDocument(`tables/${tid}`);
   const meet = useDocument(`tables/${tid}/meets/${mid}`);
   const bills = useList(`tables/${tid}/bills`);
@@ -22,6 +22,14 @@ export default function Meet({ tid, mid, uid, startTab }) {
   const now = useNow();
   const [tab, setTab] = useState(startTab || 'plan');
   useTheme(table?.theme);
+  const ready = !!(table && meet && bills && transfers && pool);
+  // 從大廳點某個功能進來時，直接捲到那一塊
+  useEffect(() => {
+    const target = ready && spot && document.getElementById(spot);
+    if (!target) return;
+    if (target.tagName === 'DETAILS') target.open = true;
+    target.scrollIntoView({ block: 'start' });
+  }, [ready, spot]);
   if (table === null || meet === null) {
     return <main className="page"><Slip title="找不到這次聚會"><p>聚會可能已經取消，或你還沒入座。</p><a className="btn" href={`#/t/${tid}`}>回到這一桌</a></Slip></main>;
   }
@@ -33,7 +41,7 @@ export default function Meet({ tid, mid, uid, startTab }) {
   const mine = bills.filter((b) => b.meetId === mid);
   const closed = voteClosed(meet, now);
   const on = (id) => isOn(table, id);
-  const tabs = TABS.filter(([id]) => (id === 'day' ? ['arrivals', 'orders', 'chores', 'food'].some(on) : id !== 'play' || on('ice') || on('games')));
+  const tabs = TABS.filter(([id]) => (id === 'day' ? ['arrivals', 'orders', 'chores', 'food'].some(on) : id !== 'play' || on('ice') || on('draw') || on('games')));
   const props = { table, meet, people, uid, act, run, canManage, closed };
   const rename = () => {
     const name = askName('聚會名稱', meet.name, 40);
@@ -61,10 +69,10 @@ export default function Meet({ tid, mid, uid, startTab }) {
       <div className="tabs" role="tablist">
         {tabs.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}><Icon name={id} />{name}</button>)}
       </div>
-      {tab === 'plan' && <><Deadline {...props} /><Time {...props} /><Places {...props} /></>}
+      {tab === 'plan' && <><Time {...props} /><Budget {...props} /><Places {...props} /><Deadline {...props} /></>}
       {tab === 'bills' && <Bills {...props} bills={mine} allBills={bills} transfers={transfers} pool={pool} />}
       {tab === 'day' && <>{on('arrivals') && <Arrivals {...props} />}{on('orders') && <Orders {...props} />}{on('chores') && <Chores {...props} />}{on('food') && <Rating {...props} />}</>}
-      {tab === 'play' && <>{on('ice') && <Icebreaker {...props} />}{on('games') && <Games {...props} />}</>}
+      {tab === 'play' && <>{on('ice') && <Icebreaker {...props} />}{on('draw') && <Draw {...props} />}{on('games') && <Games {...props} />}</>}
       <div className="row links middle">
         <button className="link" onClick={again}>再揪一次</button>
         {canManage && <button className="link" onClick={rename}>修改聚會名稱</button>}
@@ -126,7 +134,7 @@ function Deadline({ meet, act, run, canManage, closed }) {
   if (!canManage && !meet.deadline) return null;
   return (
     <section className="deadline" data-closed={closed}>
-      <strong>{closed ? '投票已截止' : meet.deadline ? `投票到 ${dateText(meet.deadline)} 截止` : '還沒設截止時間'}</strong>
+      {(closed || meet.deadline > 0) && <strong>{closed ? '投票已截止' : `投票到 ${dateText(meet.deadline)} 截止`}</strong>}
       {canManage && (
         <details key={meet.deadline}><summary>{meet.deadline ? '更改' : '設定截止時間'}</summary>
           <AddLine label="截止時間" button="設定" empty="請選日期和時間" type="datetime-local"
@@ -144,7 +152,7 @@ function Time({ meet, people, uid, act, run, canManage, closed }) {
   const free = (id) => voters.filter((p) => meet.free[p.id]?.includes(id));
   const best = leaders(slots, (s) => free(s.id).length);
   return (
-    <Slip title="什麼時候有空？" note={meet.slotId ? '已決定' : '勾選你可以的'}>
+    <Slip id="time" title="什麼時候有空？" note={meet.slotId ? '已決定' : '勾選你可以的'}>
       {!slots.length && <Say look="beer">{canManage ? '先加幾個候選時段讓大家勾。' : '發起人還沒列出時段。'}</Say>}
       <ul className="lines">
         {slots.map((s) => (
@@ -168,6 +176,22 @@ function Time({ meet, people, uid, act, run, canManage, closed }) {
   );
 }
 
+function Budget({ meet, people, uid, act, run, closed }) {
+  const { total, lowest, counts } = budgetResult(meet, people.filter((p) => !p.gone).map((p) => p.id));
+  const mine = myBudget(meet, uid);
+  return (
+    <Slip id="budget" title="想花多少？" note={total ? `${total} 人選了` : '可以不選'}>
+      <div className="budget" role="group" aria-label="每人預算上限">
+        {counts.map(({ n, count }) => (
+          <button key={n} disabled={closed} aria-pressed={mine === n} onClick={() => run(() => act.setBudget(withBudget(meet, uid, mine === n ? 0 : n)))}>
+            <b>{n} 元</b><small>{count ? `${count} 人` : '以內'}</small></button>
+        ))}
+      </div>
+      <p className="muted">{total ? `選 ${lowest} 元以內的店，大家都可以。` : '選你能接受的上限。'}畫面只顯示人數，不顯示是誰選的。</p>
+    </Slip>
+  );
+}
+
 function Places({ meet, people, uid, act, run, canManage, closed }) {
   const wishes = useList(`users/${uid}/wishes`) || [];
   const places = Object.entries(meet.places).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.createdAt - b.createdAt);
@@ -176,7 +200,7 @@ function Places({ meet, people, uid, act, run, canManage, closed }) {
   const candidates = top.length ? top : places;
   const diets = people.filter((p) => p.diet && !p.gone);
   return (
-    <Slip title="去哪一家？" note={meet.placeId ? '已決定' : '一人一票'}>
+    <Slip id="place" title="去哪一家？" note={meet.placeId ? '已決定' : '一人一票'}>
       {diets.length > 0 && (
         <aside className="diets"><strong>選店前先看</strong>
           <ul>{diets.map((p) => <li key={p.id}><Avatar person={p} size={28} label={false} />{p.name}：{p.diet}</li>)}</ul>
@@ -203,8 +227,12 @@ function Places({ meet, people, uid, act, run, canManage, closed }) {
       </ul>
       {!closed && <AddLine label="提名店家" button="提名" empty="請輸入店名" maxLength={60} list="wishes" placeholder="可從口袋名單選" onAdd={(v) => run(() => act.addPlace(v))} />}
       <datalist id="wishes">{wishes.map((w) => <option key={w.id} value={w.name} />)}</datalist>
-      {candidates.length > 1 && canManage && <Wheel options={candidates} onPick={(id) => run(() => act.pickPlace(id), '命運決定了')} />}
-      {candidates.length > 1 && !canManage && <p className="muted">目前平手，發起人可以用轉盤決定。</p>}
+      <details id="wheel" className="fold"><summary>選不出來？用命運轉盤</summary>
+        {meet.placeId ? <p className="muted">店家已經決定了。</p>
+          : candidates.length < 2 ? <p className="muted">{places.length > 1 ? '已經有一家領先，直接選它就好。票數一樣時才需要轉盤。' : '先提名至少兩家店，才能轉。'}</p>
+            : canManage ? <Wheel options={candidates} onPick={(id) => run(() => act.pickPlace(id), '命運決定了')} />
+              : <p className="muted">目前平手，由發起人來轉，結果大家都看得到。</p>}
+      </details>
     </Slip>
   );
 }
@@ -260,7 +288,7 @@ function Bills({ table, meet, people, uid, act, run, bills, allBills, transfers,
   };
   return (
     <>
-      <Slip title="這次誰有來？" note={`${came.length}/${seated.length} 人`} tone="yellow">
+      <details className="slip fold came"><summary>這次誰有來？<span>{came.length}/{seated.length} 人</span></summary>
         <div className="eaters">
           {seated.map((p) => (
             <Check key={p.id} checked={!meet.absent[p.id]} onChange={(on) => toggle(p, on)}>
@@ -269,7 +297,7 @@ function Bills({ table, meet, people, uid, act, run, bills, allBills, transfers,
           ))}
         </div>
         <p className="muted">取消勾選沒來的人，他就不用分這次的錢，已記好的帳單也會扣掉。</p>
-      </Slip>
+      </details>
       {bills.map((b) => (editing === b.id
         ? <BillForm key={b.id} {...form} bill={b} />
         : <BillSlip key={b.id} tid={table.id} bill={b} absent={meet.absent} people={people} uid={uid} tableName={table.name} onEdit={() => setEditing(b.id)} />))}
@@ -290,7 +318,7 @@ function Arrivals({ meet, people, uid, act, run }) {
     return late ? `遲到 ${late} 分鐘` : '準時';
   };
   return (
-    <Slip title="到場" note={`${arrived.length}/${people.filter((p) => !p.guest && !p.gone && !meet.absent[p.id]).length} 人到了`}>
+    <Slip id="arrivals" title="到場" note={`${arrived.length}/${people.filter((p) => !p.guest && !p.gone && !meet.absent[p.id]).length} 人到了`}>
       {!meet.slotId && <p className="muted">先決定時間，當天才能打卡。</p>}
       {meet.slotId && !meet.arrivals[uid] && <button className="btn primary wide" onClick={() => run(() => act.arrive(Date.now()), '打卡成功')}>我到了</button>}
       <ul className="lines">
@@ -309,7 +337,7 @@ function Orders({ meet, people, uid, act, run }) {
   const name = (id) => people.find((p) => p.id === id)?.name;
   const copy = () => navigator.clipboard.writeText(groups.map((g) => `${g.text} ×${g.ids.length}`).join('\n'));
   return (
-    <Slip title="要點什麼？" note={groups.length ? `共 ${groups.reduce((n, g) => n + g.ids.length, 0)} 份` : ''} tone="yellow">
+    <Slip id="orders" title="要點什麼？" note={groups.length ? `共 ${groups.reduce((n, g) => n + g.ids.length, 0)} 份` : ''} tone="yellow">
       <AddLine key={meet.orders[uid] || ''} label={meet.orders[uid] ? `你點了：${meet.orders[uid]}` : '你的餐點或飲料'} button={meet.orders[uid] ? '改單' : '點餐'}
         empty="請輸入想點的東西" maxLength={40} placeholder="例如：珍珠奶茶 微糖少冰" onAdd={(v) => run(() => act.order(v))} />
       <ul className="lines">
@@ -324,7 +352,7 @@ function Chores({ meet, people, act, run }) {
   const [who, setWho] = useState(people.find((p) => !p.gone).id);
   const chores = Object.entries(meet.chores).map(([id, c]) => ({ id, ...c })).sort((a, b) => a.createdAt - b.createdAt);
   return (
-    <Slip title="誰負責什麼" note={chores.length ? `完成 ${chores.filter((c) => c.done).length}/${chores.length}` : ''}>
+    <Slip id="chores" title="誰負責什麼" note={chores.length ? `完成 ${chores.filter((c) => c.done).length}/${chores.length}` : ''}>
       <ul className="lines">
         {chores.map((c) => (
           <li key={c.id}><Check checked={c.done} onChange={(on) => run(() => act.setChore(c.id, on))}><span className={c.done ? 'done' : ''}>{c.text}</span></Check>

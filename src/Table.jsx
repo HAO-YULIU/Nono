@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { TABLE_FEATURES, isOn } from './features.js';
+import { TABLE_TABS, isOn } from './features.js';
 import { Hall } from './Hall.jsx';
 import { useTheme } from './themes.jsx';
 import { taiwan } from './time.js';
 import { Avatar, RoundTable, Stamp } from './art.jsx';
 import { Icon, Say } from './scenes.jsx';
 import { PayoutReveal } from './Payout.jsx';
-import { balances, billsCsv, birthdayIn, billTotal, poolStatus, meetTime, needsSettling, yearReview } from './logic.js';
+import { MonthBars } from './Chart.jsx';
+import { badges, balances, billsCsv, birthdayIn, billTotal, poolStatus, meetTime, needsSettling, yearReview } from './logic.js';
 import { TEMPLATES } from './decks.js';
 import { Food, Pool } from './Pool.jsx';
 import { addGuest, createMeet, deleteTable, joinTable, leaveTable, markPaid, peopleOf, renameTable, settleTable, useDocument, useList } from './store.js';
@@ -92,7 +93,7 @@ function Seated({ table, uid, run, view }) {
     if (confirm(`確定離開「${table.name}」？之後要用邀請連結才能回來。`)) run(async () => { await leaveTable(table, uid); location.hash = '#/'; }, '已離開');
   };
 
-  const tabs = TABLE_FEATURES.filter((f) => isOn(table, f.id));
+  const tabs = TABLE_TABS.filter((f) => isOn(table, f.id));
   if (tabs.some((f) => f.id === view)) {
     return (
       <main className="page">
@@ -105,6 +106,7 @@ function Seated({ table, uid, run, view }) {
         {view === 'food' && <Food {...props} />}
         {view === 'settle' && <Settle {...props} />}
         {view === 'review' && <Review {...props} />}
+        {view === 'badges' && <Badges {...props} />}
       </main>
     );
   }
@@ -235,6 +237,23 @@ function Settle({ table, uid, people, meets, bills, transfers, run }) {
   );
 }
 
+function Badges({ people, uid, ...data }) {
+  const here = people.filter((p) => !p.gone);
+  const list = badges(data, here.map((p) => p.id), useNow());
+  return (
+    <Slip title="徽章" note={`你有 ${list.filter((b) => b.who.includes(uid)).length} 個`}>
+      <ul className="badges">
+        {list.map((b) => (
+          <li key={b.id} data-won={b.who.length > 0} data-mine={b.who.includes(uid)}>
+            <span className="medal" aria-hidden="true">{b.name[0]}</span>
+            <span className="grow"><b>{b.name}</b><small>{b.how}</small><span>{b.who.length ? b.who.map((id) => here.find((p) => p.id === id).name).join('、') : '還沒有人拿到'}</span></span>
+          </li>
+        ))}
+      </ul>
+    </Slip>
+  );
+}
+
 function Review({ table, people, meets, bills, uid }) {
   const { year } = taiwan(useNow());
   const r = yearReview(meets, bills, year, { uid, ids: people.map((p) => p.id) });
@@ -252,6 +271,7 @@ function Review({ table, people, meets, bills, uid }) {
         <div className="full"><dt>你最常跟誰出門</dt><dd>{best.length ? <span className="best-friends">{best.slice(0, 4).map((p) => <Avatar key={p.id} person={p} size={46} label={false} />)}<span>{best.slice(0, 4).map((p) => p.name).join('、')}<small> 一起 {r.together[0][1]} 次</small></span></span> : <small>聚會結束後就會出現</small>}</dd></div>
         {payer && <div className="full"><dt>墊錢王</dt><dd>{payer.name}<small> 先付了 {money(r.advanced[0][1])} 元</small></dd></div>}
       </dl>
+      <MonthBars title="最近 6 個月花費（元）" entries={bills.map((b) => { const m = meets.find((x) => x.id === b.meetId); return { at: m ? meetTime(m) : b.createdAt, amount: billTotal(b) }; })} />
       {isOn(table, 'arrivals') && <><h3>遲到排行</h3>
       {!r.late.length && <p>還沒有到場紀錄。聚會當天記得按「我到了」。</p>}
       <ol>

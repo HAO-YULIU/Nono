@@ -16,7 +16,7 @@ function TableCard({ table, uid, index, onOwe }) {
   const mine = (transfers || []).filter((t) => !t.paid);
   const owe = mine.filter((t) => t.from === uid).reduce((sum, t) => sum + t.amount, 0);
   const due = mine.filter((t) => t.to === uid).reduce((sum, t) => sum + t.amount, 0);
-  useEffect(() => onOwe(table.id, { owe, due }), [table.id, owe, due]);
+  useEffect(() => { onOwe(table.id, { owe, due }); }, [table.id, owe, due]);
   const people = peopleOf(table).filter((p) => !p.gone);
   return (
     <a className="table-card" href={`#/t/${table.id}`} style={{ '--n': index }}>
@@ -25,7 +25,6 @@ function TableCard({ table, uid, index, onOwe }) {
       {around.length > 0 && <span className="tag free">{around.map((p) => p.name).join('、')}有空</span>}
       {owe > 0 && <span className="tag owe">要付 {money(owe)} 元</span>}
       {!owe && due > 0 && <span className="tag due">可收 {money(due)} 元</span>}
-      {!owe && !due && <span className="tag">沒有欠款</span>}
     </a>
   );
 }
@@ -46,24 +45,22 @@ export default function Lobby({ uid, profile }) {
   const free = tables ? Math.max(0, MAX_TABLES - tables.length) : 0;
   const create = (name) => run(async () => { location.hash = `#/t/${await createTable(uid, profile, name)}`; });
 
+  const open = () => { setOpening(true); setTimeout(() => document.querySelector('.open-form input')?.focus()); };
+
   return (
     <main className="lobby">
       <header className="shop">
         <div className="awning" aria-hidden="true" />
         <Scene theme={profile.theme} sign="開桌">
-          <a className="me" href="#/me"><Avatar person={profile} size={58} label={false} /><span>{profile.name}</span></a>
-          <div className="strips">
-            <button className="strip" aria-expanded={opening} disabled={!free} onClick={() => setOpening(!opening)}>{tables && !free ? '客滿了' : '開新桌'}</button>
-            <a className="strip" href="#/me">一人桌</a>
-            <button className="strip" aria-expanded={decorating} onClick={() => setDecorating(!decorating)}>換風格</button>
-            <span className="strip plain">要付 {money(total('owe'))}</span>
-            <span className="strip plain">可收 {money(total('due'))}</span>
-          </div>
-          {tables?.length > 0 && <button className="free-switch" aria-pressed={amFree} onClick={toggleFree}><i />{amFree ? `有空到 ${clockText(freeUntil)}，按一下關掉` : '我現在有空'}</button>}
-          {tables && <p className="count">你的世界 {tables.length + 1}/{MAX_TABLES + 1}{!free && '，離開或收掉一桌才能再開'}</p>}
+          <a className="me" href="#/me"><Avatar person={profile} size={44} label={false} /><span>{profile.name}</span></a>
         </Scene>
       </header>
       <div className="floor">
+        <div className="tools">
+          {tables?.length > 0 && <button className="free-switch" aria-pressed={amFree} onClick={toggleFree}><i />{amFree ? `有空到 ${clockText(freeUntil)}` : '我現在有空'}</button>}
+          <span className="row links"><a className="link" href="#/help">怎麼用</a>
+            <button className="link" aria-expanded={decorating} onClick={() => setDecorating(!decorating)}>{decorating ? '收起' : '換風格'}</button></span>
+        </div>
         {decorating && (
           <section className="slip open-form">
             <h2>換大廳風格</h2>
@@ -71,25 +68,29 @@ export default function Lobby({ uid, profile }) {
             <p className="muted">只有你自己看得到。朋友群組的大廳，由桌長在那一桌布置。</p>
           </section>
         )}
+        {(total('owe') > 0 || total('due') > 0) && (
+          <p className="totals">{total('owe') > 0 && <span>總共要付<b>{money(total('owe'))}</b></span>}{total('due') > 0 && <span>總共可收<b>{money(total('due'))}</b></span>}</p>
+        )}
+        {tables === null && <p className="slip error">讀不到你的桌子，請重新整理再試。</p>}
         {opening && free > 0 && (
           <section className="slip open-form">
             <AddLine label="這一桌叫什麼？" button="開桌" empty="請輸入桌名" maxLength={40} placeholder="例如：大學室友" onAdd={create} />
           </section>
         )}
-        {tables === null && <p className="slip error">讀不到你的桌子，請重新整理再試。</p>}
         <div className="tables">
           <a className="table-card solo" href="#/me" style={{ '--n': 0 }}>
             <RoundTable people={[profile]} seats={1}><strong>一人桌</strong><small>私人空間</small></RoundTable>
             <span className="tag">花費與口袋名單</span>
           </a>
           {tables?.map((t, i) => <TableCard key={t.id} table={t} uid={uid} index={i + 1} onOwe={report} />)}
-          {Array.from({ length: free }, (_, i) => (
-          <button key={i} className="table-card empty" style={{ '--n': 5 - free + i }} onClick={() => { setOpening(true); scrollTo({ top: 0, behavior: 'smooth' }); }}>
-            <RoundTable people={[]} seats={4}><b>＋</b><strong>開新桌</strong></RoundTable>
-            {tables.length === 0 && i === 0 && <span className="tag">揪朋友從這裡開始</span>}
-          </button>
-          ))}
+          {free > 0 && (
+            <div className="table-card empty" style={{ '--n': tables.length + 1 }}>
+              <button onClick={open}><RoundTable people={[]} seats={4}><b aria-hidden="true">＋</b><strong>開新桌</strong></RoundTable></button>
+              <span className="tag">{tables.length ? `還能開 ${free} 桌` : '揪朋友從這裡開始'}</span>
+            </div>
+          )}
         </div>
+        {tables && <p className="count">你的世界 {tables.length + 1}/{MAX_TABLES + 1}{!free && '，離開或收掉一桌才能再開'}</p>}
       </div>
     </main>
   );
