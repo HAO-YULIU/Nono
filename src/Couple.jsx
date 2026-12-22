@@ -10,7 +10,7 @@ import { Wheel } from './Meet.jsx';
 import { Menu } from './Menu.jsx';
 import { Memo } from './Notes.jsx';
 import { notify } from './push.js';
-import { Icon, Say } from './scenes.jsx';
+import { Disc, Say } from './scenes.jsx';
 import { coupleBox, createCouple, drop, joinCouple, leaveCouple, loversOf, put, setSince, useCouple, useDocument, useList } from './store.js';
 import { dayNumber } from './time.js';
 import { AddLine, Check, Loading, Slip, clear, dayText, useAction, useNow } from './ui.jsx';
@@ -291,7 +291,7 @@ export function LoveCard({ couple, uid, now }) {
   const nth = couple ? dayTogether(couple.since, now) : 0;
   return (
     <a className="place-row love-card" data-theme="love" href={couple ? `#/c/${couple.id}` : '#/c/new'}>
-      {couple ? <span className="faces">{people.map((p) => <Avatar key={p.id} person={p} size={40} label={false} />)}</span> : <span className="disc"><Icon name="love" /></span>}
+      {couple ? <span className="faces">{people.map((p) => <Avatar key={p.id} person={p} size={40} label={false} />)}</span> : <Disc name="love" />}
       <span className="grow"><b>{nth ? `在一起第 ${nth.toLocaleString('zh-TW')} 天` : '情侶世界'}</b><small>{!couple ? '兩個人用：一起記帳、記紀念日' : people.length < 2 ? '還在等對方加入' : `和${people[1].name}的世界`}</small></span><i>›</i>
     </a>
   );

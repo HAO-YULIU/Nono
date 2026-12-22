@@ -122,3 +122,13 @@ export const Icon = ({ name }) => <svg className="icon" viewBox="0 0 24 24" aria
 export const Say = ({ look, children }) => (
   <div className="say"><svg viewBox="0 0 64 64" aria-hidden="true"><Figure look={look} /></svg><p>{children}</p></div>
 );
+
+// 用顏色分類：紅＝錢，藍＝時間和待辦，綠＝到場和完成，橘＝吃喝，紫＝玩樂，粉＝兩個人和回憶，灰＝設定。
+const TONES = {
+  red: 'bills settle money spend ledger budget pool', blue: 'time mymeets todo chores memo fixed meets',
+  green: 'arrivals habit goals pay deadline', orange: 'orders food place pocket pick dates',
+  purple: 'wheel ice draw games ask play', pink: 'review badges love days note card', gray: 'look notify account set',
+};
+const toneOf = (id) => Object.keys(TONES).find((tone) => TONES[tone].split(' ').includes(id)) || 'gray';
+/** 有底色的功能圖示。 */
+export const Disc = ({ name }) => <span className="disc" data-tone={toneOf(name)}><Icon name={name} /></span>;

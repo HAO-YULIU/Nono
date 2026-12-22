@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Figure } from './art.jsx';
 import { COUPLE_OPEN, GROUPS, LOVE_GROUPS, MY_GROUPS } from './features.js';
-import { Gathering, Icon } from './scenes.jsx';
+import { Gathering, Disc } from './scenes.jsx';
 
 const PAGES = [...GROUPS, { name: '自己用也可以', look: 'clam', intro: '在「一人桌」，只有你看得到。', items: MY_GROUPS.filter((g) => g.id === 'purse' || g.id === 'self').flatMap((g) => g.items) },
   ...(COUPLE_OPEN ? [{ name: '兩個人的情侶世界', look: 'chili', intro: '每人最多一個，只有你們看得到。', items: LOVE_GROUPS.slice(0, 2).flatMap((g) => g.items) }] : [])];
@@ -47,7 +47,7 @@ export function Guide({ invited, done }) {
           <>
             <header className="guide-head"><svg viewBox="0 0 64 64" aria-hidden="true" stroke="#1F2A44" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><Figure look={group.look} /></svg>
               <div><h2 ref={title} tabIndex="-1">{group.name === '當天' ? '聚會當天' : group.name}</h2><p>{group.intro}</p></div></header>
-            <ul className="guide-list">{group.items.map((f) => <li key={f.id}><span className="disc"><Icon name={f.id} /></span><span><b>{f.name}</b>{f.about}</span></li>)}</ul>
+            <ul className="guide-list">{group.items.map((f) => <li key={f.id}><Disc name={f.id} /><span><b>{f.name}</b>{f.about}</span></li>)}</ul>
           </>
         )}
         {step === last && (

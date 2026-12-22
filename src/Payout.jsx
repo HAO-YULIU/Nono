@@ -72,8 +72,8 @@ export function PayHint({ uid, always }) {
   if (methods.length && !always) return null;
   return (
     <div className="pay-hint">
-      <span className="grow"><b>{methods.length ? '你的收款帳號' : '朋友要怎麼付錢給你？'}</b><small>{methods.length ? [...new Set(methods.map((m) => m.label))].join('、') : '還沒加，朋友看不到帳號'}</small></span>
-      <a className={methods.length ? 'btn' : 'btn primary'} href="#/me/pay">{methods.length ? '新增或修改' : '加收款帳號'}</a>
+      <span className="grow"><b>{methods.length ? '你的收款帳號' : '朋友怎麼付錢給你？'}</b><small>{methods.length ? [...new Set(methods.map((m) => m.label))].join('、') : '還沒加收款帳號'}</small></span>
+      <a className={methods.length ? 'btn' : 'btn primary'} href="#/me/pay">{methods.length ? '新增或修改' : '加帳號'}</a>
     </div>
   );
 }

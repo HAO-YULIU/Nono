@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Icon } from './scenes.jsx';
+import { Disc } from './scenes.jsx';
 
 /** 功能選單：每一格寫清楚這個功能在做什麼。給 start 時一次只看一類，badge(f) 可回傳右上角的提示。 */
 export function Menu({ groups, link, onPick, start, badge = () => '' }) {
@@ -22,7 +22,7 @@ export function Menu({ groups, link, onPick, start, badge = () => '' }) {
           <ul className="plaques">
             {g.items.map((f) => (
               <li key={f.id}><a href={link(f)} onClick={() => onPick?.(f)}>
-                <span className="disc"><Icon name={f.id} /></span>
+                <Disc name={f.id} />
                 <span className="grow"><strong>{f.name}</strong><small>{f.about}</small></span>
                 {!!badge(f) && <em>{badge(f)}</em>}
               </a></li>

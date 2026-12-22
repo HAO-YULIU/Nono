@@ -52,7 +52,7 @@ export default function App() {
   const toast = useCallback((text) => {
     clearTimeout(timer.current);
     setMessage(text);
-    timer.current = setTimeout(() => setMessage(''), 3500);
+    timer.current = setTimeout(() => setMessage(''), Math.min(4500, 1700 + text.length * 90));
   }, []);
   useEffect(() => watchUser(setUser), []);
   useEffect(() => {

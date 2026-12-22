@@ -100,14 +100,20 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
 
   return (
     <>
+      {both && (
+        <section className="slip even" data-zero={net === 0}>
+          <div className="flow">{people.map((p) => <Avatar key={p.id} person={p} size={40} />)}<span className="grow">{net === 0 ? '目前兩清，誰都不欠誰' : `${nameOf(net > 0 ? people.find((p) => p.id !== me).id : me)}要給${nameOf(net > 0 ? me : people.find((p) => p.id !== me).id)}`}</span>{net !== 0 && <b className="num">{money(Math.abs(net))}<small> 元</small></b>}</div>
+          {net !== 0 && <button className="btn" disabled={run.busy} onClick={payBack}>已經給了</button>}
+        </section>
+      )}
       <Slip id={id} title={pair ? '共同記帳' : '記帳'} note={`本月 ${money(monthReport(entries, monthKey(now), now).spent)} 元`}>
         <form className="stack" ref={top} onSubmit={save} noValidate>
           {editing && <p className="hint">正在修改「{editing.name}」</p>}
           {!pair && <Choice label="種類" options={[['out', '支出'], ['in', '收入']]} value={f.kind} onPick={(kind) => set({ kind })} />}
           {!editing && f.kind === 'out' && often.length > 0 && <div className="chips" role="group" aria-label="常記的">{often.map((x) => <button key={x.name} type="button" onClick={() => set({ name: x.name, amount: String(x.amount), cat: x.cat, quick: true })}>{x.name} {money(x.amount)}</button>)}</div>}
-          <div className="dish-line">
+          <div className="dish-line money-line">
             <label>項目<input value={f.name} maxLength={40} placeholder={f.kind === 'in' ? '例如：打工薪水' : '例如：早餐'} onChange={(e) => set({ name: e.target.value, ...(f.quick && { cat: '', quick: false }) })} /></label>
-            <label>金額<input value={f.amount} inputMode="numeric" onChange={(e) => set({ amount: tidy(e.target.value) })} /></label>
+            <label>金額<input value={f.amount} inputMode="numeric" placeholder="0" onChange={(e) => set({ amount: tidy(e.target.value) })} /></label>
           </div>
           {f.kind === 'out' && <div className="chips" role="group" aria-label="分類">{CATS.filter(([c]) => !pair || c !== 'meet').map(([c, name]) => <button key={c} type="button" aria-pressed={!!(f.cat || f.name.trim()) && cat === c} onClick={() => set({ cat: c })}>{name}</button>)}</div>}
           {both && (
@@ -123,13 +129,6 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
             {editing && <button type="button" className="btn" onClick={() => { setEditing(null); setF(BLANK); setError(''); }}>取消</button>}</div>
         </form>
       </Slip>
-
-      {both && (
-        <section className="slip even" data-zero={net === 0}>
-          <div className="flow">{people.map((p) => <Avatar key={p.id} person={p} size={40} />)}<span className="grow">{net === 0 ? '目前兩清，誰都不欠誰' : `${nameOf(net > 0 ? people.find((p) => p.id !== me).id : me)}要給${nameOf(net > 0 ? me : people.find((p) => p.id !== me).id)}`}</span>{net !== 0 && <b className="num">{money(Math.abs(net))}</b>}</div>
-          {net !== 0 && <button className="btn" disabled={run.busy} onClick={payBack}>已經給了</button>}
-        </section>
-      )}
 
       <section className="slip">
         <header className="month-nav">

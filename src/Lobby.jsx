@@ -3,13 +3,15 @@ import { Avatar, RoundTable } from './art.jsx';
 import { LoveCard } from './Couple.jsx';
 import { COUPLE_OPEN } from './features.js';
 import { NotifyHint } from './Notify.jsx';
-import { Icon } from './scenes.jsx';
+import { Disc, Icon } from './scenes.jsx';
 import { ThemePicker, themeOf, useTheme } from './themes.jsx';
 import { clockText, phaseOf, taiwan } from './time.js';
 import { countdown, meetTime, voteClosed, waitingFor } from './logic.js';
 import { MAX_TABLES, createTable, peopleOf, saveTheme, setFreeUntil, useCouple, useList, useMyTables } from './store.js';
 import { AddLine, dateText, money, useAction, useNow } from './ui.jsx';
 
+// 每天最常用的四件事，一打開就能按。
+const QUICK = [['spend', '記一筆'], ['memo', '備忘'], ['habit', '打卡'], ['pick', '吃什麼']];
 const HELLO = { morning: '早安', day: '午安', dusk: '傍晚好', night: '晚安' };
 
 /** 一桌一行；同時把這一桌的聚會和欠款回報給首頁整理。 */
@@ -115,6 +117,7 @@ export default function Lobby({ uid, profile }) {
         <div className="totals"><a href="#/me/money" data-owe={owe > 0}>總共要付<b className="num">{money(owe)}</b></a><a href="#/me/money">總共可收<b className="num">{money(due)}</b></a></div>
       )}
       <NotifyHint uid={uid} />
+      <nav className="quick" aria-label="快速開始">{QUICK.map(([id, name]) => <a key={id} href={`#/me/${id}`}><Disc name={id} />{name}</a>)}</nav>
       <section className="mine">
         <header><h2>我的桌子</h2>
           {tables && free > 0 && <button className="btn primary small" aria-expanded={opening} onClick={() => (opening ? setOpening(false) : open())}>{opening ? '收起' : <><span aria-hidden="true">＋ </span>開新桌</>}</button>}</header>

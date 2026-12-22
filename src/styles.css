@@ -200,3 +200,19 @@ input:not([type=radio], [type=checkbox]), select, textarea { width: 100%; min-wi
 .back { position: sticky; z-index: 5; top: 0; margin: -16px -16px 0; padding: 6px 16px; background: var(--ground); }
 .field { display: grid; gap: 6px; } .field > span { color: var(--soft); font-size: 14px; }
 .modes a { display: grid; place-items: center; min-height: 44px; border-radius: 10px; color: var(--soft); font-weight: 500; text-decoration: none; }
+
+/* 圖示的分類色 */
+.disc { width: 44px; height: 44px; border-radius: 14px; } .disc .icon { width: 23px; height: 23px; }
+[data-tone=red] { background: #fde7e3; color: #c4321f; } [data-tone=blue] { background: #e3edfd; color: #2a62c0; } [data-tone=green] { background: #ddf3e6; color: #1b7a4e; } [data-tone=orange] { background: #ffecd6; color: #b0560a; } [data-tone=purple] { background: #eee8fc; color: #6a48bd; } [data-tone=pink] { background: #fde6ee; color: #b8325f; } [data-tone=gray] { background: #ebedf3; color: #525871; }
+
+/* 版面節奏：同一種圓角、同一種淡影子，標題和內容固定間距 */
+.slip, .steps, .now, .menu, .info, .stamps, .places, .quick, .totals a, .page > .pay-hint, .nudge { border-radius: 20px; box-shadow: 0 1px 2px rgb(35 38 58 / .05), 0 10px 24px -18px rgb(35 38 58 / .28); }
+.slip .pay-hint { border-radius: 14px; }
+.slip > h2, .slip > header h2 { letter-spacing: .01em; }
+.shop { margin: -16px -16px 0; padding: 20px 16px 18px; border-radius: 0 0 28px 28px; background: var(--tint); } .shop h1 { font-size: 24px; }
+.quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 14px 8px 10px; background: var(--paper); } .quick a { display: grid; justify-items: center; gap: 7px; padding: 4px 0; border-radius: 14px; color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: none; } .quick .disc { width: 52px; height: 52px; border-radius: 18px; } .quick .disc .icon { width: 26px; height: 26px; }
+.money-line label:last-child input { font-size: 20px; font-weight: 700; } .money-line input::placeholder { font-weight: 400; }
+.even .flow small { display: inline; font-size: 15px; font-weight: 500; color: var(--ink); }
+.btn, .chips button, .place-row, .quick a, .plaques a, .week button { transition: scale .12s, background .12s; } .btn:active, .chips button:active, .quick a:active, .week button:active { scale: .96; } .place-row:active, .plaques a:active { background: var(--ground); }
+@media (min-width: 700px) { .shop { margin: 0; border-radius: 24px; padding: 20px; } .home .quick { padding: 18px; } }
+@media (prefers-reduced-motion: reduce) { .btn, .chips button, .place-row, .quick a, .plaques a, .week button { transition: none; } }
