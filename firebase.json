@@ -1,12 +1,19 @@
 {
   "auth": {
     "providers": {
-      "emailPassword": true
+      "emailPassword": true,
+      "anonymous": true
     }
   },
   "firestore": {
     "database": "(default)",
     "location": "asia-east1",
+    "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
+  },
+  "emulators": {
+    "auth": { "port": 9099 },
+    "firestore": { "port": 8080 },
+    "ui": { "enabled": false }
   }
 }

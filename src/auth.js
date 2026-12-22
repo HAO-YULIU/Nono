@@ -1,23 +1,31 @@
 import {
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signOut,
-  updateProfile,
+  EmailAuthProvider, linkWithCredential, onIdTokenChanged, sendPasswordResetEmail,
+  signInAnonymously, signInWithEmailAndPassword, signOut,
 } from 'firebase/auth';
 import { auth } from './firebase.js';
 
-export async function register(email, password, displayName) {
-  const { user } = await createUserWithEmailAndPassword(auth, email, password);
-  await updateProfile(user, { displayName });
-  return user;
-}
-
-export async function login(email, password) {
-  const { user } = await signInWithEmailAndPassword(auth, email, password);
-  return user;
-}
-
+export const startAnonymous = async () => (await signInAnonymously(auth)).user.uid;
+export const login = (email, password) => signInWithEmailAndPassword(auth, email, password);
+export const resetPassword = (email) => sendPasswordResetEmail(auth, email);
 export const logout = () => signOut(auth);
+export const watchUser = (callback) => onIdTokenChanged(auth, (u) => callback(u && { uid: u.uid, email: u.email || '' }));
 
-export const watchUser = (callback) => onAuthStateChanged(auth, callback);
+/** 把免註冊的角色綁上 Email，換裝置也能登入同一個角色。 */
+export async function bindEmail(email, password) {
+  await linkWithCredential(auth.currentUser, EmailAuthProvider.credential(email, password));
+  await auth.currentUser.getIdToken(true);
+}
+
+const MESSAGES = {
+  'auth/email-already-in-use': '這個 Email 已經綁定其他角色',
+  'auth/invalid-email': 'Email 格式不正確',
+  'auth/missing-email': '請輸入 Email',
+  'auth/weak-password': '密碼至少要 6 個字',
+  'auth/invalid-credential': 'Email 或密碼不正確',
+  'auth/too-many-requests': '嘗試太多次了，請稍後再試',
+  'auth/network-request-failed': '連不上網路，請檢查連線後再試',
+  'permission-denied': '沒有權限，或資料剛被別人改過，請重新整理再試',
+  'resource-exhausted': '今天的免費額度用完了，請明天再試',
+  unavailable: '連不上網路，請檢查連線後再試',
+};
+export const errorText = (error) => MESSAGES[error.code] || error.userMessage || '沒有成功，請再試一次';

@@ -1,0 +1,59 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { watchUser } from './auth.js';
+import { Entrance } from './Character.jsx';
+import Lobby from './Lobby.jsx';
+import Meet from './Meet.jsx';
+import Solo from './Solo.jsx';
+import Table from './Table.jsx';
+import { useDocument } from './store.js';
+import { Loading, Toast } from './ui.jsx';
+
+const readRoute = () => {
+  const [, page = '', tid = '', , mid = ''] = location.hash.split('/');
+  return { page, tid, mid };
+};
+
+export default function App() {
+  const [user, setUser] = useState();
+  const [route, setRoute] = useState(readRoute);
+  const [message, setMessage] = useState('');
+  const timer = useRef();
+  const toast = useCallback((text) => {
+    clearTimeout(timer.current);
+    setMessage(text);
+    timer.current = setTimeout(() => setMessage(''), 3500);
+  }, []);
+  useEffect(() => watchUser(setUser), []);
+  useEffect(() => {
+    const onHash = () => { setRoute(readRoute()); scrollTo(0, 0); };
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  }, []);
+  const invited = route.page === 't' ? route.tid : '';
+  // 角色存好前先不監聽：監聽和第一次寫入同時進行時，偶爾會一直停在「沒有資料」。
+  const [entering, setEntering] = useState(false);
+  const profile = useDocument(user && !entering ? `users/${user.uid}` : '');
+  // 建立角色途中會先登入、後存角色，這段期間要留在同一個入口畫面。
+  const atDoor = useRef(false);
+  if (user === null || (user && profile === null)) atDoor.current = true;
+  if (user && profile) atDoor.current = false;
+
+  let screen = <Loading />;
+  if (atDoor.current) screen = <Entrance invited={invited} uid={user?.uid} onEntering={setEntering} />;
+  else if (user && profile) screen = <Inside key={user.uid} user={user} uid={user.uid} profile={profile} route={route} />;
+  return (
+    <Toast.Provider value={toast}>
+      {screen}
+      <div className="toast" role="status" data-show={!!message}>{message}</div>
+    </Toast.Provider>
+  );
+}
+
+function Inside({ route, ...props }) {
+  if (route.page === 't' && route.tid) {
+    return route.mid
+      ? <Meet key={route.mid} {...props} tid={route.tid} mid={route.mid} />
+      : <Table key={route.tid} {...props} tid={route.tid} />;
+  }
+  return route.page === 'me' ? <Solo {...props} /> : <Lobby {...props} />;
+}

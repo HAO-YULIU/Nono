@@ -1,0 +1,195 @@
+import { useEffect, useState } from 'react';
+import {
+  addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDocs,
+  onSnapshot, query, setDoc, updateDoc, where, writeBatch,
+} from 'firebase/firestore';
+import { db } from './firebase.js';
+import { balances, removeEater, settle } from './logic.js';
+
+const at = (...path) => doc(db, path.join('/'));
+const list = (...path) => collection(db, path.join('/'));
+const withId = (snap) => ({ id: snap.id, ...snap.data() });
+export const newId = () => doc(collection(db, 'tables')).id;
+
+/** undefined = 載入中，null = 不存在或沒有權限 */
+export function useDocument(path) {
+  const [state, setState] = useState({});
+  useEffect(() => (path ? onSnapshot(
+    doc(db, path),
+    (snap) => setState({ path, value: snap.exists() ? withId(snap) : null }),
+    () => setState({ path, value: null }),
+  ) : undefined), [path]);
+  return path && state.path === path ? state.value : undefined;
+}
+
+/** 依建立時間由舊到新；undefined = 載入中，null = 讀取失敗 */
+export function useList(path) {
+  const [state, setState] = useState({});
+  useEffect(() => onSnapshot(
+    collection(db, path),
+    (snap) => setState({ path, value: snap.docs.map(withId).sort((a, b) => a.createdAt - b.createdAt) }),
+    () => setState({ path, value: null }),
+  ), [path]);
+  return state.path === path ? state.value : undefined;
+}
+
+export function useMyTables(uid) {
+  const [tables, setTables] = useState();
+  useEffect(() => onSnapshot(
+    query(collection(db, 'tables'), where('memberIds', 'array-contains', uid)),
+    (snap) => setTables(snap.docs.map(withId).sort((a, b) => a.createdAt - b.createdAt)),
+    () => setTables(null),
+  ), [uid]);
+  return tables;
+}
+
+/** 依入座順序排好的成員；已離開的人標成 gone，舊帳才對得起來。 */
+export const peopleOf = (table) => Object.entries(table.people)
+  .map(([id, person]) => ({ id, ...person, gone: !person.guest && !table.memberIds.includes(id) }))
+  .sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1));
+
+/* ---------- 角色與一人桌 ---------- */
+
+const profileFields = ({ name, look, color, photo, diet }) => ({ name, look, color, photo, diet });
+const seat = (profile, slot) => ({ ...profileFields(profile), guest: !slot, slot, joinedAt: Date.now() });
+
+/** 每人最多 5 個世界：一人桌加 4 桌。位子編號 1 到 4，由安全規則確認沒有超過。 */
+export const MAX_TABLES = 4;
+async function freeSlot(uid) {
+  const mine = await getDocs(query(collection(db, 'tables'), where('memberIds', 'array-contains', uid)));
+  const used = mine.docs.map((d) => d.data().people[uid].slot);
+  const slot = ['1', '2', '3', '4'].find((n) => !used.includes(n));
+  if (!slot) throw Object.assign(new Error('full'), { userMessage: '你已經有 5 個世界了，先離開或收掉一桌再來' });
+  return slot;
+}
+
+export function saveProfile(uid, profile, tableIds = []) {
+  const batch = writeBatch(db);
+  const fields = profileFields(profile);
+  batch.set(at('users', uid), fields);
+  for (const tid of tableIds) {
+    batch.update(at('tables', tid), Object.fromEntries(
+      Object.entries(fields).map(([key, value]) => [`people.${uid}.${key}`, value]),
+    ));
+  }
+  return batch.commit();
+}
+
+export const addSpend = (uid, name, amount) => addDoc(list('users', uid, 'spends'), { name, amount, createdAt: Date.now() });
+export const addWish = (uid, name) => addDoc(list('users', uid, 'wishes'), { name, createdAt: Date.now() });
+export const removeOwn = (uid, kind, id) => deleteDoc(at('users', uid, kind, id));
+
+/* ---------- 桌 ---------- */
+
+export async function createTable(uid, profile, name) {
+  const tid = newId();
+  const slot = await freeSlot(uid);
+  const batch = writeBatch(db);
+  batch.set(at('users', uid, 'worlds', slot), { tid });
+  batch.set(at('tables', tid), { name, hostId: uid, memberIds: [uid], people: { [uid]: seat(profile, slot) }, createdAt: Date.now() });
+  batch.set(at('invites', tid), { name, hostName: profile.name });
+  await batch.commit();
+  return tid;
+}
+
+export async function joinTable(tid, uid, profile) {
+  const slot = await freeSlot(uid);
+  const batch = writeBatch(db);
+  batch.set(at('users', uid, 'worlds', slot), { tid });
+  batch.update(at('tables', tid), { memberIds: arrayUnion(uid), [`people.${uid}`]: seat(profile, slot) });
+  await batch.commit();
+}
+
+export function leaveTable(table, uid) {
+  const batch = writeBatch(db);
+  batch.update(at('tables', table.id), { memberIds: arrayRemove(uid) });
+  batch.delete(at('users', uid, 'worlds', table.people[uid].slot));
+  return batch.commit();
+}
+
+export const addGuest = (tid, name) =>
+  updateDoc(at('tables', tid), {
+    [`people.${newId()}`]: seat({ name, look: 'beer', color: 'steel', photo: '', diet: '' }, ''),
+  });
+
+export async function deleteTable({ id: tid, hostId, people }) {
+  const snaps = await Promise.all(['meets', 'bills', 'transfers'].map((name) => getDocs(list('tables', tid, name))));
+  const refs = snaps.flatMap((snap) => snap.docs.map((d) => d.ref));
+  for (let i = 0; i < refs.length; i += 400) {
+    const batch = writeBatch(db);
+    refs.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
+  const last = writeBatch(db);
+  last.delete(at('invites', tid));
+  last.delete(at('tables', tid));
+  last.delete(at('users', hostId, 'worlds', people[hostId].slot));
+  await last.commit();
+}
+
+/* ---------- 聚會 ---------- */
+
+export async function createMeet(tid, uid, name) {
+  const ref = await addDoc(list('tables', tid, 'meets'), {
+    name, by: uid, createdAt: Date.now(), slots: {}, slotId: '', free: {}, places: {}, placeId: '',
+    votes: {}, arrivals: {}, orders: {}, chores: {}, absent: {},
+  });
+  return ref.id;
+}
+
+/** 某一場聚會的所有動作，已綁定桌、聚會與目前使用者。 */
+export function meetActions(tid, mid, uid) {
+  const patch = (data) => updateDoc(at('tables', tid, 'meets', mid), data);
+  return {
+    addSlot: (ms) => patch({ [`slots.${newId()}`]: ms }),
+    setFree: (slotId, on) => patch({ [`free.${uid}`]: on ? arrayUnion(slotId) : arrayRemove(slotId) }),
+    pickSlot: (slotId) => patch({ slotId }),
+    addPlace: (name) => patch({ [`places.${newId()}`]: { name, by: uid, createdAt: Date.now() } }),
+    vote: (placeId) => patch({ [`votes.${uid}`]: placeId }),
+    pickPlace: (placeId) => patch({ placeId }),
+    arrive: (ms) => patch({ [`arrivals.${uid}`]: ms }),
+    undoArrive: () => patch({ [`arrivals.${uid}`]: deleteField() }),
+    order: (text) => patch({ [`orders.${uid}`]: text }),
+    addChore: (text, who) => patch({ [`chores.${newId()}`]: { text, who, done: false, createdAt: Date.now() } }),
+    setChore: (id, done) => patch({ [`chores.${id}.done`]: done }),
+    removeChore: (id) => patch({ [`chores.${id}`]: deleteField() }),
+    /** 標記沒來時，同時把他從這場聚會的帳單扣掉。 */
+    setAbsent: (id, absent, bills) => {
+      const batch = writeBatch(db);
+      batch.update(at('tables', tid, 'meets', mid), { [`absent.${id}`]: absent ? true : deleteField() });
+      for (const bill of absent ? bills.filter((b) => b.items.some((it) => it.eaters.includes(id))) : []) {
+        const { items, emptied } = removeEater(bill.items, id);
+        if (emptied.length) {
+          return Promise.reject(Object.assign(new Error('emptied'), { userMessage: `「${bill.name}」的「${emptied[0]}」只有他吃，請先修改那張帳單` }));
+        }
+        batch.update(at('tables', tid, 'bills', bill.id), { items });
+      }
+      return batch.commit();
+    },
+    remove: () => deleteDoc(at('tables', tid, 'meets', mid)),
+  };
+}
+
+/* ---------- 帳單與結算 ---------- */
+
+export const saveBill = (tid, id, bill) =>
+  (id ? updateDoc(at('tables', tid, 'bills', id), bill) : addDoc(list('tables', tid, 'bills'), { ...bill, createdAt: Date.now() }));
+export const removeBill = (tid, id) => deleteDoc(at('tables', tid, 'bills', id));
+export const markPaid = (tid, id, paid) => updateDoc(at('tables', tid, 'transfers', id), { paid });
+
+/** 保留已還的轉帳，只重算還沒還的。編號由內容決定，兩人同時按也不會重複。 */
+export function settleTable(tid, bills, transfers, ids) {
+  const paid = transfers.filter((t) => t.paid);
+  const next = settle(balances(bills, paid, ids), ids).map((t) => {
+    const round = paid.filter((p) => p.from === t.from && p.to === t.to).length;
+    return { id: `${t.from}_${t.to}_${t.amount}_${round}`, ...t };
+  });
+  const batch = writeBatch(db);
+  transfers
+    .filter((t) => !t.paid && !next.some((n) => n.id === t.id))
+    .forEach((t) => batch.delete(at('tables', tid, 'transfers', t.id)));
+  next
+    .filter((n) => !transfers.some((t) => t.id === n.id))
+    .forEach(({ id, ...data }, i) => batch.set(at('tables', tid, 'transfers', id), { ...data, paid: false, createdAt: Date.now() + i }));
+  return batch.commit();
+}

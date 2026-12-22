@@ -30,6 +30,12 @@ export function billShares(bill, ids) {
   return Object.fromEntries(ids.map((id, i) => [id, shares[i]]));
 }
 
+/** 把沒來的人從每道菜扣掉；emptied 是扣掉後沒人分的菜名。 */
+export function removeEater(items, id) {
+  const next = items.map((item) => ({ ...item, eaters: item.eaters.filter((x) => x !== id) }));
+  return { items: next, emptied: next.filter((item) => !item.eaters.length).map((item) => item.name) };
+}
+
 /** 正數代表該收回，負數代表該付出。已還的轉帳也算進去。 */
 export function balances(bills, paidTransfers, ids) {
   const net = Object.fromEntries(ids.map((id) => [id, 0]));
@@ -86,23 +92,41 @@ export function validateBill({ name, items, service, discount }) {
 export const mapUrl = (name) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name)}`;
 
-const icsText = (s) => s.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
-const icsTime = (ms) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, '');
+/** 目前欠最多的人；沒有人欠錢時回傳 null。 */
+export function suggestPayer(net, ids) {
+  if (!ids.length) return null;
+  const id = ids.reduce((a, b) => (net[b] < net[a] ? b : a));
+  return net[id] < 0 ? { id, owes: -net[id] } : null;
+}
 
-export function makeIcs({ id, name, at, place }, now = Date.now()) {
-  return [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//zhetan//TW',
-    'BEGIN:VEVENT',
-    `UID:${id}@zhetan`,
-    `DTSTAMP:${icsTime(now)}`,
-    `DTSTART:${icsTime(at)}`,
-    `DTEND:${icsTime(at + 2 * 60 * 60 * 1000)}`,
-    `SUMMARY:${icsText(name)}`,
-    ...(place ? [`LOCATION:${icsText(place)}`] : []),
-    'END:VEVENT',
-    'END:VCALENDAR',
-    '',
-  ].join('\r\n');
+/** 遲到幾分鐘；準時或提早為 0。 */
+export const lateMinutes = (scheduled, arrived) => Math.max(0, Math.floor((arrived - scheduled) / 60000));
+
+/** 把每人填的餐點整理成 [{ text, ids }]，多的在前。 */
+export function groupOrders(orders) {
+  const groups = new Map();
+  for (const [id, raw] of Object.entries(orders)) {
+    const text = raw.trim().replace(/\s+/g, ' ');
+    if (text) groups.set(text, [...(groups.get(text) || []), id]);
+  }
+  return [...groups].map(([text, ids]) => ({ text, ids })).sort((a, b) => b.ids.length - a.ids.length);
+}
+
+export const meetTime = (meet) => meet.slots[meet.slotId] ?? meet.createdAt;
+
+/** 某一年的回顧。 */
+export function yearReview(meets, bills, year) {
+  const mine = meets.filter((m) => new Date(meetTime(m)).getFullYear() === year);
+  const meetIds = new Set(mine.map((m) => m.id));
+  const spent = bills.filter((b) => meetIds.has(b.meetId)).reduce((sum, b) => sum + billTotal(b), 0);
+  const visits = {};
+  const late = {};
+  for (const m of mine) {
+    const place = m.places[m.placeId]?.name;
+    if (place) visits[place] = (visits[place] || 0) + 1;
+    if (!m.slotId) continue;
+    for (const [id, at] of Object.entries(m.arrivals)) late[id] = (late[id] || 0) + lateMinutes(meetTime(m), at);
+  }
+  const ranked = (map) => Object.entries(map).sort((a, b) => b[1] - a[1]);
+  return { count: mine.length, spent, places: ranked(visits), late: ranked(late) };
 }

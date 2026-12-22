@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allocate, balances, billShares, billTotal, leaders, makeIcs, needsSettling, settle, validateBill } from '../src/logic.js';
+import { allocate, balances, billShares, billTotal, groupOrders, lateMinutes, leaders, needsSettling, removeEater, settle, suggestPayer, validateBill, yearReview } from '../src/logic.js';
 
 const ids = ['明', '華', '美', '傑'];
 const food = {
@@ -13,16 +13,23 @@ const food = {
 };
 const ktv = { name: 'KTV', payerId: '華', service: 0, discount: 0, items: [{ name: '包廂', amount: 1200, eaters: ids }] };
 
-test('Story 5：逐項分帳含服務費，合計剛好', () => {
+test('Story 6：逐項分帳含服務費，合計剛好', () => {
   assert.deepEqual(billShares(food, ids), { 明: 253, 華: 253, 美: 143, 傑: 253 });
   assert.equal(billTotal(food), 902);
 });
 
-test('Story 5：100 元三人分', () => {
+test('Story 6：100 元三人分', () => {
   assert.deepEqual(allocate(100, [1, 1, 1, 0]), [34, 33, 33, 0]);
 });
 
-test('Story 6：結算三筆', () => {
+test('沒來的人從帳單扣掉，由其他人重新分', () => {
+  const { items, emptied } = removeEater(food.items, '傑');
+  assert.deepEqual(emptied, []);
+  assert.deepEqual(billShares({ ...food, items }, ids), { 明: 357, 華: 356, 美: 189, 傑: 0 });
+  assert.deepEqual(removeEater([{ name: '甜點', amount: 50, eaters: ['傑'] }], '傑').emptied, ['甜點']);
+});
+
+test('Story 7：合併結算三筆', () => {
   assert.deepEqual(settle(balances([food, ktv], [], ids), ids), [
     { from: '傑', to: '華', amount: 553 },
     { from: '美', to: '明', amount: 349 },
@@ -68,9 +75,29 @@ test('最高票與平手', () => {
   assert.deepEqual(leaders([{ v: 0 }], (x) => x.v), []);
 });
 
-test('行事曆檔案', () => {
-  const ics = makeIcs({ id: 'x', name: '期末,熱炒', at: Date.UTC(2027, 0, 9, 10), place: '阿明熱炒' }, 0);
-  assert.match(ics, /DTSTART:20270109T100000Z/);
-  assert.match(ics, /SUMMARY:期末\\,熱炒/);
-  assert.match(ics, /LOCATION:阿明熱炒/);
+test('Story 12：遲到分鐘', () => {
+  const at = Date.UTC(2026, 11, 26, 10);
+  assert.equal(lateMinutes(at, at - 2 * 60000), 0);
+  assert.equal(lateMinutes(at, at + 12 * 60000), 12);
+});
+
+test('Story 13：建議欠最多的人先付', () => {
+  assert.deepEqual(suggestPayer(balances([food, ktv], [], ids), ids), { id: '傑', owes: 553 });
+  assert.equal(suggestPayer(balances([], [], ids), ids), null);
+});
+
+test('Story 14：點餐統計', () => {
+  const list = groupOrders({ 明: '珍珠奶茶 微糖少冰', 美: '綠茶 無糖', 華: ' 珍珠奶茶  微糖少冰', 傑: ' ' });
+  assert.deepEqual(list.map((o) => [o.text, o.ids.length]), [['珍珠奶茶 微糖少冰', 2], ['綠茶 無糖', 1]]);
+});
+
+test('Story 16：年度回顧', () => {
+  const at = new Date(2026, 11, 20, 18).getTime();
+  const meet = (id, place) => ({ id, createdAt: at, slotId: 's', slots: { s: at }, placeId: 'p', places: { p: { name: place } }, arrivals: { 傑: at + 12 * 60000, 華: at } });
+  const old = { ...meet('c', '別家'), slots: { s: new Date(2025, 1, 1).getTime() } };
+  const r = yearReview([meet('a', '阿明熱炒'), meet('b', '阿明熱炒'), old], [{ ...food, meetId: 'a' }, { ...ktv, meetId: 'b' }, { ...ktv, meetId: 'c' }], 2026);
+  assert.equal(r.count, 2);
+  assert.equal(r.spent, 2102);
+  assert.deepEqual(r.places, [['阿明熱炒', 2]]);
+  assert.deepEqual(r.late[0], ['傑', 24]);
 });

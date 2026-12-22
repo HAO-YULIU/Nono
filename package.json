@@ -1,5 +1,5 @@
 {
-  "name": "jiuhaole",
+  "name": "kaizhuo",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -8,5 +8,16 @@
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test tests/logic.test.js",
+    "emulators": "npx firebase-tools@14.27.0 emulators:start --only auth,firestore --project momey-84c2d",
+    "test:rules": "node --test tests/rules.test.js"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.5"
   }
 }
