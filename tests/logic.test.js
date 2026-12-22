@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { allocate, balances, billShares, billTotal, groupOrders, lateMinutes, leaders, needsSettling, removeEater, settle, suggestPayer, validateBill, yearReview } from '../src/logic.js';
+import { POOL, billsCsv, birthdayIn, waitingFor, countdown, foodMap, gameRanking, poolStatus, voteClosed } from '../src/logic.js';
+import { DECKS, drawCard } from '../src/decks.js';
 import { makeMethod, mask, summarize } from '../src/pay.js';
 
 const ids = ['明', '華', '美', '傑'];
@@ -94,9 +96,11 @@ test('Story 14：點餐統計', () => {
 
 test('Story 16：年度回顧', () => {
   const at = new Date(2026, 11, 20, 18).getTime();
-  const meet = (id, place) => ({ id, createdAt: at, slotId: 's', slots: { s: at }, placeId: 'p', places: { p: { name: place } }, arrivals: { 傑: at + 12 * 60000, 華: at } });
+  const meet = (id, place) => ({ id, createdAt: at, slotId: 's', slots: { s: at }, placeId: 'p', places: { p: { name: place } }, arrivals: { 傑: at + 12 * 60000, 華: at }, absent: id === 'b' ? { 美: true } : {} });
   const old = { ...meet('c', '別家'), slots: { s: new Date(2025, 1, 1).getTime() } };
-  const r = yearReview([meet('a', '阿明熱炒'), meet('b', '阿明熱炒'), old], [{ ...food, meetId: 'a' }, { ...ktv, meetId: 'b' }, { ...ktv, meetId: 'c' }], 2026);
+  const r = yearReview([meet('a', '阿明熱炒'), meet('b', '阿明熱炒'), old], [{ ...food, meetId: 'a' }, { ...ktv, meetId: 'b' }, { ...ktv, meetId: 'c' }], 2026, { uid: '明', ids, now: at + 1 });
+  assert.deepEqual(r.together, [['華', 2], ['傑', 2], ['美', 1]]);
+  assert.deepEqual(r.advanced, [['華', 1200], ['明', 902]]);
   assert.equal(r.count, 2);
   assert.equal(r.spent, 2102);
   assert.deepEqual(r.places, [['阿明熱炒', 2]]);
@@ -112,4 +116,44 @@ test('收款方式：檢查銀行與帳號，摘要不含帳號', () => {
   assert.deepEqual(method, { label: '玉山銀行（808）', account: '1234567890123' });
   assert.equal(summarize([method, method, { label: 'LINE Pay', account: 'ming' }]), '玉山銀行（808）、LINE Pay');
   assert.equal(mask(method.account), '••••0123');
+});
+
+test('公費：付款不算誰欠誰，每人剩餘加總等於餘額', () => {
+  const bill = { ...food, payerId: POOL };
+  assert.deepEqual(balances([bill], [], ids), { 明: 0, 華: 0, 美: 0, 傑: 0 });
+  const entries = ids.map((who) => ({ who, amount: 500 }));
+  assert.deepEqual(poolStatus(entries, [bill, ktv], ids), { left: { 明: 247, 華: 247, 美: 357, 傑: 247 }, total: 1098 });
+});
+
+test('倒數、截止、計分、題庫', () => {
+  const at = (d, h) => new Date(2026, 11, d, h).getTime();
+  assert.equal(countdown(at(25, 1), at(22, 23)), '還有 3 天');
+  assert.equal(countdown(at(23, 1), at(22, 23)), '就在明天');
+  assert.equal(countdown(at(22, 23), at(22, 20)), '就是今天');
+  assert.equal(countdown(at(22, 18), at(22, 20)), '');
+  assert.equal(voteClosed({ deadline: 0 }, 9), false);
+  assert.equal(voteClosed({ deadline: 5 }, 5), true);
+  assert.deepEqual(gameRanking({ a: { scores: { 明: 10, 華: 5 } }, b: { scores: { 明: -2, 華: 3, 美: 9 } } }).map((r) => [r.id, r.score, r.rank]), [['美', 9, 1], ['明', 8, 2], ['華', 8, 2]]);
+  for (const kind of Object.keys(DECKS)) for (const r of [0, 0.5, 0.999]) assert.notEqual(drawCard(kind, DECKS[kind][0], () => r), DECKS[kind][0]);
+});
+
+test('美食清單：同一家店合併，還沒去的不算', () => {
+  const m = (at, stars) => ({ slotId: 's', slots: { s: at }, placeId: 'p', places: { p: { name: '阿明熱炒' } }, ratings: { [at]: { stars, text: '' } } });
+  const list = foodMap([m(1, 5), m(2, 4), m(99, 1)], 10);
+  assert.deepEqual(list.map((x) => [x.name, x.visits, x.stars, x.last]), [['阿明熱炒', 2, 4.5, 2]]);
+});
+
+test('生日、還沒回覆、匯出帳目', () => {
+  const now = new Date(2026, 11, 22, 23).getTime();
+  assert.equal(birthdayIn('', now), null);
+  assert.equal(birthdayIn('12-22', now), 0);
+  assert.equal(birthdayIn('12-25', now), 3);
+  assert.equal(birthdayIn('01-01', now), 10);
+  assert.equal(birthdayIn('12-21', now), 364);
+  const people = ids.map((id) => ({ id, name: id }));
+  const meet = { slots: { s: 1 }, slotId: '', places: { p: {} }, placeId: '', free: { 明: ['s'], 華: ['s'] }, votes: { 明: 'p' } };
+  assert.deepEqual(waitingFor(meet, people).map((p) => p.id), ['華', '美', '傑']);
+  assert.deepEqual(waitingFor({ ...meet, slotId: 's', placeId: 'p' }, people), []);
+  const csv = billsCsv([{ ...food, name: '=1+1', meetId: 'a', createdAt: now }], [{ id: 'a', name: '吃,"飯"' }], people);
+  assert.equal(csv, "日期,聚會,帳單,誰先付,總額,明,華,美,傑\r\n2026/12/22,\"吃,\"\"飯\"\"\",'=1+1,明,902,253,253,143,253");
 });

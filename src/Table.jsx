@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { Avatar, RoundTable, Stamp } from './art.jsx';
+import { Bulbs, Dishes, Icon, Say } from './scenes.jsx';
 import { PayoutReveal } from './Payout.jsx';
-import { balances, billTotal, meetTime, needsSettling, yearReview } from './logic.js';
+import { balances, billsCsv, birthdayIn, billTotal, poolStatus, meetTime, needsSettling, yearReview } from './logic.js';
+import { TEMPLATES } from './decks.js';
+import { Food, Pool } from './Pool.jsx';
 import { addGuest, createMeet, deleteTable, joinTable, leaveTable, markPaid, peopleOf, renameTable, settleTable, useDocument, useList } from './store.js';
-import { AddLine, Loading, askName, Slip, dateText, money, useAction } from './ui.jsx';
+import { AddLine, Loading, askName, Slip, dateText, money, useAction, useNow } from './ui.jsx';
 
 function Join({ tid, uid, profile, onJoined }) {
   const run = useAction();
@@ -45,7 +48,7 @@ function Invite({ table }) {
   );
 }
 
-const TABS = [['meets', '聚會'], ['settle', '結帳'], ['review', '回顧']];
+const TABS = [['meets', '聚會'], ['settle', '結帳'], ['pool', '公費'], ['food', '美食'], ['review', '回顧']];
 
 export default function Table({ tid, uid, profile }) {
   const run = useAction();
@@ -68,13 +71,20 @@ function Seated({ table, uid, run }) {
   const meets = useList(`tables/${tid}/meets`);
   const bills = useList(`tables/${tid}/bills`);
   const transfers = useList(`tables/${tid}/transfers`);
+  const pool = useList(`tables/${tid}/pool`);
+  const now = useNow();
   const [tab, setTab] = useState('meets');
   const [inviting, setInviting] = useState(here.length === 1);
   const isHost = table.hostId === uid;
-  if (!meets || !bills || !transfers) return <Loading />;
-  const props = { table, uid, people, meets, bills, transfers, run };
+  if (!meets || !bills || !transfers || !pool) return <Loading />;
+  const props = { table, uid, people, meets, bills, transfers, pool, run };
+  const birthdays = here.map((p) => ({ p, days: birthdayIn(p.birthday, now) })).filter((x) => x.days !== null && x.days <= 14).sort((a, b) => a.days - b.days);
+  const celebrate = (p) => run(async () => { location.hash = `#/t/${tid}/m/${await createMeet(tid, uid, `幫${p.name}慶生`, ['訂蛋糕', '訂位', '準備禮物', '帶蠟燭和打火機'])}`; });
+  const around = here.filter((p) => p.freeUntil > now);
+  const quick = () => run(async () => { location.hash = `#/t/${tid}/m/${await createMeet(tid, uid, '臨時揪一下')}`; });
   const leave = () => {
     const open = transfers.some((t) => !t.paid && (t.from === uid || t.to === uid));
+    if (poolStatus(pool, bills, people.map((p) => p.id)).left[uid] !== 0) return alert('你在公費還有餘額或欠款，先到「公費」退錢或補齊再離開。');
     if (open || balances(bills, transfers, people.map((p) => p.id))[uid] !== 0) return alert('你在這桌還有帳沒結清，先到「結帳」處理完再離開。');
     if (confirm(`確定離開「${table.name}」？之後要用邀請連結才能回來。`)) run(async () => { await leaveTable(table, uid); location.hash = '#/'; }, '已離開');
   };
@@ -82,18 +92,26 @@ function Seated({ table, uid, run }) {
   return (
     <main className="page">
       <nav className="back"><a href="#/">回大廳</a></nav>
-      <header className="table-head">
-        <RoundTable people={here}><strong>{table.name}</strong><small>{here.length} 人</small></RoundTable>
+      <header className="table-head room">
+        <Bulbs />
+        <RoundTable people={here} className="big" top={<Dishes />}><strong>{table.name}</strong><small>{here.length} 人</small></RoundTable>
         <ul className="people">
           {here.map((p) => <li key={p.id}><Avatar person={p} size={34} label={false} />{p.name}{p.id === table.hostId && <small>桌長</small>}</li>)}
         </ul>
         <button className="btn" aria-expanded={inviting} onClick={() => setInviting(!inviting)}>{inviting ? '收起邀請' : '邀朋友入座'}</button>
       </header>
+      {around.length > 0 && <section className="around"><p><b>現在有空</b>{around.map((p) => p.name).join('、')}</p><button className="btn" onClick={quick}>臨時揪一下</button></section>}
+      {birthdays.map(({ p, days }) => (
+        <section key={p.id} className="around party"><p><b>{days ? `${days} 天後` : '今天'}</b>{p.name}生日（{p.birthday.split('-').map(Number).join('/')}）</p>
+          {p.id !== uid && <button className="btn" onClick={() => celebrate(p)}>揪大家慶生</button>}</section>
+      ))}
       {inviting && <Invite table={table} />}
       <div className="tabs" role="tablist">
-        {TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{name}</button>)}
+        {TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}><Icon name={id} />{name}</button>)}
       </div>
       {tab === 'meets' && <Meets {...props} />}
+      {tab === 'pool' && <Pool {...props} />}
+      {tab === 'food' && <Food {...props} />}
       {tab === 'settle' && <Settle {...props} />}
       {tab === 'review' && <Review {...props} />}
       {isHost && (
@@ -115,13 +133,37 @@ function Seated({ table, uid, run }) {
 }
 
 function Meets({ table, uid, meets, bills, run }) {
-  const create = (name) => run(async () => { location.hash = `#/t/${table.id}/m/${await createMeet(table.id, uid, name)}`; });
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState(null);
+  const [error, setError] = useState('');
+  const pick = (t) => {
+    const same = kind?.id === t.id;
+    // 只有名稱還沒自己改過時，才跟著範本換
+    if (!name || name === kind?.title) setName(same ? '' : t.title);
+    setKind(same ? null : t);
+    setError('');
+  };
+  const create = (e) => {
+    e.preventDefault();
+    if (!name.trim()) return setError('請輸入聚會名稱');
+    run(async () => { location.hash = `#/t/${table.id}/m/${await createMeet(table.id, uid, name.trim(), kind?.chores)}`; });
+  };
   return (
     <>
       <Slip title="發起聚會">
-        <AddLine label="這次要做什麼？" button="發起" empty="請輸入聚會名稱" maxLength={40} placeholder="例如：期末考完熱炒" onAdd={create} />
+        <form className="stack" onSubmit={create} noValidate>
+          <div className="templates" role="group" aria-label="聚會範本">
+            {TEMPLATES.map((t) => <button key={t.id} type="button" aria-pressed={kind?.id === t.id} onClick={() => pick(t)}><Icon name={t.id} />{t.name}</button>)}
+          </div>
+          {kind && <p className="muted">會先列好分工：{kind.chores.join('、')}</p>}
+          <div className="add">
+            <label>這次要做什麼？<input value={name} maxLength={40} placeholder="例如：期末考完熱炒" onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
+            <button className="btn">發起</button>
+          </div>
+          {error && <p className="error" role="alert">{error}</p>}
+        </form>
       </Slip>
-      {!meets.length && <p className="muted center">這桌還沒有聚會，發起第一次吧。</p>}
+      {!meets.length && <Say look="shrimp">這桌還沒有聚會，發起第一次吧。</Say>}
       {[...meets].reverse().map((m) => {
         const spent = bills.filter((b) => b.meetId === m.id).reduce((sum, b) => sum + billTotal(b), 0);
         return (
@@ -136,17 +178,26 @@ function Meets({ table, uid, meets, bills, run }) {
   );
 }
 
-function Settle({ table, uid, people, bills, transfers, run }) {
+function Settle({ table, uid, people, meets, bills, transfers, run }) {
   const ids = people.map((p) => p.id);
   const person = (id) => people.find((p) => p.id === id);
   const stale = needsSettling(bills, transfers, ids);
   const unpaid = transfers.filter((t) => !t.paid);
   const left = unpaid.reduce((sum, t) => sum + t.amount, 0);
   const remind = (t) => `「${table.name}」的帳算好了，${person(t.from).name}要付給${person(t.to).name} ${money(t.amount)} 元，有空再轉就好，謝謝！${person(t.to).pay ? `\n可以收：${person(t.to).pay}。到「結帳」按「我要付錢」就看得到帳號：${location.origin}${location.pathname}#/t/${table.id}` : ''}`;
+  const exportCsv = () => {
+    // 開頭加 BOM，Excel 才會用 UTF-8 顯示中文
+    const url = URL.createObjectURL(new Blob(['\ufeff', billsCsv(bills, meets, people)], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${table.name.replace(/[\\/:*?"<>|]/g, '_')}_帳目.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const cleared = !stale && transfers.length > 0 && left === 0;
   return (
     <Slip title="結帳" note={`未還 ${money(left)} 元`} tone={cleared ? 'cleared' : ''}>
-      {!bills.length && !transfers.length && <p className="muted">還沒有帳單。先到聚會裡記一筆，再回來結算。</p>}
+      {!bills.length && !transfers.length && <Say look="crab">還沒有帳單。先到聚會裡記一筆，再回來結算。</Say>}
       {stale && (
         <div className="stale">
           <p>{transfers.length ? '帳單有變動，請重新結算。已還的錢會保留。' : '把所有聚會的帳合在一起，互相抵銷。'}</p>
@@ -171,15 +222,18 @@ function Settle({ table, uid, people, bills, transfers, run }) {
         ))}
       </ul>
       {cleared && <Stamp />}
+      {bills.length > 0 && <button className="link" onClick={exportCsv}>匯出全部帳目（Excel 可開）</button>}
     </Slip>
   );
 }
 
-function Review({ people, meets, bills }) {
+function Review({ people, meets, bills, uid }) {
   const year = new Date().getFullYear();
-  const r = yearReview(meets, bills, year);
+  const r = yearReview(meets, bills, year, { uid, ids: people.map((p) => p.id) });
+  const best = r.together.filter(([, n]) => n === r.together[0][1]).map(([id]) => people.find((p) => p.id === id));
+  const payer = r.advanced[0] && people.find((p) => p.id === r.advanced[0][0]);
   const person = (id) => people.find((p) => p.id === id);
-  if (!r.count) return <p className="muted center">{year} 年還沒有聚會，聚一次就有回顧。</p>;
+  if (!r.count) return <Say look="cabbage">{year} 年還沒有聚會，聚一次就有回顧。</Say>;
   return (
     <section className="review">
       <h2>{year} 這桌回顧</h2>
@@ -187,6 +241,8 @@ function Review({ people, meets, bills }) {
         <div><dt>聚會</dt><dd>{r.count}<small> 次</small></dd></div>
         <div><dt>總花費</dt><dd>{money(r.spent)}<small> 元</small></dd></div>
         <div className="full"><dt>最常去</dt><dd>{r.places[0] ? <>{r.places[0][0]}<small> {r.places[0][1]} 次</small></> : <small>還沒選過店</small>}</dd></div>
+        <div className="full"><dt>你最常跟誰出門</dt><dd>{best.length ? <span className="best-friends">{best.slice(0, 4).map((p) => <Avatar key={p.id} person={p} size={46} label={false} />)}<span>{best.slice(0, 4).map((p) => p.name).join('、')}<small> 一起 {r.together[0][1]} 次</small></span></span> : <small>聚會結束後就會出現</small>}</dd></div>
+        {payer && <div className="full"><dt>墊錢王</dt><dd>{payer.name}<small> 先付了 {money(r.advanced[0][1])} 元</small></dd></div>}
       </dl>
       <h3>遲到排行</h3>
       {!r.late.length && <p>還沒有到場紀錄。聚會當天記得按「我到了」。</p>}

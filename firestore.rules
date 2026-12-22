@@ -10,6 +10,8 @@ service cloud.firestore {
     function validPerson(p) {
       return text(p.name, 20) && text(p.look, 20) && text(p.color, 20)
         && p.diet is string && p.diet.size() <= 100
+        && (!('freeUntil' in p) || p.freeUntil is int)
+        && p.birthday is string && (p.birthday == '' || p.birthday.matches('^[0-1][0-9]-[0-3][0-9]$'))
         && p.pay is string && p.pay.size() <= 200
         && p.photo is string && p.photo.size() <= 40000
         && (p.photo == '' || p.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'));
@@ -19,7 +21,7 @@ service cloud.firestore {
     match /users/{userId} {
       allow read: if signedIn() && uid() == userId;
       allow create, update: if signedIn() && uid() == userId
-        && request.resource.data.keys().hasOnly(['name', 'look', 'color', 'photo', 'diet', 'pay'])
+        && request.resource.data.keys().hasOnly(['name', 'look', 'color', 'photo', 'diet', 'pay', 'birthday'])
         && validPerson(request.resource.data);
 
       match /spends/{id} {
@@ -140,12 +142,19 @@ service cloud.firestore {
           && request.resource.data.slots == {} && request.resource.data.free == {}
           && request.resource.data.places == {} && request.resource.data.votes == {}
           && request.resource.data.arrivals == {} && request.resource.data.orders == {}
-          && request.resource.data.chores == {} && request.resource.data.absent == {}
+          && request.resource.data.chores is map && request.resource.data.chores.size() <= 10
+          && request.resource.data.absent == {} && request.resource.data.ratings == {}
+          && request.resource.data.games == {} && request.resource.data.card == null && request.resource.data.deadline == 0
+          && request.resource.data.note == ''
           && request.resource.data.slotId == '' && request.resource.data.placeId == '';
         allow update: if isMember()
-          && changed().hasOnly(['name', 'slots', 'slotId', 'free', 'places', 'placeId', 'votes', 'arrivals', 'orders', 'chores', 'absent'])
-          && ownOnly('free') && ownOnly('votes') && ownOnly('arrivals') && ownOnly('orders')
-          && (!changed().hasAny(['name', 'slots', 'slotId', 'placeId']) || canManage())
+          && changed().hasOnly(['name', 'slots', 'slotId', 'free', 'places', 'placeId', 'votes', 'arrivals', 'orders', 'chores', 'absent', 'ratings', 'games', 'card', 'deadline', 'note'])
+          && ownOnly('free') && ownOnly('votes') && ownOnly('arrivals') && ownOnly('orders') && ownOnly('ratings')
+          // 截止後不能再投票或提名，除非發起人先改截止時間。
+          && (!changed().hasAny(['free', 'votes', 'places']) || resource.data.deadline == 0
+            || request.time.toMillis() < resource.data.deadline)
+          && (!changed().hasAny(['name', 'slots', 'slotId', 'placeId', 'deadline', 'note']) || canManage())
+          && request.resource.data.note is string && request.resource.data.note.size() <= 200
           && text(request.resource.data.name, 40);
         allow delete: if isMember() && canManage();
       }
@@ -155,11 +164,20 @@ service cloud.firestore {
         allow create, update: if isMember()
           && text(request.resource.data.name, 40)
           && request.resource.data.meetId is string
-          && request.resource.data.payerId in table().people
+          && (request.resource.data.payerId in table().people || request.resource.data.payerId == 'pool')
           && request.resource.data['service'] is int && request.resource.data['service'] >= 0
           && request.resource.data.discount is int && request.resource.data.discount >= 0
           && request.resource.data.items is list
           && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 50;
+      }
+
+      // 公費進出：記錄後不能改，只有記的人或桌長能刪。
+      match /pool/{id} {
+        allow read: if isMember();
+        allow create: if isMember() && request.resource.data.by == uid()
+          && request.resource.data.who in table().people
+          && request.resource.data.amount is int && request.resource.data.amount != 0;
+        allow delete: if isMember() && (resource.data.by == uid() || isHost());
       }
 
       // 轉帳：金額不能改，只能標記已還；已還的紀錄只有桌長能刪。

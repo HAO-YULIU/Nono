@@ -18,7 +18,7 @@ const [host, friend, stranger] = ['host', 'friend', 'stranger'].map(as);
 const nobody = as('nobody');
 const allow = (p) => p;
 const deny = (p) => assert.rejects(p, { code: 'permission-denied' });
-const person = (slot, extra) => ({ name: '小明', look: 'beer', color: 'mint', photo: '', diet: '', pay: '', guest: !slot, slot, joinedAt: 1, ...extra });
+const person = (slot, extra) => ({ name: '小明', look: 'beer', color: 'mint', photo: '', diet: '', pay: '', birthday: '', guest: !slot, slot, joinedAt: 1, ...extra });
 const T = `table${run}`;
 
 const open = (u, tid, slot, extra) => {
@@ -34,7 +34,7 @@ const join = (u, tid, slot, extra) => {
   b.update(u.at('tables', tid), { memberIds: arrayUnion(u.uid), [`people.${u.uid}`]: person(slot, extra) });
   return b.commit();
 };
-const meet = (by) => ({ name: '聚', by, createdAt: 1, slots: {}, slotId: '', free: {}, places: {}, placeId: '', votes: {}, arrivals: {}, orders: {}, chores: {}, absent: {} });
+const meet = (by) => ({ name: '聚', by, createdAt: 1, slots: {}, slotId: '', free: {}, places: {}, placeId: '', votes: {}, arrivals: {}, orders: {}, chores: {}, absent: {}, ratings: {}, games: {}, card: null, deadline: 0, note: '' });
 const bill = (payerId) => ({ name: '晚餐', meetId: 'm', payerId, service: 0, discount: 0, items: [{ name: '菜', amount: 100, eaters: [payerId] }], createdAt: 1 });
 
 before(async () => { await open(host, T, '1'); });
@@ -55,7 +55,7 @@ test('個人空間只有本人能讀寫', async () => {
 });
 
 test('頭像不能放外部網址或過大的檔案', async () => {
-  const p = { name: 'a', look: 'beer', color: 'mint', diet: '', pay: '' };
+  const p = { name: 'a', look: 'beer', color: 'mint', diet: '', pay: '', birthday: '' };
   await allow(setDoc(host.at('users', host.uid), { ...p, photo: 'data:image/jpeg;base64,AAAA' }));
   await deny(setDoc(host.at('users', host.uid), { ...p, photo: 'https://example.com/a.jpg' }));
   await deny(setDoc(host.at('users', host.uid), { ...p, photo: `data:image/jpeg;base64,${'A'.repeat(40001)}` }));
@@ -112,6 +112,28 @@ test('帳單和轉帳', async () => {
   await deny(updateDoc(friend.at(...t), { amount: 1 }));
   await allow(updateDoc(friend.at(...t), { paid: true }));
   await deny(deleteDoc(friend.at(...t)));
+});
+
+test('截止後不能投票；評分和公費', async () => {
+  const m = ['tables', T, 'meets', 'm2'];
+  await allow(updateDoc(friend.at(...m), { [`votes.${friend.uid}`]: 'a' }));
+  await deny(updateDoc(friend.at(...m), { deadline: 1 }));
+  await deny(updateDoc(friend.at(...m), { note: 'x' }));
+  await deny(updateDoc(host.at(...m), { note: 'x'.repeat(201) }));
+  await allow(updateDoc(host.at(...m), { note: '帶健保卡' }));
+  await allow(updateDoc(host.at(...m), { deadline: Date.now() - 1000 }));
+  await deny(updateDoc(friend.at(...m), { [`votes.${friend.uid}`]: 'b' }));
+  await deny(updateDoc(friend.at(...m), { 'places.x': { name: 'x' } }));
+  await allow(updateDoc(host.at(...m), { deadline: Date.now() + 60000 }));
+  await allow(updateDoc(friend.at(...m), { [`votes.${friend.uid}`]: 'b' }));
+  await allow(updateDoc(friend.at(...m), { [`ratings.${friend.uid}`]: { stars: 5, text: '' } }));
+  await deny(updateDoc(friend.at(...m), { [`ratings.${host.uid}`]: { stars: 1, text: '' } }));
+  const p = ['tables', T, 'pool', 'p'];
+  await allow(setDoc(host.at(...p), { who: friend.uid, amount: 500, by: host.uid, createdAt: 1 }));
+  await deny(updateDoc(friend.at(...p), { amount: 9 }));
+  await deny(deleteDoc(friend.at(...p)));
+  await deny(getDocs(stranger.list('tables', T, 'pool')));
+  await allow(setDoc(friend.at('tables', T, 'bills', 'pb'), bill('pool')));
 });
 
 test('收款帳號：欠錢的人登記後才看得到，還清就關閉', async () => {

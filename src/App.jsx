@@ -50,6 +50,7 @@ export default function App() {
 }
 
 function Inside({ route, ...props }) {
+  useEffect(() => scrollTo(0, 0), []); // 角色表單很長，進門後要回到最上面
   if (route.page === 't' && route.tid) {
     return route.mid
       ? <Meet key={route.mid} {...props} tid={route.tid} mid={route.mid} />

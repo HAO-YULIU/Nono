@@ -36,10 +36,24 @@ export function removeEater(items, id) {
   return { items: next, emptied: next.filter((item) => !item.eaters.length).map((item) => item.name) };
 }
 
+/** 帳單的付款人是公費時用的代號。 */
+export const POOL = 'pool';
+
+/** 公費：每人交的錢扣掉自己在公費帳單的份，合計就是餘額。 */
+export function poolStatus(entries, bills, ids) {
+  const left = Object.fromEntries(ids.map((id) => [id, 0]));
+  for (const e of entries) left[e.who] += e.amount;
+  for (const bill of bills.filter((b) => b.payerId === POOL)) {
+    for (const [id, share] of Object.entries(billShares(bill, ids))) left[id] -= share;
+  }
+  return { left, total: Object.values(left).reduce((a, b) => a + b, 0) };
+}
+
 /** 正數代表該收回，負數代表該付出。已還的轉帳也算進去。 */
 export function balances(bills, paidTransfers, ids) {
   const net = Object.fromEntries(ids.map((id) => [id, 0]));
   for (const bill of bills) {
+    if (bill.payerId === POOL) continue; // 公費付的，不算誰欠誰
     net[bill.payerId] += billTotal(bill);
     for (const [id, share] of Object.entries(billShares(bill, ids))) net[id] -= share;
   }
@@ -115,7 +129,7 @@ export function groupOrders(orders) {
 export const meetTime = (meet) => meet.slots[meet.slotId] ?? meet.createdAt;
 
 /** 某一年的回顧。 */
-export function yearReview(meets, bills, year) {
+export function yearReview(meets, bills, year, { uid = '', ids = [], now = Date.now() } = {}) {
   const mine = meets.filter((m) => new Date(meetTime(m)).getFullYear() === year);
   const meetIds = new Set(mine.map((m) => m.id));
   const spent = bills.filter((b) => meetIds.has(b.meetId)).reduce((sum, b) => sum + billTotal(b), 0);
@@ -127,6 +141,86 @@ export function yearReview(meets, bills, year) {
     if (!m.slotId) continue;
     for (const [id, at] of Object.entries(m.arrivals)) late[id] = (late[id] || 0) + lateMinutes(meetTime(m), at);
   }
+  const together = {};
+  const trips = {};
+  for (const m of mine.filter((x) => x.slotId && meetTime(x) <= now)) {
+    if (m.absent[uid]) continue;
+    for (const id of ids) if (id !== uid && !m.absent[id]) together[id] = (together[id] || 0) + 1;
+  }
+  for (const b of bills) if (meetIds.has(b.meetId) && b.payerId !== POOL) trips[b.payerId] = (trips[b.payerId] || 0) + billTotal(b);
   const ranked = (map) => Object.entries(map).sort((a, b) => b[1] - a[1]);
-  return { count: mine.length, spent, places: ranked(visits), late: ranked(late) };
+  return { count: mine.length, spent, places: ranked(visits), late: ranked(late), together: ranked(together), advanced: ranked(trips) };
+}
+
+/** 距離聚會還有幾天，以日曆日計算。 */
+export function countdown(at, now = Date.now()) {
+  const day = (ms) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000; };
+  const days = day(at) - day(now);
+  if (days < 0 || at < now) return '';
+  return days === 0 ? '就是今天' : days === 1 ? '就在明天' : `還有 ${days} 天`;
+}
+
+export const voteClosed = (meet, now = Date.now()) => meet.deadline > 0 && now >= meet.deadline;
+
+/** 桌遊總分，高分在前；同分同名次。 */
+export function gameRanking(games) {
+  const sum = {};
+  for (const g of Object.values(games)) for (const [id, n] of Object.entries(g.scores)) sum[id] = (sum[id] || 0) + n;
+  const list = Object.entries(sum).sort((a, b) => b[1] - a[1]);
+  return list.map(([id, score]) => ({ id, score, rank: 1 + list.filter((x) => x[1] > score).length }));
+}
+
+/** 去過的店：次數、平均評分、最近一次，評分高的在前。 */
+export function foodMap(meets, now = Date.now()) {
+  const shops = {};
+  for (const m of meets) {
+    const name = m.places[m.placeId]?.name;
+    if (!name || !m.slotId || meetTime(m) > now) continue;
+    const shop = (shops[name] ||= { name, visits: 0, last: 0, reviews: [] });
+    shop.visits += 1;
+    shop.last = Math.max(shop.last, meetTime(m));
+    shop.reviews.push(...Object.entries(m.ratings).map(([id, r]) => ({ id, ...r })));
+  }
+  return Object.values(shops).map((shop) => ({
+    ...shop,
+    stars: shop.reviews.length ? shop.reviews.reduce((sum, r) => sum + r.stars, 0) / shop.reviews.length : 0,
+  })).sort((a, b) => b.stars - a.stars || b.visits - a.visits);
+}
+
+/** 離下次生日幾天；沒填回傳 null。birthday 格式為「月-日」，例如 03-09。 */
+export function birthdayIn(birthday, now = Date.now()) {
+  if (!birthday) return null;
+  const [month, day] = birthday.split('-').map(Number);
+  const d = new Date(now);
+  const today = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const next = Date.UTC(d.getFullYear(), month - 1, day);
+  return ((next >= today ? next : Date.UTC(d.getFullYear() + 1, month - 1, day)) - today) / 86400000;
+}
+
+/** 還沒回覆的人：時間沒定就看有沒有勾時段，地點沒定就看有沒有投票。 */
+export function waitingFor(meet, voters) {
+  const askTime = !meet.slotId && Object.keys(meet.slots).length > 0;
+  const askPlace = !meet.placeId && Object.keys(meet.places).length > 0;
+  return voters.filter((p) => (askTime && !meet.free[p.id]?.length) || (askPlace && !meet.votes[p.id]));
+}
+
+/** 全桌帳目的 CSV，一列一張帳單，每人一欄是他要付的金額。 */
+export function billsCsv(bills, meets, people) {
+  const ids = people.map((p) => p.id);
+  const nameOf = (id) => (id === POOL ? '公費' : people.find((p) => p.id === id)?.name || '');
+  // 開頭是 = + - @ 的文字，Excel 會當公式執行，所以前面加單引號
+  const cell = (v) => {
+    const text = typeof v === 'string' && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v);
+    return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  const rows = [['日期', '聚會', '帳單', '誰先付', '總額', ...people.map((p) => p.name)]];
+  for (const bill of bills) {
+    const d = new Date(bill.createdAt);
+    const shares = billShares(bill, ids);
+    rows.push([
+      `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`, meets.find((m) => m.id === bill.meetId)?.name || '',
+      bill.name, nameOf(bill.payerId), billTotal(bill), ...ids.map((id) => shares[id] || 0),
+    ]);
+  }
+  return rows.map((row) => row.map(cell).join(',')).join('\r\n');
 }

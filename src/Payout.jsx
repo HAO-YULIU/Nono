@@ -17,7 +17,7 @@ export function PayoutEditor({ uid, tableIds }) {
     e.preventDefault();
     const { method, error: problem } = makeMethod(form);
     if (problem) return setError(problem);
-    if (await run(() => savePayout(uid, [...methods, method], tableIds), '已加入收款方式')) setForm({ ...form, account: '' });
+    if (await run(() => savePayout(uid, [...methods, method], tableIds), '已加入收款方式')) setForm((f) => (f === form ? { ...f, account: '' } : f)); // 存檔期間又改了就不清
   };
   return (
     <Slip title="我的收款方式" note={methods.length ? `${methods.length} 種` : ''}>

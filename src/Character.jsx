@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { Avatar, COLORS, LOOKS, Lantern } from './art.jsx';
+import { Bulbs, Crew } from './scenes.jsx';
 import { bindEmail, errorText, login, resetPassword, startAnonymous } from './auth.js';
 import { joinTable, saveProfile } from './store.js';
 import { Slip, useAction } from './ui.jsx';
 
 const SIZE = 160;
+const range = (n) => Array.from({ length: n }, (_, i) => String(i + 1).padStart(2, '0'));
 
 /** 裁成正方形並縮小，才放得進免費的資料庫。 */
 async function shrinkPhoto(file) {
@@ -30,6 +32,8 @@ export function CharacterForm({ initial, button, onSave }) {
   const [me, setMe] = useState(initial);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [month, setMonth] = useState((initial.birthday || '').slice(0, 2));
+  const [day, setDay] = useState((initial.birthday || '').slice(3));
   const file = useRef();
   const set = (patch) => setMe({ ...me, ...patch });
   const choosePhoto = async (e) => {
@@ -43,12 +47,17 @@ export function CharacterForm({ initial, button, onSave }) {
       setError('讀不到這張圖片，請改用 JPG 或 PNG');
     }
   };
+  const pickBirthday = (m, d) => {
+    setMonth(m);
+    setDay(m && d > new Date(2024, m, 0).getDate() ? '' : d); // 換到較短的月份時，不留下不存在的日期
+  };
   const submit = async (e) => {
     e.preventDefault();
     if (!me.name.trim()) return setError('請輸入暱稱');
+    if (!month !== !day) return setError('生日的月和日要一起選，或都不選');
     setError('');
     setBusy(true);
-    await onSave({ ...me, name: me.name.trim(), diet: me.diet.trim() });
+    await onSave({ ...me, name: me.name.trim(), diet: me.diet.trim(), birthday: month && `${month}-${day}` });
     setBusy(false);
   };
   return (
@@ -87,6 +96,15 @@ export function CharacterForm({ initial, button, onSave }) {
       <label>忌口（沒有就留空）
         <input value={me.diet} maxLength={100} placeholder="例如：不喝酒、對蝦過敏" onChange={(e) => set({ diet: e.target.value })} />
       </label>
+      <fieldset className="birthday">
+        <legend>生日（可不填，同桌會提前看到）</legend>
+        <select aria-label="生日月份" value={month} onChange={(e) => pickBirthday(e.target.value, day)}>
+          <option value="">月</option>{range(12).map((n) => <option key={n} value={n}>{+n} 月</option>)}
+        </select>
+        <select aria-label="生日日期" value={day} onChange={(e) => pickBirthday(month, e.target.value)}>
+          <option value="">日</option>{range(month ? new Date(2024, month, 0).getDate() : 31).map((n) => <option key={n} value={n}>{+n} 日</option>)}
+        </select>
+      </fieldset>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>{busy ? '處理中…' : button}</button>
     </form>
@@ -153,9 +171,11 @@ export function Entrance({ invited, uid, onEntering }) {
   return (
     <main className="entrance">
       <header className="hero">
+        <Bulbs />
         <div className="lanterns"><Lantern text="熱" /><Lantern text="炒" /></div>
         <h1 className="sign">開桌</h1>
         <p>{invited ? '朋友幫你留了位子，取個名字就能入座。' : '約時間、選店、分帳、追還款，開一桌就搞定。'}</p>
+        <Crew />
       </header>
       {mode === 'new' && (
         <Slip title="你是今天的哪道菜？">

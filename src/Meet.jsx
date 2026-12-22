@@ -1,32 +1,40 @@
 import { useState } from 'react';
 import { Avatar } from './art.jsx';
+import { Icon, Say } from './scenes.jsx';
 import { BillForm, BillSlip } from './Bill.jsx';
-import { groupOrders, lateMinutes, leaders, mapUrl } from './logic.js';
-import { meetActions, peopleOf, useDocument, useList } from './store.js';
-import { AddLine, Check, askName, Loading, Slip, dateText, useAction } from './ui.jsx';
+import { Games, Icebreaker, Rating } from './Play.jsx';
+import { countdown, groupOrders, voteClosed, waitingFor, lateMinutes, leaders, mapUrl } from './logic.js';
+import { meetActions, peopleOf, repeatMeet, useDocument, useList } from './store.js';
+import { AddLine, Check, askName, Loading, Slip, dateText, useAction, useNow } from './ui.jsx';
 
-const TABS = [['plan', '約好'], ['bills', '記帳'], ['day', '當天']];
+const TABS = [['plan', '約好'], ['bills', '記帳'], ['day', '當天'], ['play', '玩樂']];
 
 export default function Meet({ tid, mid, uid }) {
   const table = useDocument(`tables/${tid}`);
   const meet = useDocument(`tables/${tid}/meets/${mid}`);
   const bills = useList(`tables/${tid}/bills`);
   const transfers = useList(`tables/${tid}/transfers`);
+  const pool = useList(`tables/${tid}/pool`);
   const run = useAction();
+  const now = useNow();
   const [tab, setTab] = useState('plan');
   if (table === null || meet === null) {
     return <main className="page"><Slip title="找不到這次聚會"><p>聚會可能已經取消，或你還沒入座。</p><a className="btn" href={`#/t/${tid}`}>回到這一桌</a></Slip></main>;
   }
-  if (!table || !meet || !bills || !transfers) return <Loading />;
+  if (!table || !meet || !bills || !transfers || !pool) return <Loading />;
 
   const people = peopleOf(table);
   const act = meetActions(tid, mid, uid);
   const canManage = meet.by === uid || table.hostId === uid;
   const mine = bills.filter((b) => b.meetId === mid);
-  const props = { table, meet, people, uid, act, run, canManage };
+  const closed = voteClosed(meet, now);
+  const props = { table, meet, people, uid, act, run, canManage, closed };
   const rename = () => {
     const name = askName('聚會名稱', meet.name, 40);
     if (name) run(() => act.rename(name), '已改名');
+  };
+  const again = () => {
+    if (confirm(`用同樣的店家和分工，再約一次「${meet.name}」？`)) run(async () => { location.hash = `#/t/${tid}/m/${await repeatMeet(tid, uid, meet)}`; }, '新的聚會開好了，來約時間吧');
   };
   const cancel = () => {
     if (mine.length) return alert('這次聚會還有帳單，請先刪除帳單。');
@@ -36,22 +44,71 @@ export default function Meet({ tid, mid, uid }) {
     <main className="page">
       <nav className="back"><a href={`#/t/${tid}`}>回到{table.name}</a></nav>
       <header className="meet-head">
-        <h1>{meet.name}</h1>
-        <p>{meet.slotId ? dateText(meet.slots[meet.slotId]) : '時間還沒定'}<span>{meet.places[meet.placeId]?.name || '地點還沒定'}</span></p>
-      </header>
-      <div className="tabs" role="tablist">
-        {TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{name}</button>)}
-      </div>
-      {tab === 'plan' && <><Time {...props} /><Places {...props} /></>}
-      {tab === 'bills' && <Bills {...props} bills={mine} allBills={bills} transfers={transfers} />}
-      {tab === 'day' && <><Arrivals {...props} /><Orders {...props} /><Chores {...props} /></>}
-      {canManage && (
-        <div className="row links middle">
-          <button className="link" onClick={rename}>修改聚會名稱</button>
-          <button className="link" onClick={cancel}>取消這次聚會</button>
+        <DateBlock ms={meet.slots[meet.slotId]} />
+        <div className="grow">
+          <small>{table.name}　訂位單{meet.slotId && countdown(meet.slots[meet.slotId], now) && <b className="soon">{countdown(meet.slots[meet.slotId], now)}</b>}</small>
+          <h1>{meet.name}</h1>
+          <p>{meet.slotId ? dateText(meet.slots[meet.slotId]) : '時間還沒定'}<span>{meet.places[meet.placeId]?.name || '地點還沒定'}</span></p>
         </div>
-      )}
+      </header>
+      <Info {...props} />
+      <div className="tabs" role="tablist">
+        {TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}><Icon name={id} />{name}</button>)}
+      </div>
+      {tab === 'plan' && <><Deadline {...props} /><Time {...props} /><Places {...props} /></>}
+      {tab === 'bills' && <Bills {...props} bills={mine} allBills={bills} transfers={transfers} pool={pool} />}
+      {tab === 'day' && <><Arrivals {...props} /><Orders {...props} /><Chores {...props} /><Rating {...props} /></>}
+      {tab === 'play' && <><Icebreaker {...props} /><Games {...props} /></>}
+      <div className="row links middle">
+        <button className="link" onClick={again}>再揪一次</button>
+        {canManage && <button className="link" onClick={rename}>修改聚會名稱</button>}
+        {canManage && <button className="link" onClick={cancel}>取消這次聚會</button>}
+      </div>
     </main>
+  );
+}
+
+const DateBlock = ({ ms }) => {
+  const d = ms && new Date(ms);
+  return <div className="date-block" aria-hidden="true"><span>{d ? `${d.getMonth() + 1}月` : '日期'}</span><b>{d ? d.getDate() : '？'}</b></div>;
+};
+
+/** 備註、還沒回覆的人，以及可以貼到 LINE 的文字。 */
+function Info({ meet, people, act, run, canManage, closed }) {
+  const [editing, setEditing] = useState(false);
+  const [note, setNote] = useState('');
+  const waiting = closed ? [] : waitingFor(meet, people.filter((p) => !p.guest && !p.gone));
+  const copy = (text, done) => run(() => navigator.clipboard.writeText(text), done);
+  const share = [
+    `【${meet.name}】`,
+    `時間：${meet.slotId ? dateText(meet.slots[meet.slotId]) : '還在約'}`,
+    `地點：${meet.places[meet.placeId]?.name || '還在選'}`,
+    meet.placeId && `地圖：${mapUrl(meet.places[meet.placeId].name)}`,
+    meet.note && `備註：${meet.note}`,
+    location.href,
+  ].filter(Boolean).join('\n');
+  const save = async (e) => {
+    e.preventDefault();
+    if (await run(() => act.setNote(note.trim()), '備註存好了')) setEditing(false);
+  };
+  return (
+    <section className="info">
+      {meet.note && !editing && <p className="note">{meet.note}</p>}
+      {editing && (
+        <form className="stack" onSubmit={save}>
+          <label>備註<textarea rows="3" maxLength={200} value={note} placeholder="例如：捷運 2 號出口集合，記得帶健保卡" onChange={(e) => setNote(e.target.value)} /></label>
+          <div className="row"><button className="btn primary">儲存備註</button><button type="button" className="btn" onClick={() => setEditing(false)}>取消</button></div>
+        </form>
+      )}
+      {waiting.length > 0 && (
+        <p>還沒回覆：<b>{waiting.map((p) => p.name).join('、')}</b>
+          <button className="link" onClick={() => copy(`${waiting.map((p) => p.name).join('、')}，「${meet.name}」就等你們回覆了：${location.href}`, '已複製提醒，貼到 LINE 吧')}>複製提醒</button></p>
+      )}
+      <div className="row links">
+        <button className="link" onClick={() => copy(share, '已複製聚會資訊')}>複製聚會資訊</button>
+        {canManage && !editing && <button className="link" onClick={() => { setNote(meet.note); setEditing(true); }}>{meet.note ? '修改備註' : '加備註'}</button>}
+      </div>
+    </section>
   );
 }
 
@@ -59,23 +116,41 @@ const Faces = ({ people }) => (
   <span className="faces">{people.map((p) => <Avatar key={p.id} person={p} size={30} />)}</span>
 );
 
-function Time({ meet, people, uid, act, run, canManage }) {
+function Deadline({ meet, act, run, canManage, closed }) {
+  if (!canManage && !meet.deadline) return null;
+  return (
+    <section className="deadline" data-closed={closed}>
+      <strong>{closed ? '投票已截止' : meet.deadline ? `投票到 ${dateText(meet.deadline)} 截止` : '還沒設截止時間'}</strong>
+      {canManage && (
+        <details key={meet.deadline}><summary>{meet.deadline ? '更改' : '設定截止時間'}</summary>
+          <AddLine label="截止時間" button="設定" empty="請選日期和時間" type="datetime-local"
+            onAdd={(v) => run(() => act.setDeadline(new Date(v).getTime()), '截止時間設好了')} />
+          {meet.deadline > 0 && <button className="link" onClick={() => run(() => act.setDeadline(0), '已取消截止')}>取消截止，繼續投票</button>}
+        </details>
+      )}
+    </section>
+  );
+}
+
+function Time({ meet, people, uid, act, run, canManage, closed }) {
   const slots = Object.entries(meet.slots).map(([id, ms]) => ({ id, ms })).sort((a, b) => a.ms - b.ms);
   const voters = people.filter((p) => !p.guest && !p.gone);
   const free = (id) => voters.filter((p) => meet.free[p.id]?.includes(id));
   const best = leaders(slots, (s) => free(s.id).length);
   return (
     <Slip title="什麼時候有空？" note={meet.slotId ? '已決定' : '勾選你可以的'}>
-      {!slots.length && <p className="muted">{canManage ? '先加幾個候選時段讓大家勾。' : '發起人還沒列出時段。'}</p>}
+      {!slots.length && <Say look="beer">{canManage ? '先加幾個候選時段讓大家勾。' : '發起人還沒列出時段。'}</Say>}
       <ul className="lines">
         {slots.map((s) => (
           <li key={s.id} data-picked={meet.slotId === s.id} className="option">
-            <Check checked={!!meet.free[uid]?.includes(s.id)} onChange={(on) => run(() => act.setFree(s.id, on))}>{dateText(s.ms)}</Check>
+            <Check disabled={closed} checked={!!meet.free[uid]?.includes(s.id)} onChange={(on) => run(() => act.setFree(s.id, on))}>{dateText(s.ms)}</Check>
             <Faces people={free(s.id)} />
             {best.includes(s) && <span className="best">最多人有空 {free(s.id).length}/{voters.length}</span>}
             {meet.slotId === s.id && <span className="picked">就這天</span>}
+            <span className="acts">
             {canManage && meet.slotId !== s.id && <button className="link" onClick={() => run(() => act.pickSlot(s.id), '時間定了')}>選這個</button>}
             {canManage && meet.slotId !== s.id && <button className="link" aria-label={`刪除 ${dateText(s.ms)}`} onClick={() => run(() => act.removeSlot(s.id))}>刪除</button>}
+            </span>
           </li>
         ))}
       </ul>
@@ -87,7 +162,7 @@ function Time({ meet, people, uid, act, run, canManage }) {
   );
 }
 
-function Places({ meet, people, uid, act, run, canManage }) {
+function Places({ meet, people, uid, act, run, canManage, closed }) {
   const wishes = useList(`users/${uid}/wishes`) || [];
   const places = Object.entries(meet.places).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.createdAt - b.createdAt);
   const voters = (id) => people.filter((p) => meet.votes[p.id] === id);
@@ -101,24 +176,26 @@ function Places({ meet, people, uid, act, run, canManage }) {
           <ul>{diets.map((p) => <li key={p.id}><Avatar person={p} size={28} label={false} />{p.name}：{p.diet}</li>)}</ul>
         </aside>
       )}
-      {!places.length && <p className="muted">還沒有人提名，先丟一家出來。</p>}
+      {!places.length && <Say look="chili">還沒有人提名，先丟一家出來。</Say>}
       <ul className="lines">
         {places.map((p) => (
           <li key={p.id} data-picked={meet.placeId === p.id} className="option">
             <label className="check">
-              <input type="radio" name="place" checked={meet.votes[uid] === p.id} onChange={() => run(() => act.vote(p.id))} />
+              <input type="radio" name="place" disabled={closed} checked={meet.votes[uid] === p.id} onChange={() => run(() => act.vote(p.id))} />
               <span className="box round-box" />{p.name}
             </label>
             <Faces people={voters(p.id)} />
             <span className="best plain">{voters(p.id).length} 票</span>
             {meet.placeId === p.id && <span className="picked">就這家</span>}
+            <span className="acts">
             <a className="link" href={mapUrl(p.name)} target="_blank" rel="noreferrer">看地圖</a>
             {canManage && meet.placeId !== p.id && <button className="link" onClick={() => run(() => act.pickPlace(p.id), '地點定了')}>選這家</button>}
-            {(canManage || p.by === uid) && meet.placeId !== p.id && <button className="link" aria-label={`刪除 ${p.name}`} onClick={() => run(() => act.removePlace(p.id))}>刪除</button>}
+            {(canManage || p.by === uid) && !closed && meet.placeId !== p.id && <button className="link" aria-label={`刪除 ${p.name}`} onClick={() => run(() => act.removePlace(p.id))}>刪除</button>}
+            </span>
           </li>
         ))}
       </ul>
-      <AddLine label="提名店家" button="提名" empty="請輸入店名" maxLength={60} list="wishes" placeholder="可從口袋名單選" onAdd={(v) => run(() => act.addPlace(v))} />
+      {!closed && <AddLine label="提名店家" button="提名" empty="請輸入店名" maxLength={60} list="wishes" placeholder="可從口袋名單選" onAdd={(v) => run(() => act.addPlace(v))} />}
       <datalist id="wishes">{wishes.map((w) => <option key={w.id} value={w.name} />)}</datalist>
       {candidates.length > 1 && canManage && <Wheel options={candidates} onPick={(id) => run(() => act.pickPlace(id), '命運決定了')} />}
       {candidates.length > 1 && !canManage && <p className="muted">目前平手，發起人可以用轉盤決定。</p>}
@@ -166,9 +243,9 @@ function Wheel({ options, onPick }) {
   );
 }
 
-function Bills({ table, meet, people, uid, act, run, bills, allBills, transfers }) {
+function Bills({ table, meet, people, uid, act, run, bills, allBills, transfers, pool }) {
   const [editing, setEditing] = useState(null);
-  const form = { tid: table.id, meetId: meet.id, absent: meet.absent, orders: meet.orders, people, bills: allBills, transfers, onClose: () => setEditing(null) };
+  const form = { tid: table.id, meetId: meet.id, absent: meet.absent, orders: meet.orders, people, bills: allBills, transfers, pool, onClose: () => setEditing(null) };
   const seated = people.filter((p) => !p.gone);
   const came = seated.filter((p) => !meet.absent[p.id]);
   const toggle = (p, on) => {
@@ -190,7 +267,7 @@ function Bills({ table, meet, people, uid, act, run, bills, allBills, transfers 
       {bills.map((b) => (editing === b.id
         ? <BillForm key={b.id} {...form} bill={b} />
         : <BillSlip key={b.id} tid={table.id} bill={b} absent={meet.absent} people={people} uid={uid} tableName={table.name} onEdit={() => setEditing(b.id)} />))}
-      {!bills.length && editing !== 'new' && <p className="muted center">這次聚會還沒有帳單。</p>}
+      {!bills.length && editing !== 'new' && <Say look="crab">這次聚會還沒有帳單。</Say>}
       {editing === 'new'
         ? <BillForm {...form} />
         : <button className="btn primary wide" onClick={() => setEditing('new')}>新增帳單</button>}
@@ -245,7 +322,7 @@ function Chores({ meet, people, act, run }) {
       <ul className="lines">
         {chores.map((c) => (
           <li key={c.id}><Check checked={c.done} onChange={(on) => run(() => act.setChore(c.id, on))}><span className={c.done ? 'done' : ''}>{c.text}</span></Check>
-            <span className="grow end">{people.find((p) => p.id === c.who)?.name}</span>
+            <span className="grow end">{c.who ? people.find((p) => p.id === c.who)?.name : <button className="link" onClick={() => run(() => act.claimChore(c.id), '交給你了')}>我來</button>}</span>
             <button className="link" aria-label={`刪除 ${c.text}`} onClick={() => run(() => act.removeChore(c.id))}>刪除</button></li>
         ))}
       </ul>

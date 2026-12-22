@@ -68,6 +68,11 @@ const DRAWINGS = {
   ),
 };
 
+/** 只有圖案、沒有圓框的角色 */
+export const Figure = ({ look }) => (
+  <g stroke={INK} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">{DRAWINGS[look]}</g>
+);
+
 export const LOOKS = [
   ['beer', '啤酒杯'], ['crab', '螃蟹'], ['shrimp', '蝦子'], ['clam', '蛤蜊'], ['chili', '辣椒'], ['cabbage', '高麗菜'],
 ];
@@ -80,7 +85,7 @@ const colorOf = (id) => (COLORS.find(([key]) => key === id) || COLORS[0])[2];
 export function Avatar({ person, size = 44, label = true }) {
   const alt = label ? person.name : '';
   return (
-    <span className="avatar" style={{ '--size': `${size}px`, background: colorOf(person.color) }} title={person.name}>
+    <span className="avatar" data-free={person.freeUntil > Date.now() || undefined} style={{ '--size': `${size}px`, background: colorOf(person.color) }} title={person.name}>
       {person.photo.startsWith('data:image/jpeg;base64,')
         ? <img src={person.photo} alt={alt} />
         : (
@@ -106,17 +111,17 @@ export const Lantern = ({ text }) => (
 );
 
 /** 俯視的不鏽鋼圓桌，椅子上坐著成員。 */
-export function RoundTable({ people, seats = 8, children }) {
+export function RoundTable({ people, seats = 8, className = '', top, children }) {
   const shown = people.slice(0, seats);
   const extra = people.length - shown.length;
   return (
-    <div className="round">
+    <div className={`round ${className}`}>
       {Array.from({ length: seats }, (_, i) => (
         <span key={i} className="seat" style={{ '--turn': `${(360 / seats) * i - 90}deg`, '--i': i }}>
           <span className="stool">{shown[i] && <Avatar person={shown[i]} size={40} />}</span>
         </span>
       ))}
-      <span className="top-plate"><span className="plate-text">{children}{extra > 0 && <small>還有 {extra} 人</small>}</span></span>
+      <span className="top-plate">{top}<span className="plate-text">{children}{extra > 0 && <small>還有 {extra} 人</small>}</span></span>
     </div>
   );
 }

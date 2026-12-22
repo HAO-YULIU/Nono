@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { balances, groupOrders, billShares, billTotal, itemsTotal, suggestPayer, validateBill } from './logic.js';
+import { POOL, balances, groupOrders, poolStatus, billShares, billTotal, itemsTotal, suggestPayer, validateBill } from './logic.js';
 import { addSpend, removeBill, saveBill } from './store.js';
 import { Check, Tick, money, shortName, useAction } from './ui.jsx';
 
@@ -7,7 +7,7 @@ const toInt = (text) => (/^\d{1,8}$/.test(text) ? Number(text) : NaN);
 
 const involved = (bill, id) => !!bill && (bill.payerId === id || bill.items.some((it) => it.eaters.includes(id)));
 
-export function BillForm({ tid, meetId, absent, orders, people, bill, bills, transfers, onClose }) {
+export function BillForm({ tid, meetId, absent, orders, people, bill, bills, transfers, pool, onClose }) {
   const run = useAction();
   const everyone = people.map((p) => p.id);
   // 沒來或已離開的人，只在原本就有他的帳單裡出現
@@ -23,6 +23,7 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
   const [discount, setDiscount] = useState(String(bill?.discount || ''));
   const [error, setError] = useState('');
 
+  const inPool = poolStatus(pool, bills.filter((b) => b.id !== bill?.id), everyone).total;
   const [split, setSplit] = useState(!bill || (bill.items.length === 1 && bill.items[0].name === bill.name));
   const ordered = bill ? [] : groupOrders(orders);
   const fromOrders = () => {
@@ -45,7 +46,7 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
   const change = (key, patch) => setItems(items.map((it) => (it.key === key ? { ...it, ...patch } : it)));
   const submit = async (e) => {
     e.preventDefault();
-    const problem = validateBill(clean);
+    const problem = validateBill(clean) || (payerId === POOL && billTotal(clean) > inPool ? `公費只剩 ${money(inPool)} 元，不夠付這張帳單` : '');
     setError(problem);
     if (!problem && await run(() => saveBill(tid, bill?.id, clean), '已送單')) onClose();
   };
@@ -57,6 +58,7 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
       <label>誰先付
         <select value={payerId} onChange={(e) => setPayerId(e.target.value)}>
           {listed.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {(pool.length > 0 || payerId === POOL) && <option value={POOL}>公費（剩 {money(inPool)} 元）</option>}
         </select>
       </label>
       {suggestion && (
@@ -101,10 +103,10 @@ export function BillSlip({ tid, bill, absent, people: everyone, uid, tableName, 
   const run = useAction();
   const shares = billShares(bill, everyone.map((p) => p.id));
   const people = everyone.filter((p) => (!p.gone && !absent[p.id]) || involved(bill, p.id));
-  const payer = people.find((p) => p.id === bill.payerId);
+  const payer = bill.payerId === POOL ? '公費支付' : `${everyone.find((p) => p.id === bill.payerId).name}先付`;
   return (
     <section className="slip order">
-      <header className="slip-head"><h2>{bill.name}</h2><span>{payer.name}先付</span></header>
+      <header className="slip-head"><h2>{bill.name}</h2><span>{payer}</span></header>
       <div className="scroll">
         <table className="matrix">
           <thead><tr><th>品名</th><th>金額</th>{people.map((p) => <th key={p.id} title={p.name}><abbr title={p.name}>{shortName(p.name)}</abbr></th>)}</tr></thead>
@@ -152,7 +154,7 @@ async function saveImage(bill, people, shares, payer, tableName) {
   c.fillStyle = '#C8202F'; c.fillRect(0, 0, W, 16);
   c.fillStyle = '#1F2A44';
   font(42, 'Huninn'); put(bill.name, 40, 84, 'left', 640);
-  font(22); put(`${tableName}　${payer.name}先付`, 40, 124, 'left', 640);
+  font(22); put(`${tableName}　${payer}`, 40, 124, 'left', 640);
   line(148);
   let y = 190;
   for (const [name, amount, who] of rows) {
@@ -165,8 +167,17 @@ async function saveImage(bill, people, shares, payer, tableName) {
   y += 88;
   c.fillStyle = '#1F2A44'; font(25);
   for (const p of people) { put(p.name, 40, y); put(`${money(shares[p.id])} 元`, W - 40, y, 'right'); y += 48; }
+  const name = `${bill.name.replace(/[\\/:*?"<>|]/g, '_')}.png`;
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+  // 手機直接叫出分享選單，可選 LINE；電腦則下載。
+  const file = new File([blob], name, { type: 'image/png' });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    await navigator.share({ files: [file] }).catch((e) => { if (e.name !== 'AbortError') throw e; });
+    return;
+  }
   const link = document.createElement('a');
-  link.href = canvas.toDataURL('image/png');
-  link.download = `${bill.name.replace(/[\\/:*?"<>|]/g, '_')}.png`;
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
   link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }

@@ -51,7 +51,7 @@ export const peopleOf = (table) => Object.entries(table.people)
 
 /* ---------- 角色與一人桌 ---------- */
 
-const profileFields = ({ name, look, color, photo, diet, pay = '' }) => ({ name, look, color, photo, diet, pay });
+const profileFields = ({ name, look, color, photo, diet, pay = '', birthday = '' }) => ({ name, look, color, photo, diet, pay, birthday });
 const seat = (profile, slot) => ({ ...profileFields(profile), guest: !slot, slot, joinedAt: Date.now() });
 
 /** 每人最多 5 個世界：一人桌加 4 桌。位子編號 1 到 4，由安全規則確認沒有超過。 */
@@ -137,7 +137,7 @@ export function renameTable(tid, name) {
 }
 
 export async function deleteTable({ id: tid, hostId, people }) {
-  const snaps = await Promise.all(['meets', 'bills', 'transfers'].map((name) => getDocs(list('tables', tid, name))));
+  const snaps = await Promise.all(['meets', 'bills', 'transfers', 'pool'].map((name) => getDocs(list('tables', tid, name))));
   const refs = snaps.flatMap((snap) => snap.docs.map((d) => d.ref));
   for (let i = 0; i < refs.length; i += 400) {
     const batch = writeBatch(db);
@@ -151,20 +151,43 @@ export async function deleteTable({ id: tid, hostId, people }) {
   await last.commit();
 }
 
+/** 在所有桌同時亮燈，讓朋友知道我到幾點前都有空；0 代表關掉。 */
+export function setFreeUntil(uid, until, tableIds) {
+  const batch = writeBatch(db);
+  tableIds.forEach((tid) => batch.update(at('tables', tid), { [`people.${uid}.freeUntil`]: until }));
+  return batch.commit();
+}
+
+/** 公費進出：交錢是正數，退錢是負數。 */
+export const addPool = (tid, uid, who, amount) => addDoc(list('tables', tid, 'pool'), { who, amount, by: uid, createdAt: Date.now() });
+export const removePool = (tid, id) => deleteDoc(at('tables', tid, 'pool', id));
+
 /* ---------- 聚會 ---------- */
 
-export async function createMeet(tid, uid, name) {
+export async function createMeet(tid, uid, name, chores = []) {
+  const now = Date.now();
   const ref = await addDoc(list('tables', tid, 'meets'), {
     name, by: uid, createdAt: Date.now(), slots: {}, slotId: '', free: {}, places: {}, placeId: '',
-    votes: {}, arrivals: {}, orders: {}, chores: {}, absent: {},
+    votes: {}, arrivals: {}, orders: {}, absent: {}, ratings: {}, games: {}, card: null, deadline: 0, note: '',
+    chores: Object.fromEntries(chores.map((text, i) => [newId(), { text, who: '', done: false, createdAt: now + i }])),
   });
   return ref.id;
+}
+
+/** 用同樣的名稱、分工和店家再約一次；時間、投票和帳單都重新開始。 */
+export async function repeatMeet(tid, uid, meet) {
+  const chores = Object.values(meet.chores).sort((a, b) => a.createdAt - b.createdAt).slice(0, 10).map((c) => c.text);
+  const mid = await createMeet(tid, uid, meet.name, chores);
+  const place = meet.places[meet.placeId]?.name;
+  if (place) await meetActions(tid, mid, uid).addPlace(place);
+  return mid;
 }
 
 /** 某一場聚會的所有動作，已綁定桌、聚會與目前使用者。 */
 export function meetActions(tid, mid, uid) {
   const patch = (data) => updateDoc(at('tables', tid, 'meets', mid), data);
   return {
+    setNote: (note) => patch({ note }),
     rename: (name) => patch({ name }),
     removeSlot: (id) => patch({ [`slots.${id}`]: deleteField() }),
     removePlace: (id) => patch({ [`places.${id}`]: deleteField() }),
@@ -179,6 +202,12 @@ export function meetActions(tid, mid, uid) {
     order: (text) => patch({ [`orders.${uid}`]: text }),
     addChore: (text, who) => patch({ [`chores.${newId()}`]: { text, who, done: false, createdAt: Date.now() } }),
     setChore: (id, done) => patch({ [`chores.${id}.done`]: done }),
+    claimChore: (id) => patch({ [`chores.${id}.who`]: uid }),
+    setDeadline: (ms) => patch({ deadline: ms }),
+    drawCard: (card) => patch({ card }),
+    addGame: (name, scores) => patch({ [`games.${newId()}`]: { name, scores, createdAt: Date.now() } }),
+    removeGame: (id) => patch({ [`games.${id}`]: deleteField() }),
+    rate: (stars, text) => patch({ [`ratings.${uid}`]: { stars, text } }),
     removeChore: (id) => patch({ [`chores.${id}`]: deleteField() }),
     /** 標記沒來時，同時把他從這場聚會的帳單扣掉。 */
     setAbsent: (id, absent, bills) => {

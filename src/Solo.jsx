@@ -3,6 +3,7 @@ import { Avatar } from './art.jsx';
 import { logout } from './auth.js';
 import { BindEmail, CharacterForm } from './Character.jsx';
 import { PayoutEditor } from './Payout.jsx';
+import { Counter, Say } from './scenes.jsx';
 import { mapUrl } from './logic.js';
 import { addSpend, addWish, removeOwn, saveProfile, useList, useMyTables } from './store.js';
 import { AddLine, Slip, dateText, money, useAction } from './ui.jsx';
@@ -34,6 +35,7 @@ export default function Solo({ user, uid, profile }) {
     <main className="page solo-space">
       <nav className="back"><a href="#/">回大廳</a></nav>
       <div className="noren" aria-hidden="true"><i>一</i><i>人</i><i>桌</i></div>
+      <Counter />
       <header className="who">
         <Avatar person={profile} size={84} label={false} />
         <div><h1>{profile.name}的一人桌</h1><p>{profile.diet || '沒有忌口'}</p></div>
@@ -52,7 +54,7 @@ export default function Solo({ user, uid, profile }) {
           <button className="btn">記下來</button>
           {error && <p className="error" role="alert">{error}</p>}
         </form>
-        {!spends.length && <p className="muted">還沒有紀錄。這裡只記你自己的花費，跟朋友的帳在各桌裡。</p>}
+        {!spends.length && <Say look="beer">還沒有紀錄。這裡只記你自己的花費，跟朋友的帳在各桌裡。</Say>}
         <ul className="lines">
           {[...spends].reverse().map((s) => (
             <li key={s.id}><span className="grow">{s.name}<small>{dateText(s.createdAt)}</small></span><b className="num">{money(s.amount)}</b>
@@ -62,7 +64,7 @@ export default function Solo({ user, uid, profile }) {
       </Slip>
       <Slip title="口袋名單" note={wishes.length ? `${wishes.length} 家` : ''} tone="yellow">
         <AddLine label="想吃的店" button="放進口袋" empty="請輸入店名" maxLength={60} onAdd={(v) => run(() => addWish(uid, v))} />
-        {!wishes.length && <p className="muted">先存起來，之後在任何一桌都能直接提名。</p>}
+        {!wishes.length && <Say look="clam">先存起來，之後在任何一桌都能直接提名。</Say>}
         <ul className="lines">
           {wishes.map((w) => (
             <li key={w.id}><span className="grow">{w.name}</span><a className="link" href={mapUrl(w.name)} target="_blank" rel="noreferrer">看地圖</a>

@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Avatar, Lantern, RoundTable } from './art.jsx';
-import { MAX_TABLES, createTable, peopleOf, useList, useMyTables } from './store.js';
-import { AddLine, dateText, money, useAction } from './ui.jsx';
+import { Bulbs, Kitchen } from './scenes.jsx';
+import { countdown } from './logic.js';
+import { MAX_TABLES, createTable, peopleOf, setFreeUntil, useList, useMyTables } from './store.js';
+import { AddLine, dateText, money, useAction, useNow } from './ui.jsx';
+
+const MENU = ['三杯雞', '蛤蜊湯', '炒水蓮', '椒鹽蝦', '蔥爆牛', '炸豆腐', '鳳梨蝦球', '宮保雞丁'];
 
 /** 讀這一桌還沒還的轉帳，算出我的淨額，並回報給大廳加總。 */
 function TableCard({ table, uid, index, onOwe }) {
   const transfers = useList(`tables/${table.id}/transfers`);
   const meets = useList(`tables/${table.id}/meets`);
-  const now = Date.now();
+  const now = useNow();
   const next = (meets || []).filter((m) => m.slotId && m.slots[m.slotId] > now).sort((a, b) => a.slots[a.slotId] - b.slots[b.slotId])[0];
+  const around = peopleOf(table).filter((p) => !p.gone && p.id !== uid && p.freeUntil > now);
   const mine = (transfers || []).filter((t) => !t.paid);
   const owe = mine.filter((t) => t.from === uid).reduce((sum, t) => sum + t.amount, 0);
   const due = mine.filter((t) => t.to === uid).reduce((sum, t) => sum + t.amount, 0);
@@ -17,7 +22,8 @@ function TableCard({ table, uid, index, onOwe }) {
   return (
     <a className="table-card" href={`#/t/${table.id}`} style={{ '--n': index }}>
       <RoundTable people={people}><strong>{table.name}</strong><small>{people.length} 人</small></RoundTable>
-      {next && <span className="tag next">{dateText(next.slots[next.slotId])} {next.name}</span>}
+      {next && <span className="tag next"><b>{countdown(next.slots[next.slotId], now)}</b>{next.name}<small>{dateText(next.slots[next.slotId])}</small></span>}
+      {around.length > 0 && <span className="tag free">{around.map((p) => p.name).join('、')}有空</span>}
       {owe > 0 && <span className="tag owe">要付 {money(owe)} 元</span>}
       {!owe && due > 0 && <span className="tag due">可收 {money(due)} 元</span>}
       {!owe && !due && <span className="tag">沒有欠款</span>}
@@ -32,6 +38,10 @@ export default function Lobby({ uid, profile }) {
   const [opening, setOpening] = useState(false);
   const report = (id, value) => setSums((old) => ({ ...old, [id]: value }));
   const total = (key) => (tables || []).reduce((sum, t) => sum + (sums[t.id]?.[key] || 0), 0);
+  const now = useNow();
+  const freeUntil = Math.max(0, ...(tables || []).map((t) => t.people[uid].freeUntil || 0));
+  const amFree = freeUntil > now;
+  const toggleFree = () => run(() => setFreeUntil(uid, amFree ? 0 : Date.now() + 3 * 3600000, tables.map((t) => t.id)), amFree ? '已關掉' : '朋友看得到你有空了，3 小時後自動關掉');
   const free = tables ? Math.max(0, MAX_TABLES - tables.length) : 0;
   const create = (name) => run(async () => { location.hash = `#/t/${await createTable(uid, profile, name)}`; });
 
@@ -40,6 +50,8 @@ export default function Lobby({ uid, profile }) {
       <header className="shop">
         <div className="awning" aria-hidden="true" />
         <div className="wall">
+          <Bulbs />
+          <ul className="menu-wall" aria-hidden="true">{MENU.map((m) => <li key={m}>{m}</li>)}</ul>
           <div className="lanterns"><Lantern text="熱" /><Lantern text="炒" /></div>
           <h1 className="sign">開桌</h1>
           <a className="me" href="#/me"><Avatar person={profile} size={58} label={false} /><span>{profile.name}</span></a>
@@ -49,8 +61,10 @@ export default function Lobby({ uid, profile }) {
             <span className="strip plain">要付 {money(total('owe'))}</span>
             <span className="strip plain">可收 {money(total('due'))}</span>
           </div>
+          {tables?.length > 0 && <button className="free-switch" aria-pressed={amFree} onClick={toggleFree}><i />{amFree ? `有空到 ${new Date(freeUntil).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })}，按一下關掉` : '我現在有空'}</button>}
           {tables && <p className="count">你的世界 {tables.length + 1}/{MAX_TABLES + 1}{!free && '，離開或收掉一桌才能再開'}</p>}
         </div>
+        <Kitchen />
       </header>
       <div className="floor">
         {opening && free > 0 && (
@@ -67,7 +81,7 @@ export default function Lobby({ uid, profile }) {
           {tables?.map((t, i) => <TableCard key={t.id} table={t} uid={uid} index={i + 1} onOwe={report} />)}
           {Array.from({ length: free }, (_, i) => (
           <button key={i} className="table-card empty" style={{ '--n': 5 - free + i }} onClick={() => { setOpening(true); scrollTo({ top: 0, behavior: 'smooth' }); }}>
-            <span className="round"><span className="top-plate"><span className="plate-text"><b>＋</b><strong>開新桌</strong></span></span></span>
+            <RoundTable people={[]} seats={4}><b>＋</b><strong>開新桌</strong></RoundTable>
             {tables.length === 0 && i === 0 && <span className="tag">揪朋友從這裡開始</span>}
           </button>
           ))}
