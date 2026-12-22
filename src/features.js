@@ -8,7 +8,7 @@ export const GROUPS = [
     { id: 'wheel', name: '命運轉盤', about: '票數一樣就用轉的', tab: 'plan', spot: 'wheel' },
     { id: 'chores', name: '分工', about: '誰訂位、誰帶東西', tab: 'day', spot: 'chores', can: true },
   ] },
-  { id: 'during', name: '聚會當天', look: 'beer', intro: '現場好用，冷場也有救。', items: [
+  { id: 'during', name: '當天', look: 'beer', intro: '現場好用，冷場也有救。', items: [
     { id: 'arrivals', name: '到場打卡', about: '算出誰遲到幾分鐘', tab: 'day', spot: 'arrivals', can: true },
     { id: 'orders', name: '點餐', about: '大家填，整理成一張單', tab: 'day', spot: 'orders', can: true },
     { id: 'ice', name: '破冰題庫', about: '真心話、大冒險、聊天', tab: 'play', spot: 'ice', can: true },

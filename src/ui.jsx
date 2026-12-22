@@ -1,13 +1,18 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { errorText } from './auth.js';
 import { HOW } from './features.js';
 
 export const Toast = createContext(() => {});
 
-/** 執行寫入；失敗時顯示原因。回傳是否成功。 */
+/**
+ * 執行寫入；失敗時顯示原因。回傳是否成功。
+ * run.once 給「新增一筆」用：上一次還沒送完就不再送，連點也不會記兩筆；run.busy 表示正在送。
+ */
 export function useAction() {
   const toast = useContext(Toast);
-  return async (work, done) => {
+  const lock = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const run = async (work, done) => {
     try {
       await work();
       if (done) toast(done);
@@ -18,6 +23,14 @@ export function useAction() {
       return false;
     }
   };
+  run.once = async (work, done) => {
+    if (lock.current) return false;
+    lock.current = true;
+    setBusy(true);
+    try { return await run(work, done); } finally { lock.current = false; setBusy(false); }
+  };
+  run.busy = busy;
+  return run;
 }
 
 /** 每 20 秒更新一次的現在時間，倒數和截止才會自動變化。 */
@@ -47,37 +60,45 @@ export const Check = ({ checked, onChange, children, disabled }) => (
   </label>
 );
 
-/** 一欄輸入加一顆按鈕；空白時顯示提示。 */
+/** 一欄輸入加一顆按鈕；空白時顯示提示。onAdd 回傳文字代表有問題，直接顯示出來。 */
 export function AddLine({ label, button, empty, type = 'text', maxLength, placeholder, list, onAdd, children }) {
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
+    if (busy) return;
     if (!value.trim()) return setError(empty);
     setError('');
-    if (await onAdd(value.trim())) setValue('');
+    setBusy(true);
+    const result = await onAdd(value.trim());
+    setBusy(false);
+    if (typeof result === 'string') setError(result);
+    else if (result) setValue('');
   };
   return (
     <form className="add" onSubmit={submit} noValidate>
       <label>{label}
-        <input type={type} value={value} maxLength={maxLength} placeholder={placeholder} list={list} onChange={(e) => setValue(e.target.value)} />
+        <input type={type} value={value} maxLength={maxLength} placeholder={placeholder} list={list} onChange={(e) => { setValue(e.target.value); setError(''); }} />
       </label>
       {children}
-      <button className="btn">{button}</button>
+      <button className="btn" disabled={busy}>{button}</button>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
   );
 }
 
-export const Loading = () => <p className="loading">上菜中…</p>;
+/** 等太久就說明可能的原因，不讓人一直空等。 */
+export function Loading() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 12000); return () => clearTimeout(t); }, []);
+  return <div className="loading"><p>上菜中…</p>{slow && <><p>比平常久，請確認網路有連上。</p><button className="btn" onClick={() => location.reload()}>重新整理</button></>}</div>;
+}
 export const money = (n) => n.toLocaleString('zh-TW');
 export const dateText = (ms) => new Intl.DateTimeFormat('zh-TW', {
   month: 'numeric', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Taipei',
 }).format(ms);
-/** 改名：用瀏覽器內建的輸入框，空白或取消就不改。 */
-export const askName = (label, current, max) => {
-  const next = prompt(label, current)?.trim().slice(0, max);
-  return next && next !== current ? next : '';
-};
+/** 金額欄位：全形數字、逗號、空格、「元」都自動整理掉，小數點留著才能提醒。 */
+export const tidy = (text) => text.normalize('NFKC').replace(/[\s,$元]/g, '');
 /** 單字代稱：中文取最後一字，其他取前兩個字。 */
 export const shortName = (name) => (/\p{Script=Han}$/u.test(name) ? [...name].at(-1) : [...name].slice(0, 2).join(''));

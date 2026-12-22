@@ -301,3 +301,61 @@ export function badges({ meets, bills, transfers }, ids, now = Date.now()) {
     { id: 'gamer', name: '桌遊王', how: '計分板贏最多局', who: best(tally(games, winners)) },
   ];
 }
+
+/** 這場聚會裡，「我」現在該做的一件事。沒有 tab 代表不用動作；settle 代表去結帳。 */
+export function nextStep(meet, { uid, voters, canManage, bills, arrivalsOn = true, now = Date.now() }) {
+  const closed = voteClosed(meet, now);
+  const slots = Object.keys(meet.slots);
+  const places = Object.keys(meet.places);
+  const time = { tab: 'plan', spot: 'time' };
+  const place = { tab: 'plan', spot: 'place' };
+  if (!meet.slotId) {
+    if (!slots.length) return canManage ? { text: '先加幾個時段，讓大家選', ...time } : { text: '等發起人列出時段，就可以勾了' };
+    if (!closed && !meet.free[uid]?.some((id) => id in meet.slots)) return { text: '勾你有空的時段', ...time };
+  }
+  const at = meet.slotId ? meetTime(meet) : Infinity;
+  if (!meet.placeId && !closed && now < at) {
+    if (!places.length) return { text: '提名一家想去的店', ...place };
+    if (!meet.votes[uid]) return { text: '投票選一家店', ...place };
+  }
+  if (!meet.slotId) {
+    if (!canManage) return { text: '你都回覆了，等發起人決定' };
+    const left = waitingFor(meet, voters).length;
+    return { text: left ? `還有 ${left} 人沒回覆，等一下或先選定時間` : '大家都回覆了，選定時間吧', ...time };
+  }
+  if (!meet.placeId && now < at) return canManage ? { text: '選定要去哪一家', ...place } : { text: '你都回覆了，等發起人選店' };
+  if (now < at - 3 * 3600000) return { text: '時間和地點都定了，當天再打開就好' };
+  if (arrivalsOn && now < at + 12 * 3600000 && !meet.arrivals[uid] && !meet.absent[uid] && !bills.length) return { text: '到了就按「我到了」', tab: 'day', spot: 'arrivals' };
+  if (!bills.length) return now < at ? { text: '等一下見' } : { text: '吃完了，記一筆帳', tab: 'bills' };
+  return { text: '帳記好了，看誰要付多少', settle: true };
+}
+
+/** 群組大廳的功能選單先打開哪一類：有帳先看錢，當天看當天，其他看聚會前。 */
+export function stageOf(meet, { hasDebt, now = Date.now() }) {
+  if (hasDebt) return 'money';
+  if (!meet?.slotId) return 'before';
+  const at = meetTime(meet);
+  if (now < at - 3 * 3600000) return 'before';
+  return now < at + 12 * 3600000 ? 'during' : 'after';
+}
+
+/** 時段防呆。error：不能加；warn：可以加，但要先問一次。 */
+export function checkSlot(ms, taken, now = Date.now()) {
+  if (!Number.isFinite(ms)) return { error: '日期或時間不完整，請重新選' };
+  if (taken.includes(ms)) return { error: '這個時段已經有了' };
+  if (ms < now) return { warn: '這個時間已經過去了。如果是要補記之前的聚會，可以繼續。' };
+  if (ms > now + 366 * 86400000) return { warn: '這是一年以後的日期，確認一下年份有沒有選錯。' };
+  return {};
+}
+const plain = (text) => text.normalize('NFKC').replace(/\s/g, '').toLowerCase();
+/** 忽略空格、大小寫和全形半形，看是不是同一個名字。 */
+export const sameName = (a, b) => plain(a) === plain(b);
+
+/** 帳單送出前覺得怪怪的地方；沒有就回傳空字串。 */
+export function doubtBill(bill, others) {
+  const total = billTotal(bill);
+  const heads = new Set(bill.items.flatMap((it) => it.eaters)).size;
+  if (others.some((b) => sameName(b.name, bill.name) && billTotal(b) === total)) return '這次聚會已經有一張名稱和金額都一樣的帳單，可能重複記了。';
+  if (total / heads > 5000) return `平均一個人要付 ${Math.round(total / heads).toLocaleString('zh-TW')} 元，確認一下有沒有多打一個 0。`;
+  return '';
+}

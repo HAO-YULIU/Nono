@@ -1,13 +1,19 @@
-import { useState } from 'react';
-import { POOL, balances, groupOrders, poolStatus, billShares, billTotal, itemsTotal, suggestPayer, validateBill } from './logic.js';
+import { useEffect, useState } from 'react';
+import { ask, askDelete } from './ask.jsx';
+import { POOL, balances, groupOrders, poolStatus, billShares, billTotal, doubtBill, itemsTotal, suggestPayer, validateBill } from './logic.js';
 import { addSpend, removeBill, saveBill } from './store.js';
-import { Check, Tick, money, shortName, useAction } from './ui.jsx';
+import { Check, Tick, money, shortName, tidy, useAction } from './ui.jsx';
 
 const toInt = (text) => (/^\d{1,8}$/.test(text) ? Number(text) : NaN);
 
+// 新帳單填到一半跳走時先存在這台裝置，回來可以接著填
+const draftKey = (meetId) => `kaizhuo-bill-${meetId}`;
+export const readDraft = (meetId) => { try { return JSON.parse(localStorage.getItem(draftKey(meetId))); } catch { return null; } };
+const saveDraft = (meetId, value) => { try { if (value) localStorage.setItem(draftKey(meetId), JSON.stringify(value)); else localStorage.removeItem(draftKey(meetId)); } catch { /* 無法儲存就算了 */ } };
+
 const involved = (bill, id) => !!bill && (bill.payerId === id || bill.items.some((it) => it.eaters.includes(id)));
 
-export function BillForm({ tid, meetId, absent, orders, people, bill, bills, transfers, pool, onClose }) {
+export function BillForm({ tid, meetId, absent, orders, people, bill, bills, transfers, pool, siblings, onClose }) {
   const run = useAction();
   const everyone = people.map((p) => p.id);
   // 沒來或已離開的人，只在原本就有他的帳單裡出現
@@ -15,23 +21,29 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
   const listed = people.filter((p) => !away(p) || involved(bill, p.id));
   const ids = listed.filter((p) => !away(p)).map((p) => p.id);
   const suggestion = bill ? null : suggestPayer(balances(bills, transfers.filter((t) => t.paid), everyone), ids);
-  const [name, setName] = useState(bill?.name || '');
-  const [payerId, setPayerId] = useState(bill?.payerId || suggestion?.id || ids[0]);
-  const [items, setItems] = useState(() => (bill?.items || [{ name: '', amount: '', eaters: ids }])
-    .map((it, key) => ({ ...it, amount: String(it.amount), key })));
-  const [service, setService] = useState(String(bill?.service || ''));
-  const [discount, setDiscount] = useState(String(bill?.discount || ''));
+  const [draft] = useState(() => (bill ? null : readDraft(meetId)));
+  const from = bill || draft;
+  const keep = draft && (ids.includes(draft.payerId) || (draft.payerId === POOL && pool.length > 0));
+  const [name, setName] = useState(from?.name || '');
+  const [payerId, setPayerId] = useState(bill?.payerId || (keep && draft.payerId) || suggestion?.id || ids[0]);
+  const [items, setItems] = useState(() => (from?.items || [{ name: '', amount: '', eaters: ids }])
+    .map((it, key) => ({ ...it, eaters: draft ? it.eaters.filter((id) => ids.includes(id)) : it.eaters, amount: String(it.amount), key })));
+  const [service, setService] = useState(String(from?.service || ''));
+  const [discount, setDiscount] = useState(String(from?.discount || ''));
   const [error, setError] = useState('');
 
   const inPool = poolStatus(pool, bills.filter((b) => b.id !== bill?.id), everyone).total;
-  const [split, setSplit] = useState(!bill || (bill.items.length === 1 && bill.items[0].name === bill.name));
+  const [split, setSplit] = useState(draft ? draft.split : !bill || (bill.items.length === 1 && bill.items[0].name === bill.name));
   const ordered = bill ? [] : groupOrders(orders);
-  const fromOrders = () => {
+  const filled = items.filter((it) => it.name || it.amount).length;
+  const fromOrders = async () => {
+    if (!split && filled && !await ask({ title: '要換成大家的點餐嗎？', text: `已經填的 ${filled} 道菜會被換掉。`, yes: '換掉' })) return;
     setSplit(false);
     setItems(ordered.map((o, key) => ({ name: o.text, amount: '', eaters: o.ids.filter((id) => ids.includes(id)), key })));
     if (!name) setName('點餐');
   };
-  const mode = (whole) => {
+  const mode = async (whole) => {
+    if (whole && !split && filled > 1 && !await ask({ title: '要改成整筆均分嗎？', text: `只會留下第一道的金額，其他 ${filled - 1} 道會清掉。`, yes: '改成均分' })) return;
     setSplit(whole);
     if (whole) setItems([{ ...items[0], name: '' }]);
   };
@@ -44,16 +56,29 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
   };
   const subtotal = itemsTotal({ items: clean.items.filter((it) => it.amount > 0) });
   const change = (key, patch) => setItems(items.map((it) => (it.key === key ? { ...it, ...patch } : it)));
+  const now = JSON.stringify([name, payerId, items.map(({ name: n, amount, eaters }) => [n, amount, eaters]), service, discount]);
+  const [start] = useState(now);
+  const touched = bill ? now !== start : !!(name || service || discount || filled);
+  useEffect(() => { if (!bill) saveDraft(meetId, touched && { name, payerId, items, service, discount, split }); }, [now, split]);
+  const close = () => { if (!bill) saveDraft(meetId, null); onClose(); };
+  const giveUp = async () => {
+    if (!touched || await ask({ title: bill ? '不儲存修改嗎？' : '不要這張帳單了嗎？', text: '剛剛填的內容會清掉。', yes: '清掉', no: '繼續填', danger: true })) close();
+  };
   const submit = async (e) => {
     e.preventDefault();
+    if (run.busy) return;
     const problem = validateBill(clean) || (payerId === POOL && billTotal(clean) > inPool ? `公費只剩 ${money(inPool)} 元，不夠付這張帳單` : '');
     setError(problem);
-    if (!problem && await run(() => saveBill(tid, bill?.id, clean), '已送單')) onClose();
+    if (problem) return;
+    const doubt = doubtBill(clean, siblings.filter((b) => b.id !== bill?.id));
+    if (doubt && !await ask({ title: `${clean.name}，共 ${money(billTotal(clean))} 元`, text: doubt, yes: '沒有錯，送單', no: '我再看看' })) return;
+    if (await run.once(() => saveBill(tid, bill?.id, clean), '已送單')) close();
   };
 
   return (
     <form className="slip order stack" onSubmit={submit} onChange={() => setError('')} noValidate>
       <header className="slip-head"><h2>{bill ? '修改帳單' : '新的帳單'}</h2></header>
+      {draft && <p className="hint">這是你上次填到一半的帳單，可以接著填。</p>}
       <label>帳單名稱<input value={name} maxLength={40} placeholder="例如：晚餐" onChange={(e) => setName(e.target.value)} /></label>
       <label>誰先付
         <select value={payerId} onChange={(e) => setPayerId(e.target.value)}>
@@ -74,7 +99,7 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
           <legend>{split ? '誰要分' : `第 ${i + 1} 道`}</legend>
           <div className={split ? '' : 'dish-line'}>
             {!split && <label>品名<input value={it.name} maxLength={40} onChange={(e) => change(it.key, { name: e.target.value })} /></label>}
-            <label className="price">金額<input value={it.amount} inputMode="numeric" onChange={(e) => change(it.key, { amount: e.target.value.trim() })} /></label>
+            <label className="price">金額<input value={it.amount} inputMode="numeric" onChange={(e) => change(it.key, { amount: tidy(e.target.value) })} /></label>
           </div>
           <div className="eaters" role="group" aria-label="誰有吃">
             {listed.map((p) => (
@@ -87,14 +112,16 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
       ))}
       {!split && <button type="button" className="btn" disabled={items.length >= 50}
         onClick={() => setItems([...items, { name: '', amount: '', eaters: ids, key: Math.max(...items.map((x) => x.key)) + 1 }])}>加一道菜</button>}
+      <details className="fold" open={!!(from?.service || from?.discount)}><summary>有服務費或折扣嗎？</summary>
       <div className="dish-line even">
-        <label>服務費<input value={service} inputMode="numeric" placeholder="0" onChange={(e) => setService(e.target.value.trim())} /></label>
-        <label>折扣<input value={discount} inputMode="numeric" placeholder="0" onChange={(e) => setDiscount(e.target.value.trim())} /></label>
+        <label>服務費<input value={service} inputMode="numeric" placeholder="0" onChange={(e) => setService(tidy(e.target.value))} /></label>
+        <label>折扣<input value={discount} inputMode="numeric" placeholder="0" onChange={(e) => setDiscount(tidy(e.target.value))} /></label>
       </div>
       <button type="button" className="link" onClick={() => setService(String(Math.round(subtotal / 10)))}>服務費帶入 10%</button>
-      <p className="sum"><span>合計</span><b>{money(Math.max(0, subtotal + (clean.service || 0) - (clean.discount || 0)))} 元</b></p>
+      </details>
+      <p className="sum"><span>合計<small>{payerId === POOL ? '從公費付' : `${people.find((p) => p.id === payerId)?.name}先付`}，{new Set(items.flatMap((it) => it.eaters)).size} 人分</small></span><b>{money(Math.max(0, subtotal + (clean.service || 0) - (clean.discount || 0)))} 元</b></p>
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="row"><button className="btn primary">送單</button><button type="button" className="btn" onClick={onClose}>取消</button></div>
+      <div className="row"><button className="btn primary" disabled={run.busy}>{run.busy ? '送出中…' : '送單'}</button><button type="button" className="btn" onClick={giveUp}>取消</button></div>
     </form>
   );
 }
@@ -125,8 +152,8 @@ export function BillSlip({ tid, bill, absent, people: everyone, uid, tableName, 
       <div className="row links">
         <button className="link" onClick={onEdit}>修改</button>
         <button className="link" onClick={() => run(() => saveImage(bill, people, shares, payer, tableName))}>存成圖片</button>
-        {shares[uid] > 0 && <button className="link" onClick={() => run(() => addSpend(uid, bill.name, shares[uid]), '已記到你的一人桌')}>記到我的花費</button>}
-        <button className="link" onClick={() => confirm(`確定刪除「${bill.name}」？`) && run(() => removeBill(tid, bill.id), '已刪除')}>刪除</button>
+        {shares[uid] > 0 && <button className="link" disabled={run.busy} onClick={() => run.once(() => addSpend(uid, bill.name, shares[uid]), '已記到你的一人桌')}>記到我的花費</button>}
+        <button className="link" onClick={async () => { if (await askDelete(bill.name, `這張 ${money(billTotal(bill))} 元的帳單會刪掉，大家的錢要重新結算。`)) run(() => removeBill(tid, bill.id), '已刪除'); }}>刪除</button>
       </div>
     </section>
   );

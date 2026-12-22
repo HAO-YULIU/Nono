@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { allocate, balances, billShares, billTotal, groupOrders, lateMinutes, leaders, needsSettling, removeEater, settle, suggestPayer, validateBill, yearReview } from '../src/logic.js';
-import { POOL, badges, budgetResult, monthlyTotals, myBudget, splitTeams, withBudget, billsCsv, birthdayIn, waitingFor, currentMeet, countdown, foodMap, gameRanking, poolStatus, voteClosed } from '../src/logic.js';
+import { POOL, checkSlot, doubtBill, nextStep, sameName, stageOf, badges, budgetResult, monthlyTotals, myBudget, splitTeams, withBudget, billsCsv, birthdayIn, waitingFor, currentMeet, countdown, foodMap, gameRanking, poolStatus, voteClosed } from '../src/logic.js';
 import { DECKS, drawCard } from '../src/decks.js';
 import { clockText, fromInput, phaseOf, taiwan, taiwanMidnight } from '../src/time.js';
 import { makeMethod, mask, summarize } from '../src/pay.js';
@@ -214,4 +214,50 @@ test('徽章：並列都算，資格不到就沒有', () => {
   const got = who({ meets, bills: [food, ktv], transfers: [{ from: '傑', to: '華', amount: 1, paid: true }, { from: '美', to: '明', amount: 1, paid: false }] }, at + 1);
   assert.deepEqual(got, { full: ['明', '華', '美'], host: ['明', '華'], payer: ['華'], ontime: ['明'], clear: ['傑'], critic: [], gamer: ['明', '華'] });
   assert.ok(Object.values(who({ meets: [], bills: [], transfers: [] }, at)).every((x) => x.length === 0));
+});
+
+test('下一步：照進度一件一件提醒', () => {
+  const now = tw(2026, 5, 1, 12);
+  const at = now + 5 * 86400000;
+  const m = { by: '明', slots: {}, slotId: '', free: {}, places: {}, placeId: '', votes: {}, arrivals: {}, absent: {}, deadline: 0 };
+  const go = (meet, uid, extra = {}) => nextStep({ ...m, ...meet }, { uid, voters: [{ id: '明' }, { id: '華' }], canManage: uid === '明', bills: [], now, ...extra }).text;
+  assert.match(go({}, '明'), /先加幾個時段/);
+  assert.match(go({}, '華'), /等發起人/);
+  const s = { slots: { s: at } };
+  assert.match(go(s, '華'), /勾你有空/);
+  assert.match(go({ ...s, free: { 華: ['s'] } }, '華'), /提名/);
+  const p = { ...s, places: { p: { name: '店' } }, free: { 華: ['s'], 明: ['s'] } };
+  assert.match(go(p, '華'), /投票/);
+  assert.match(go({ ...p, votes: { 明: 'p' } }, '明'), /還有 1 人沒回覆/);
+  assert.match(go({ ...p, votes: { 明: 'p', 華: 'p' } }, '明'), /選定時間/);
+  const done = { ...p, slotId: 's', placeId: 'p' };
+  assert.match(go(done, '華'), /當天再打開/);
+  assert.match(go(done, '華', { now: at - 3600000 }), /我到了/);
+  assert.match(go({ ...done, arrivals: { 華: at } }, '華', { now: at + 3600000 }), /記一筆帳/);
+  assert.match(go(done, '華', { now: at + 3600000, bills: [food] }), /看誰要付/);
+});
+
+test('功能選單照現況先開對的分類', () => {
+  const now = tw(2026, 5, 1, 12);
+  const m = (ms) => ({ slotId: 's', slots: { s: ms } });
+  assert.equal(stageOf(null, { now }), 'before');
+  assert.equal(stageOf(m(now + 86400000), { now }), 'before');
+  assert.equal(stageOf(m(now + 3600000), { now }), 'during');
+  assert.equal(stageOf(m(now - 86400000), { now }), 'after');
+  assert.equal(stageOf(m(now), { now, hasDebt: true }), 'money');
+});
+
+test('防呆：時段、同名、可疑帳單', () => {
+  const now = tw(2026, 5, 1, 12);
+  assert.ok(checkSlot(NaN, [], now).error);
+  assert.ok(checkSlot(now + 1, [now + 1], now).error);
+  assert.match(checkSlot(now - 1, [], now).warn, /已經過去/);
+  assert.match(checkSlot(now + 400 * 86400000, [], now).warn, /年份/);
+  assert.deepEqual(checkSlot(now + 86400000, [], now), {});
+  assert.ok(sameName('ＫＴＶ 好樂迪', 'ktv好樂迪'));
+  assert.ok(!sameName('小明', '小華'));
+  const bill = (name, amount) => ({ name, items: [{ name, amount, eaters: ['明', '華'] }], service: 0, discount: 0 });
+  assert.equal(doubtBill(bill('晚餐', 800), [bill('午餐', 800)]), '');
+  assert.match(doubtBill(bill('晚餐', 800), [bill('晚餐', 800)]), /重複/);
+  assert.match(doubtBill(bill('晚餐', 80000), []), /多打一個 0/);
 });

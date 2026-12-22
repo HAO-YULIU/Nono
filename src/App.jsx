@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Component, useCallback, useEffect, useRef, useState } from 'react';
+import { Asker } from './ask.jsx';
 import { watchUser } from './auth.js';
 import { Entrance } from './Character.jsx';
 import { Guide, seenGuide } from './Guide.jsx';
@@ -12,8 +13,32 @@ import { Loading, Toast, useNow } from './ui.jsx';
 
 const readRoute = () => {
   const [, page = '', tid = '', view = '', mid = '', tab = '', spot = ''] = location.hash.split('/');
-  return { page, tid, view, mid: view === 'm' ? mid : '', tab, spot };
+  // 從聊天室貼來的連結，後面常黏到標點或中文
+  const id = (text) => text.match(/^[\w-]*/)[0];
+  return { page: id(page), tid: id(tid), view: id(view), mid: id(view) === 'm' ? id(mid) : '', tab: id(tab), spot: id(spot) };
 };
+
+/** 萬一畫面出錯，給一個回得去的按鈕，不要整頁空白。 */
+class Safe extends Component {
+  state = { broken: false };
+  static getDerivedStateFromError() { return { broken: true }; }
+  componentDidCatch(error) { console.error(error); }
+  render() {
+    if (!this.state.broken) return this.props.children;
+    return <main className="page"><section className="slip"><h2>這個畫面出了點問題</h2><p>已經存好的資料都還在，回大廳再試一次就好。</p><button className="btn primary" onClick={() => { location.hash = '#/'; location.reload(); }}>回大廳</button></section></main>;
+  }
+}
+
+function Offline() {
+  const [off, setOff] = useState(!navigator.onLine);
+  useEffect(() => {
+    const check = () => setOff(!navigator.onLine);
+    addEventListener('online', check);
+    addEventListener('offline', check);
+    return () => { removeEventListener('online', check); removeEventListener('offline', check); };
+  }, []);
+  return off && <p className="offline" role="status">目前沒有網路。先不要關掉網頁，連上後會再送出。</p>;
+}
 
 export default function App() {
   const [user, setUser] = useState();
@@ -51,7 +76,9 @@ export default function App() {
   else if (user && profile) screen = <Inside key={user.uid} user={user} uid={user.uid} profile={profile} route={route} />;
   return (
     <Toast.Provider value={toast}>
-      {screen}
+      <Offline />
+      <Safe>{screen}</Safe>
+      <Asker />
       <div className="toast" role="status" data-show={!!message}>{message}</div>
     </Toast.Provider>
   );

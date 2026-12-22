@@ -212,6 +212,7 @@ export function meetActions(tid, mid, uid) {
     pickPlace: (placeId) => patch({ placeId }),
     arrive: (ms) => patch({ [`arrivals.${uid}`]: ms }),
     undoArrive: () => patch({ [`arrivals.${uid}`]: deleteField() }),
+    cancelOrder: () => patch({ [`orders.${uid}`]: deleteField() }),
     order: (text) => patch({ [`orders.${uid}`]: text }),
     addChore: (text, who) => patch({ [`chores.${newId()}`]: { text, who, done: false, createdAt: Date.now() } }),
     setChore: (id, done) => patch({ [`chores.${id}.done`]: done }),

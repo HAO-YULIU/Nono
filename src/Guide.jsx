@@ -46,7 +46,7 @@ export function Guide({ invited, done }) {
         {group && (
           <>
             <header className="guide-head"><svg viewBox="0 0 64 64" aria-hidden="true" stroke="#1F2A44" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><Figure look={group.look} /></svg>
-              <div><h2 ref={title} tabIndex="-1">{group.name}</h2><p>{group.intro}</p></div></header>
+              <div><h2 ref={title} tabIndex="-1">{group.name === '當天' ? '聚會當天' : group.name}</h2><p>{group.intro}</p></div></header>
             <ul className="guide-list">{group.items.map((f) => <li key={f.id}><span className="disc"><Icon name={f.id} /></span><span><b>{f.name}</b>{f.about}</span></li>)}</ul>
           </>
         )}

@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { askDelete, tell } from './ask.jsx';
 import { Avatar } from './art.jsx';
 import { DECKS, drawCard } from './decks.js';
 import { gameRanking, splitTeams } from './logic.js';
 import { Say } from './scenes.jsx';
-import { Check, Slip, Stars, money, useNow } from './ui.jsx';
+import { Check, Slip, Stars, money, tidy, useNow } from './ui.jsx';
 
 export function Icebreaker({ meet, people, uid, act, run }) {
   const card = meet.card?.kind in DECKS ? meet.card : null;
@@ -31,7 +32,7 @@ export function Draw({ meet, people, uid, act, run }) {
   const most = Math.max(2, Math.min(6, Math.floor(names.length / 2) || 2));
   const teams = Math.min(count, most);
   const draw = () => {
-    if (names.length < 2) return alert('至少要兩個人才能抽。');
+    if (names.length < 2) return tell('至少要兩個人才能抽', '打開「誰參加」，多勾一個人。');
     const text = mode === 'one'
       ? `${names[Math.floor(Math.random() * names.length)]}${task.trim() ? `：${task.trim()}` : ''}`
       : splitTeams(names, teams).map((t, i) => `第 ${i + 1} 組：${t.join('、')}`).join('\n');
@@ -65,7 +66,7 @@ export function Games({ meet, people, act, run }) {
     if (filled.some((p) => !/^-?\d{1,6}$/.test(scores[p.id]))) return setError('分數請填整數');
     setError('');
     const result = Object.fromEntries(filled.map((p) => [p.id, Number(scores[p.id])]));
-    if (await run(() => act.addGame(name.trim() || `第 ${games.length + 1} 局`, result), '記好了')) { setName(''); setScores({}); }
+    if (await run.once(() => act.addGame(name.trim() || `第 ${games.length + 1} 局`, result), '記好了')) { setName(''); setScores({}); }
   };
   return (
     <Slip id="games" title="桌遊計分板" note={games.length ? `${games.length} 局` : ''} tone="yellow">
@@ -81,17 +82,17 @@ export function Games({ meet, people, act, run }) {
         <div className="scores">
           {players.map((p) => (
             <label key={p.id}><Avatar person={p} size={34} label={false} />{p.name}
-              <input aria-label={`${p.name}的分數`} value={scores[p.id] || ''} onChange={(e) => { setScores({ ...scores, [p.id]: e.target.value.trim() }); setError(''); }} /></label>
+              <input aria-label={`${p.name}的分數`} value={scores[p.id] || ''} onChange={(e) => { setScores({ ...scores, [p.id]: tidy(e.target.value) }); setError(''); }} /></label>
           ))}
         </div>
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn">記下這一局</button>
+        <button className="btn" disabled={run.busy}>記下這一局</button>
       </form>
       {games.length > 0 && (
         <details><summary>每局紀錄</summary>
           <ul className="lines">{games.map((g) => (
             <li key={g.id}><span className="grow">{g.name}<small>{Object.entries(g.scores).map(([id, n]) => `${person(id).name} ${n}`).join('、')}</small></span>
-              <button className="link" aria-label={`刪除 ${g.name}`} onClick={() => run(() => act.removeGame(g.id))}>刪除</button></li>
+              <button className="link" aria-label={`刪除 ${g.name}`} onClick={async () => { if (await askDelete(g.name, '這一局的分數會從排名扣掉。')) run(() => act.removeGame(g.id)); }}>刪除</button></li>
           ))}</ul>
         </details>
       )}

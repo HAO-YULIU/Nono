@@ -1,7 +1,8 @@
 import { useContext, useState } from 'react';
+import { tell } from './ask.jsx';
 import { Avatar } from './art.jsx';
 import { FEATURES, GROUPS, isOn } from './features.js';
-import { countdown, currentMeet, meetTime, needsSettling, poolStatus } from './logic.js';
+import { countdown, currentMeet, meetTime, needsSettling, nextStep, poolStatus, stageOf } from './logic.js';
 import { Menu } from './Menu.jsx';
 import { setFeature, setTableTheme } from './store.js';
 import { Scene, ThemePicker } from './themes.jsx';
@@ -38,12 +39,17 @@ function Now({ table, uid, people, meets, bills, transfers, meet, now }) {
   const stale = needsSettling(bills, transfers, people.map((p) => p.id));
   const to = `#/t/${table.id}`;
   if (!meets.length) return null;
+  const step = meet && nextStep(meet, {
+    uid, now, voters: people.filter((p) => !p.guest && !p.gone), canManage: meet.by === uid || table.hostId === uid,
+    bills: bills.filter((b) => b.meetId === meet.id), arrivalsOn: isOn(table, 'arrivals'),
+  });
   return (
     <section className="now">
       {meet && (
-        <a className="now-meet" href={`${to}/m/${meet.id}`}>
+        <a className="now-meet" href={`${to}/m/${meet.id}${step.tab ? `/${step.tab}/${step.spot || ''}` : ''}`}>
           <span className="grow"><small>{meet.slotId && meetTime(meet) > now ? countdown(meetTime(meet), now) : meet.slotId ? '最近一次聚會' : '還在約時間'}</small><strong>{meet.name}</strong>
-            <span>{meet.slotId ? dateText(meetTime(meet)) : '去勾你有空的時段'}{meet.placeId && meet.places[meet.placeId] && `，${meet.places[meet.placeId].name}`}</span></span>
+            {meet.slotId && <span>{dateText(meetTime(meet))}{meet.places[meet.placeId] && `，${meet.places[meet.placeId].name}`}</span>}
+            {!step.settle && <span className="todo">{step.text}</span>}</span>
           <i aria-hidden="true">›</i>
         </a>
       )}
@@ -59,7 +65,7 @@ function Now({ table, uid, people, meets, bills, transfers, meet, now }) {
 
 /** 群組大廳：場景、朋友、現況，以及所有功能的選單。 */
 export function Hall({ inviting, onInvite, decorating, onDecorate, notices, ...props }) {
-  const { table, people, meets, uid } = props;
+  const { table, people, meets, bills, transfers, uid } = props;
   const toast = useContext(Toast);
   const now = useNow();
   const here = people.filter((p) => !p.gone);
@@ -78,6 +84,7 @@ export function Hall({ inviting, onInvite, decorating, onDecorate, notices, ...p
       {notices}
       <Now {...props} meet={meet} now={now} />
       <Menu groups={GROUPS.map((g) => ({ ...g, items: g.items.filter((f) => isOn(table, f.id)) }))} link={link}
+        start={stageOf(meet, { now, hasDebt: transfers.some((t) => !t.paid) || needsSettling(bills, transfers, people.map((p) => p.id)) })}
         onPick={(f) => { if (!meet && !f.view) toast(`先發起一次聚會，就能用「${f.name}」`); }} />
       <div className="row links middle">
         <a className="link" href="#/help">怎麼用</a>
@@ -93,7 +100,7 @@ function Decorate({ table, people, bills, pool, run }) {
   const [part, setPart] = useState('theme');
   const toggle = (id, on) => {
     const { left } = poolStatus(pool, bills, people.map((p) => p.id));
-    if (id === 'pool' && !on && Object.values(left).some((n) => n !== 0)) return alert('公費還有錢沒退或沒補，先處理完才能關掉。');
+    if (id === 'pool' && !on && Object.values(left).some((n) => n !== 0)) return tell('公費還不能關掉', '裡面還有錢沒退或沒補，先到「公費」處理完。');
     run(() => setFeature(table.id, id, on));
   };
   return (

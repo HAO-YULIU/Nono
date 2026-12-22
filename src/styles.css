@@ -301,3 +301,13 @@ body.night { background: #1b2747; } .solo-space .who { background: none; border:
 @media (max-width: 350px) { .plaques .disc { width: 30px; height: 30px; } .plaques a { gap: 7px; padding: 8px 6px; } }
 .plaques li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (min-width: 800px) { .plaques, .plaques:is(ul) { grid-template-columns: repeat(3, 1fr); } .plaques li:last-child:nth-child(odd) { grid-column: auto; } }
+
+/* 確認視窗與提醒 */
+.ask { width: min(92vw, 400px); margin: auto; padding: 22px 20px; border: 0; border-radius: 16px; background: #fbfcfa; color: #1f2a44; box-shadow: 0 16px 50px rgb(0 0 0 / .4); } .ask::backdrop { background: rgb(15 20 36 / .6); } .ask h2 { font-size: 22px; overflow-wrap: anywhere; } .ask .row { display: flex; flex-wrap: nowrap; gap: 10px; } .ask .row .btn { flex: 1; min-height: 50px; } .ask textarea { width: 100%; }
+.offline { position: sticky; top: 0; z-index: 8; padding: 10px 16px; background: #ffd75e; color: #1f2a44; text-align: center; font-weight: 700; }
+.loading { display: grid; justify-items: center; gap: 14px; } .btn:disabled { opacity: .55; cursor: default; }
+
+/* 一次只看一件事 */
+.stages { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: rgb(31 42 68 / .08); } .stages button { min-height: 44px; padding: 0 2px; border: 0; border-radius: 9px; background: none; color: #1f2a44; font: 16px 'Noto Sans TC', sans-serif; cursor: pointer; } .stages [aria-pressed=true] { background: var(--red); color: #fff; font-weight: 700; } .menu > h2 { font: 20px var(--display); color: inherit; margin: 0; } .menu:has(.stages) { gap: 12px; }
+.info { display: grid; gap: 10px; padding: 14px 18px !important; } .next { display: flex; align-items: center; gap: 12px; } .next p { flex: 1; } .next small { display: block; color: var(--soft); } .next b { font: 20px/1.35 var(--display); } .next .btn { flex: none; } .now .todo { display: block; color: #a91522; font-weight: 700; }
+.settled > summary { font-weight: 400; color: var(--soft); } .settled > summary span { color: var(--ink, #1f2a44); font-weight: 700; } .settled > summary::before { content: '✓'; flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--green); color: #fff; font-size: 14px; } .more > summary span { font-weight: 400; font-size: 14px; color: var(--soft); } .sum small { display: block; font-size: 14px; color: var(--soft); }

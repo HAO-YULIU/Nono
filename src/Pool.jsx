@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { ask, askDelete } from './ask.jsx';
 import { Avatar } from './art.jsx';
 import { POOL, billTotal, foodMap, mapUrl, poolStatus } from './logic.js';
 import { Say } from './scenes.jsx';
 import { addPool, addWish, removePool, useList } from './store.js';
-import { Slip, Stars, dateText, money, useAction } from './ui.jsx';
+import { Slip, Stars, dateText, money, tidy, useAction } from './ui.jsx';
 
 const Jar = ({ full }) => (
   <svg viewBox="0 0 100 110" aria-hidden="true" stroke="#1f2a44" strokeWidth="3" strokeLinejoin="round">
@@ -28,8 +29,9 @@ export function Pool({ table, people, bills, pool, uid, run }) {
     const targets = who === 'all' ? here.map((p) => p.id) : [who];
     if (kind === 'out' && targets.some((id) => left[id] < +amount)) return setError('退的錢不能超過他剩下的公費');
     setError('');
+    if (targets.length > 1 && !await ask({ title: `${kind === 'in' ? '每人交' : '每人退'} ${money(+amount)} 元？`, text: `會幫 ${targets.length} 個人各記一筆，共 ${money(targets.length * amount)} 元。`, yes: '記下來' })) return;
     const signed = kind === 'in' ? +amount : -amount;
-    if (await run(() => Promise.all(targets.map((id) => addPool(table.id, uid, id, signed))), '公費記好了')) setAmount('');
+    if (await run.once(() => Promise.all(targets.map((id) => addPool(table.id, uid, id, signed))), '公費記好了')) setAmount('');
   };
   const log = [
     ...pool.map((e) => ({ ...e, text: `${people.find((p) => p.id === e.who).name}${e.amount > 0 ? '交公費' : '拿回公費'}`, own: e.by === uid || table.hostId === uid })),
@@ -57,16 +59,16 @@ export function Pool({ table, people, bills, pool, uid, run }) {
           </div>
           <div className="dish-line">
             <label>誰<select value={who} onChange={(e) => { setWho(e.target.value); setError(''); }}><option value="all">每個人</option>{here.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-            <label>每人金額<input value={amount} inputMode="numeric" onChange={(e) => { setAmount(e.target.value.trim()); setError(''); }} /></label>
+            <label>每人金額<input value={amount} inputMode="numeric" onChange={(e) => { setAmount(tidy(e.target.value)); setError(''); }} /></label>
           </div>
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="btn">記下來</button>
+          <button className="btn primary" disabled={run.busy}>記下來</button>
         </form>
         {log.length > 0 && (
           <ul className="lines">
             {log.map((e) => (
               <li key={e.id}><span className="grow">{e.text}<small>{dateText(e.createdAt)}</small></span><b className="num">{e.amount > 0 ? '+' : ''}{money(e.amount)}</b>
-                {e.own && <button className="link" aria-label={`刪除 ${e.text}`} onClick={() => confirm(`確定刪除「${e.text}」？`) && run(() => removePool(table.id, e.id))}>刪除</button>}</li>
+                {e.own && <button className="link" aria-label={`刪除 ${e.text}`} onClick={async () => { if (await askDelete(e.text, `這筆 ${money(Math.abs(e.amount))} 元會從公費紀錄拿掉。`)) run(() => removePool(table.id, e.id)); }}>刪除</button>}</li>
             ))}
           </ul>
         )}
