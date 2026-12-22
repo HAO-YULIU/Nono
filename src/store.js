@@ -216,7 +216,12 @@ export function meetActions(tid, mid, uid) {
     order: (text) => patch({ [`orders.${uid}`]: text }),
     addChore: (text, who) => patch({ [`chores.${newId()}`]: { text, who, done: false, createdAt: Date.now() } }),
     setChore: (id, done) => patch({ [`chores.${id}.done`]: done }),
-    claimChore: (id) => patch({ [`chores.${id}.who`]: uid }),
+    /** 兩個人同時按「我來」時，只有第一個算數。 */
+    claimChore: (id) => runTransaction(db, async (tx) => {
+      const chore = (await tx.get(at('tables', tid, 'meets', mid))).data()?.chores[id];
+      if (!chore || chore.who) throw Object.assign(new Error('taken'), { userMessage: chore ? '剛剛已經有人說要做了' : '這件事剛被刪掉了' });
+      tx.update(at('tables', tid, 'meets', mid), { [`chores.${id}.who`]: uid });
+    }),
     setDeadline: (ms) => patch({ deadline: ms }),
     drawCard: (card) => patch({ card }),
     addGame: (name, scores) => patch({ [`games.${newId()}`]: { name, scores, createdAt: Date.now() } }),

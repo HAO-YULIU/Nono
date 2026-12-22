@@ -26,6 +26,7 @@ const MESSAGES = {
   'auth/network-request-failed': '連不上網路，請檢查連線後再試',
   'permission-denied': '沒有權限，或資料剛被別人改過，請重新整理再試',
   'resource-exhausted': '今天的免費額度用完了，請明天再試',
+  'not-found': '這筆資料剛被別人刪掉了',
   unavailable: '連不上網路，請檢查連線後再試',
 };
 export const errorText = (error) => MESSAGES[error.code] || error.userMessage || '沒有成功，請再試一次';

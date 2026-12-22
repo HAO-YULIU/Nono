@@ -5,6 +5,7 @@ import { Entrance } from './Character.jsx';
 import { Guide, seenGuide } from './Guide.jsx';
 import Lobby from './Lobby.jsx';
 import Meet from './Meet.jsx';
+import { FrameFoot, FrameTop } from './scenes.jsx';
 import Solo from './Solo.jsx';
 import Table from './Table.jsx';
 import { useDocument } from './store.js';
@@ -77,7 +78,9 @@ export default function App() {
   return (
     <Toast.Provider value={toast}>
       <Offline />
+      {route.page && <FrameTop />}
       <Safe>{screen}</Safe>
+      {greeted && route.page !== 'help' && user && profile && !atDoor.current && <FrameFoot />}
       <Asker />
       <div className="toast" role="status" data-show={!!message}>{message}</div>
     </Toast.Provider>

@@ -1,5 +1,5 @@
 // 大場景與裝飾插圖。純裝飾，螢幕閱讀器會略過。
-import { Figure, LOOKS } from './art.jsx';
+import { Figure, LOOKS, Lantern } from './art.jsx';
 
 const INK = '#1F2A44';
 export const Line = ({ children, w = 2.5 }) => <g stroke={INK} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">{children}</g>;
@@ -79,6 +79,20 @@ export const Crew = () => (
     </div>
     <div className="crew-bar" />
   </div>
+);
+
+/** 每一頁的外框：上面遮雨棚、下面角色排排站，電腦版兩側掛燈籠。花紋和顏色在 styles.css，跟著風格換。 */
+export const FrameTop = () => (
+  <div aria-hidden="true">
+    <div className="eaves" />
+    {['開', '桌'].map((w, i) => <div key={w} className="hang" data-side={i}><Lantern text={w} /><Lantern text={i ? '吃' : '來'} /><Lantern text={i ? '飯' : '坐'} /></div>)}
+  </div>
+);
+export const FrameFoot = () => (
+  <footer className="foot" aria-hidden="true">
+    <div className="foot-row">{LOOKS.map(([look], i) => <svg key={look} viewBox="0 0 64 64" style={{ '--i': i }}><Figure look={look} /></svg>)}</div>
+    <div className="foot-bar" />
+  </footer>
 );
 
 /** 一人桌：吊燈、拉麵和清酒 */

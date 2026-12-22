@@ -58,6 +58,7 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
   const change = (key, patch) => setItems(items.map((it) => (it.key === key ? { ...it, ...patch } : it)));
   const now = JSON.stringify([name, payerId, items.map(({ name: n, amount, eaters }) => [n, amount, eaters]), service, discount]);
   const [start] = useState(now);
+  const [opened] = useState(() => JSON.stringify(bill)); // 打開時的版本，用來發現別人也改了
   const touched = bill ? now !== start : !!(name || service || discount || filled);
   useEffect(() => { if (!bill) saveDraft(meetId, touched && { name, payerId, items, service, discount, split }); }, [now, split]);
   const close = () => { if (!bill) saveDraft(meetId, null); onClose(); };
@@ -72,6 +73,7 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
     if (problem) return;
     const doubt = doubtBill(clean, siblings.filter((b) => b.id !== bill?.id));
     if (doubt && !await ask({ title: `${clean.name}，共 ${money(billTotal(clean))} 元`, text: doubt, yes: '沒有錯，送單', no: '我再看看' })) return;
+    if (bill && JSON.stringify(bill) !== opened && !await ask({ title: '這張帳單剛被別人改過', text: '送出後會用你填的內容蓋掉別人的修改。', yes: '用我的', no: '先不要', danger: true })) return;
     if (await run.once(() => saveBill(tid, bill?.id, clean), '已送單')) close();
   };
 
