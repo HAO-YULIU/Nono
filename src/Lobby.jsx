@@ -91,9 +91,9 @@ function Today({ uid, spends, notes, chores, owe, due, now, run }) {
       <a className="figures" href="#/me/spend"><span><small>今天花了</small><b className="num yuan">{money(r.today)}</b></span>
         <span><small>{limit ? (r.left < 0 ? '這個月超過' : '這個月還能花') : '這個月花了'}</small><b className={`num yuan ${r.left < 0 && limit ? 'late' : ''}`}>{money(limit ? Math.abs(r.left) : r.spent)}</b></span></a>
       {(owe > 0 || due > 0) && <a className="figures totals" href="#/me/money"><span data-owe={owe > 0}><small>要付</small><b className="num yuan">{money(owe)}</b></span><span><small>可收</small><b className="num yuan">{money(due)}</b></span></a>}
-      {habits.length > 0 && <div className="chips" role="group" aria-label="今天的打卡">{habits.map((h) => <button key={h.id} aria-pressed={did(h)} disabled={run.busy} onClick={() => run.once(() => toggleHabit(box, notes, h.id, day))}>{did(h) && '✓ '}{h.name}</button>)}</div>}
+      {habits.length > 0 && <div className="chips" role="group" aria-label="今天的打卡">{habits.map((h) => <button key={h.id} aria-pressed={did(h)} onClick={() => run.item(h.id, () => toggleHabit(box, notes, h.id, day))}>{did(h) && '✓ '}{h.name}</button>)}</div>}
       {memos.length + fixed.length + chores.length > 0 && <ul className="lines">
-        {memos.map((n) => <li key={n.id}><Check checked={false} disabled={run.busy} onChange={() => run.once(() => toggleMemo(box, n), `「${n.name}」完成了`)}><span>{n.name}<small>{dayNumber(n.due) < day ? '已經過期' : '今天要做'}</small></span></Check></li>)}
+        {memos.map((n) => <li key={n.id}><Check checked={false} onChange={() => run.item(n.id, () => toggleMemo(box, n), `「${n.name}」完成了`)}><span>{n.name}<small>{dayNumber(n.due) < day ? '已經過期' : '今天要做'}</small></span></Check></li>)}
         {fixed.map(({ n, s }) => <li key={n.id}><span className="grow">{n.name} {money(n.amount)} 元<small>{s.left ? `過了 ${-s.left} 天還沒付` : '今天要付'}</small></span><a className="link" href="#/me/fixed">去付</a></li>)}
         {chores.length > 0 && <li><span className="grow">朋友分工給你 {chores.length} 件事<small>{chores.map((c) => c.text).join('、')}</small></span><a className="link" href="#/me/todo">去看</a></li>}
       </ul>}
@@ -177,7 +177,8 @@ export default function Lobby({ uid, profile }) {
           {couple && tables && <LoveCard couple={couple} uid={uid} now={now} />}
           {mine.map((t) => <TableRow key={t.id} table={t} uid={uid} onData={report} />)}
         </div>}
-        {tables && !mine.length && !couple && !opening && <p className="slip muted">跟朋友約吃飯、分帳，或跟另一半一起記帳：按「開新桌」，再把連結傳到 LINE。</p>}
+        {couple === undefined && !mine.length && <p className="slip muted">讀取中…</p>}
+        {tables && !mine.length && couple === null && !opening && <p className="slip muted">跟朋友約吃飯、分帳，或跟另一半一起記帳：按「開新桌」，再把連結傳到 LINE。</p>}
         {mine.length > 0 && <button className="free-switch" aria-pressed={amFree} onClick={toggleFree}><i />{amFree ? `有空到 ${clockText(freeUntil)}` : '我現在有空'}</button>}
         {tables && <p className="count">朋友的桌子 {mine.length}/{MAX_TABLES}{!free && '，離開或收掉一桌才能再開'}</p>}
       </section>

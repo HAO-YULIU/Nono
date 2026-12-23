@@ -22,7 +22,7 @@ export function Memo({ hint = '例如：買衛生紙', id, kind, title, box, not
   const open = all.filter((n) => !n.done).sort((a, b) => (a.due || Infinity) - (b.due || Infinity) || a.createdAt - b.createdAt);
   const done = all.filter((n) => n.done).reverse();
   const row = (n) => (
-    <li key={n.id}><Check checked={!!n.done} disabled={run.busy} onChange={() => run.once(() => toggleMemo(box, n), n.done ? '' : `「${n.name}」完成了`)}>
+    <li key={n.id}><Check checked={!!n.done} onChange={() => run.item(n.id, () => toggleMemo(box, n), n.done ? '' : `「${n.name}」完成了`)}>
       <span className={n.done ? 'done' : ''}>{n.name}{(n.due || nameOf) && <small>{[n.due && `${dayText(n.due)}，${dueText(n.due, now)}`, nameOf && !n.done && `${nameOf(n.by)}加的`].filter(Boolean).join('，')}</small>}</span></Check>
       <button className="link end-link" aria-label={`刪除 ${n.name}`} onClick={async () => { if (await askDelete(n.name)) run(() => drop(box, 'notes', n.id), '已刪除'); }}>刪除</button></li>
   );
@@ -76,7 +76,7 @@ export function Habits({ box, notes }) {
             <header><h3>{h.name}</h3><button className="link" aria-label={`刪除 ${h.name}`} onClick={async () => { if (await askDelete(h.name, '這個習慣的打卡紀錄也會刪掉。')) run(() => drop(box, 'notes', [h.id, ...marks.filter((m) => m.habit === h.id).map((m) => m.id)]), '已刪除'); }}>刪除</button></header>
             <div className="week">{week.map((d) => {
               const at = d * 86400000; // 台灣那天的早上 8 點
-              return <button key={d} aria-pressed={s.days.has(d)} disabled={run.busy} data-today={d === today} aria-label={`${h.name} ${dayText(at)}`} onClick={() => run.once(() => toggleHabit(box, notes, h.id, d))}><span>{d === today ? '今天' : '日一二三四五六'[new Date(at).getUTCDay()]}</span><i>{s.days.has(d) ? '✓' : ''}</i></button>;
+              return <button key={d} aria-pressed={s.days.has(d)} data-today={d === today} aria-label={`${h.name} ${dayText(at)}`} onClick={() => run.item(h.id + d, () => toggleHabit(box, notes, h.id, d))}><span>{d === today ? '今天' : '日一二三四五六'[new Date(at).getUTCDay()]}</span><i>{s.days.has(d) ? '✓' : ''}</i></button>;
             })}</div>
             <p className="muted">{s.streak > 0 ? <b>連續 {s.streak >= KEEP ? `${KEEP} 天以上` : `${s.streak} 天`}</b> : '今天開始也可以'}，這個月 {s.month} 次</p>
           </section>

@@ -12,6 +12,7 @@ export const Toast = createContext(() => {});
 export function useAction() {
   const toast = useContext(Toast);
   const lock = useRef(false);
+  const items = useRef(new Set());
   const [busy, setBusy] = useState(false);
   const run = async (work, done) => {
     try {
@@ -29,6 +30,12 @@ export function useAction() {
     lock.current = true;
     setBusy(true);
     try { return await run(work, done); } finally { lock.current = false; setBusy(false); }
+  };
+  /** 清單用：每一項各自儲存，連續勾好幾項都有反應；同一項還在存時不重複送。 */
+  run.item = async (key, work, done) => {
+    if (items.current.has(key)) return false;
+    items.current.add(key);
+    try { return await run(work, done); } finally { items.current.delete(key); }
   };
   run.busy = busy;
   return run;

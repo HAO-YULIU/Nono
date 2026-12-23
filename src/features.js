@@ -63,20 +63,20 @@ export const MY_GROUPS = [
 
 // 情侶世界：id 就是網址 #/c/{cid}/{id}。
 export const LOVE_GROUPS = [
-  { id: 'us', name: '兩個人', items: [
-    { id: 'ask', name: '每日一問', about: '兩個人都回答，才看得到答案' },
-    { id: 'days', name: '紀念日', about: '每 100 天、週年、生日倒數' },
-    { id: 'dates', name: '約會清單', about: '想去的地方，不知道去哪就轉一下' },
-    { id: 'note', name: '小紙條', about: '留一句話，對方打開就看到' },
-    { id: 'card', name: '對方小卡', about: '尺寸、喜歡的、不吃的都記著' },
-  ] },
   { id: 'share', name: '一起生活', items: [
     { id: 'ledger', name: '共同記帳', about: '兩個人都能記，自動算誰要給誰' },
     { id: 'fixed', name: '固定支出', about: '房租、訂閱，每月到期提醒' },
     { id: 'goals', name: '一起存錢', about: '旅行、禮物，看還差多少' },
     { id: 'memo', name: '共同清單', about: '要買的、要做的，誰做都可以' },
   ] },
-  { id: 'setting', name: '設定', items: [{ id: 'set', name: '情侶世界設定', about: '改在一起的日期、離開' }] },
+  { id: 'us', name: '兩個人', items: [
+    { id: 'ask', name: '每日一問', about: '兩個人都回答，才看得到答案' },
+    { id: 'days', name: '紀念日', about: '每 100 天、週年、生日倒數' },
+    { id: 'dates', name: '約會清單', about: '想去的地方，不知道去哪就轉一下' },
+    { id: 'note', name: '小紙條', about: '留一句話，對方打開就看到' },
+    { id: 'card', name: '對方小卡', about: '尺寸、喜歡的、不吃的都記著' },
+    { id: 'set', name: '設定', about: '改在一起的日期、離開' },
+  ] },
 ];
 
 // 點進功能後，標題下面那句「怎麼操作」。

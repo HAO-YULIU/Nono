@@ -119,7 +119,7 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
           {both && (
             <>
               <div><span className="field-name">誰付的</span><Choice label="誰付的" options={people.map((p) => [p.id, nameOf(p.id)])} value={payer} onPick={(p) => set({ payer: p })} /></div>
-              <div><span className="field-name">怎麼分</span><Choice label="怎麼分" options={SPLITS.map(([m, name]) => [m, m === 'all' ? `全算${nameOf(other.id)}的` : name])} value={f.mode} onPick={(mode) => set({ mode })} /></div>
+              <div><span className="field-name">怎麼分</span><Choice label="怎麼分" options={SPLITS.map(([m, name]) => [m, m === 'all' ? <>全算<wbr />{nameOf(other.id)}的</> : name])} value={f.mode} onPick={(mode) => set({ mode })} /></div>
               {f.mode === 'own' && <label>{nameOf(other.id)}分擔多少元<input value={f.own} inputMode="numeric" onChange={(e) => set({ own: tidy(e.target.value) })} /></label>}
             </>
           )}
@@ -146,7 +146,7 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
             <p>{r.left < 0 ? <b className="late">超過上限 {money(-r.left)} 元</b> : <><b>還能花 {money(r.left)} 元</b>，平均每天 {money(r.perDay)} 元</>}<button className="link" onClick={setLimit}>改上限</button></p></div>
           : <button className="link" onClick={setLimit}>設定每月上限</button>)}
         {r.last > 0 && r.spent > 0 && <p className="muted">比上個月{back === 0 ? '同一天' : ''}{r.spent === r.last ? '一樣多' : `${r.spent > r.last ? '多' : '少'}花 ${money(Math.abs(r.spent - r.last))} 元`}。</p>}
-        {r.cats.length > 1 && <ul className="cat-bars" aria-label="各分類花費">{r.cats.map((c) => <li key={c.id}><span>{c.name}</span><i><i style={{ width: `${(c.total / r.cats[0].total) * 100}%` }} /></i><b className="num">{money(c.total)}</b></li>)}</ul>}
+        {r.cats.length > 1 && <details className="fold"><summary>錢花在哪裡 <span>最多是{r.cats[0].name}</span></summary><ul className="cat-bars" aria-label="各分類花費">{r.cats.map((c) => <li key={c.id}><span>{c.name}</span><i><i style={{ width: `${(c.total / r.cats[0].total) * 100}%` }} /></i><b className="num">{money(c.total)}</b></li>)}</ul></details>}
         {!r.days.length && <Say look="beer">{back ? '這個月沒有紀錄。' : pair ? '還沒有紀錄。誰付了錢就記一筆，兩個人都看得到。' : '還沒有紀錄。這裡只記你自己的花費，跟朋友的帳在各桌裡。'}</Say>}
         {r.days.map((d) => (
           <div key={d.day}>

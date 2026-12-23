@@ -84,9 +84,10 @@ export function Hall({ inviting, onInvite, decorating, onDecorate, notices, ...p
           <li><button className="add-person" aria-expanded={inviting} aria-label={inviting ? '收起邀請' : '邀朋友入座'} onClick={onInvite}><b aria-hidden="true">{inviting ? '×' : '＋'}</b><span>{inviting ? '收起' : '邀朋友'}</span></button></li>
         </ul>
       </header>
+      {here.length === 1 && notices}{/* 只有自己時，先邀朋友最重要 */}
       <ChatDoor path={`tables/${table.id}`} href={`#/t/${table.id}/chat`} people={people} uid={uid} />
       <Steps {...props} here={here} meet={meet} onInvite={() => { if (!inviting) onInvite(); else document.querySelector('.invite')?.scrollIntoView({ block: 'center' }); }} />
-      {notices}
+      {here.length > 1 && notices}
       <Now {...props} meet={meet} now={now} />
       <Menu groups={GROUPS.map((g) => ({ ...g, items: g.items.filter((f) => isOn(table, f.id)) }))} link={link}
         start={stageOf(meet, { now, hasDebt: transfers.some((t) => !t.paid) || needsSettling(bills, transfers, people.map((p) => p.id)) })}

@@ -44,13 +44,13 @@ function Invite({ table }) {
   return (
     <Slip title="邀朋友入座" tone="yellow">
       <div className="invite">
-        {qr && <img src={qr} alt="邀請 QR Code" width="180" height="180" />}
         <div className="stack">
           <p>點連結、建立角色就能入座。</p>
           <input readOnly value={url} aria-label="邀請連結" onFocus={(e) => e.target.select()} />
           <button className="btn primary" onClick={() => run(() => copyText(text), '已複製邀請')}>複製邀請</button>
           <a className="btn" href={`https://line.me/R/share?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">傳到 LINE</a>
         </div>
+        {qr && <img src={qr} alt="邀請 QR Code" width="180" height="180" />}
       </div>
     </Slip>
   );

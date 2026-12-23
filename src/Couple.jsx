@@ -24,7 +24,7 @@ const useLove = () => useEffect(() => { document.body.dataset.theme = 'love'; re
 const Faces = ({ people, size = 72 }) => (
   <div className="lovers">{people.map((p) => <span key={p.id}><Avatar person={p} size={size} label={false} />{p.name}</span>)}{people.length < 2 && <span><i className="empty-seat" style={{ width: size, height: size }}>？</i>等對方</span>}</div>
 );
-const SinceField = ({ value, onChange }) => <label>在一起的日期（選填，之後可以改）<input type="date" max={dateInput(Date.now())} value={value} onChange={(e) => onChange(e.target.value)} /></label>;
+const SinceField = ({ value, onChange, first }) => <label>在一起的日期{first && '（選填，之後可以改）'}<input type="date" max={dateInput(Date.now())} value={value} onChange={(e) => onChange(e.target.value)} /></label>;
 const badSince = (value) => value && (Number.isNaN(noonOf(value)) || value > dateInput(Date.now())) && '請選今天或以前的日期';
 
 function Create({ uid, profile }) {
@@ -45,7 +45,7 @@ function Create({ uid, profile }) {
       <Slip title="開一個情侶世界">
         <Faces people={[{ id: uid, ...profile }]} />
         <p>只有你和另一半看得到。每人最多一個，不佔朋友群組的名額。</p>
-        <SinceField value={since} onChange={(v) => { setDate(v); setError(''); }} />
+        <SinceField first value={since} onChange={(v) => { setDate(v); setError(''); }} />
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary wide" disabled={run.busy} onClick={open}>開情侶世界</button>
       </Slip>
@@ -128,17 +128,16 @@ function Inside({ couple, uid, asked }) {
       {!part && (
         <>
           <section className="love-top">
-            <WorldPhoto path={`couples/${couple.id}`} world={couple} love size={72} can />
-            <Faces people={people} />
+            <div className="love-pair"><Faces people={people} /><WorldPhoto path={`couples/${couple.id}`} world={couple} love size={72} can /></div>
             {nth > 0 ? <h1>在一起第 <b className="num">{nth.toLocaleString('zh-TW')}</b> 天</h1> : <h1>我們的世界</h1>}
             {days[0] ? <a href={`${home}/days`}>{days[0].left === 0 ? `今天是${days[0].name}` : `${days[0].name}，還有 ${days[0].left} 天`}</a> : <a href={`${home}/${nth ? 'days' : 'set'}`}>{nth ? '加一個紀念日' : '設定在一起的日期'}</a>}
           </section>
-          {couple.closed && <p className="hint">對方已經離開。紀錄都還在，你可以繼續看；要開新的情侶世界，先到「情侶世界設定」刪掉這個。</p>}
+          {couple.closed && <p className="hint">對方已經離開。紀錄都還在，你可以繼續看；要開新的情侶世界，先到「設定」刪掉這個。</p>}
           {!partner && !couple.closed && <Invite cid={couple.id} />}
           <ChatDoor path={`couples/${couple.id}`} href={`${home}/chat`} people={people} uid={uid} />
           {letter && <a className="letter" href={`${home}/note`}><small>{partner.name}留的紙條，{dayText(letter.createdAt)}</small><span>{letter.text}</span></a>}
           <a className="reply" href={`${home}/ask`}><span className="grow"><small>今天的問題</small><b>{questionOf(today)}</b></span>{!answered(uid) ? '去回答' : partner && !answered(partner.id) ? '等對方' : '看答案'}</a>
-          <Menu groups={LOVE_GROUPS} link={(f) => `${home}/${f.id}`} badge={(f) => ({ fixed: due, memo: todo })[f.id]} />
+          <Menu tiles groups={LOVE_GROUPS} link={(f) => `${home}/${f.id}`} badge={(f) => ({ fixed: due, memo: todo })[f.id]} />
         </>
       )}
       {part === 'ask' && <Ask {...props} partner={partner} today={today} onAdded={tell('ask')} />}

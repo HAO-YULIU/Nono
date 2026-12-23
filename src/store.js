@@ -11,14 +11,33 @@ import { balances, removeEater, settle } from './logic.js';
 const at = (...path) => doc(db, path.join('/'));
 const list = (...path) => collection(db, path.join('/'));
 const withId = (snap) => ({ id: snap.id, ...snap.data() });
+// 網路不穩時，資料庫會先回「這台裝置沒有存過」，那不等於真的沒有；等伺服器確認空的才算。
+const LIVE = { includeMetadataChanges: true };
+const unsure = (snap) => snap.metadata.fromCache && (snap.docs ? snap.empty : !snap.exists());
+
+/** 讀自己的資料不該出錯；出錯就過一下再試，三次都不行才放棄，免得把「讀不到」當成「沒有」。 */
+function listen(start, giveUp) {
+  let stop = () => {};
+  let timer;
+  let left = 3;
+  const go = () => {
+    stop = start((error) => {
+      console.warn('讀取失敗', error.code);
+      if (left-- > 0) timer = setTimeout(go, 1000);
+      else giveUp();
+    }, () => { left = 3; });
+  };
+  go();
+  return () => { clearTimeout(timer); stop(); };
+}
 export const newId = () => doc(collection(db, 'tables')).id;
 
 /** undefined = 載入中，null = 不存在或沒有權限 */
 export function useDocument(path) {
   const [state, setState] = useState({});
   useEffect(() => (path ? onSnapshot(
-    doc(db, path),
-    (snap) => setState({ path, value: snap.exists() ? withId(snap) : null }),
+    doc(db, path), LIVE,
+    (snap) => { if (!unsure(snap)) setState({ path, value: snap.exists() ? withId(snap) : null }); },
     () => setState({ path, value: null }),
   ) : undefined), [path]);
   return path && state.path === path ? state.value : undefined;
@@ -28,8 +47,8 @@ export function useDocument(path) {
 export function useList(path) {
   const [state, setState] = useState({});
   useEffect(() => onSnapshot(
-    collection(db, path),
-    (snap) => setState({ path, value: snap.docs.map(withId).sort((a, b) => a.createdAt - b.createdAt) }),
+    collection(db, path), LIVE,
+    (snap) => { if (!unsure(snap)) setState({ path, value: snap.docs.map(withId).sort((a, b) => a.createdAt - b.createdAt) }); },
     () => setState({ path, value: null }),
   ), [path]);
   return state.path === path ? state.value : undefined;
@@ -41,8 +60,8 @@ export function useList(path) {
 export function useChat(path, max) {
   const [state, setState] = useState({});
   useEffect(() => (WORLD_OPEN ? onSnapshot(
-    query(collection(db, `${path}/chat`), orderBy('createdAt', 'desc'), limit(max)),
-    (snap) => setState({ path, value: snap.docs.map(withId).reverse() }),
+    query(collection(db, `${path}/chat`), orderBy('createdAt', 'desc'), limit(max)), LIVE,
+    (snap) => { if (!unsure(snap)) setState({ path, value: snap.docs.map(withId).reverse() }); },
     () => setState({ path, value: null }),
   ) : undefined), [path, max]);
   return state.path === path ? state.value : undefined;
@@ -60,11 +79,11 @@ const CHAT = WORLD_OPEN ? ['chat'] : []; // 規則發布前讀不到聊天室，
 
 export function useMyTables(uid) {
   const [tables, setTables] = useState();
-  useEffect(() => onSnapshot(
-    query(collection(db, 'tables'), where('memberIds', 'array-contains', uid)),
-    (snap) => setTables(snap.docs.map(withId).sort((a, b) => a.createdAt - b.createdAt)),
-    () => setTables(null),
-  ), [uid]);
+  useEffect(() => listen((fail, ok) => onSnapshot(
+    query(collection(db, 'tables'), where('memberIds', 'array-contains', uid)), LIVE,
+    (snap) => { ok(); if (!unsure(snap)) setTables(snap.docs.map(withId).sort((a, b) => a.createdAt - b.createdAt)); },
+    fail,
+  ), () => setTables(null)), [uid]);
   return tables;
 }
 
@@ -98,13 +117,16 @@ export const usePocket = (uid) => (useList(`users/${uid}/wishes`) || []).filter(
 /* ---------- 情侶世界 ---------- */
 
 const lover = (profile) => ({ ...profileFields(profile), pay: '', joinedAt: Date.now() });
+let opened = {}; // 剛開好或剛加入的情侶世界；讀取偶爾會慢一步，先相信自己剛存好的
 /** 我的情侶世界：undefined 載入中，null 沒有。等名額真的存好才去讀，免得太早讀被拒絕。 */
 export function useCouple(uid) {
   const [cid, setCid] = useState();
-  useEffect(() => (COUPLE_OPEN ? onSnapshot(at('users', uid, 'love', 'now'), { includeMetadataChanges: true },
-    (snap) => { if (!snap.metadata.hasPendingWrites) setCid(snap.data()?.cid || ''); }, () => setCid('')) : setCid('')), [uid]);
-  const couple = useDocument(cid ? `couples/${cid}` : '');
-  return cid === undefined ? undefined : cid ? couple : null;
+  useEffect(() => (COUPLE_OPEN ? listen((fail, ok) => onSnapshot(at('users', uid, 'love', 'now'), LIVE,
+    (snap) => { ok(); if (!unsure(snap) && !snap.metadata.hasPendingWrites) setCid(snap.data()?.cid || opened[uid] || ''); }, fail), () => setCid('')) : setCid('')), [uid]);
+  const [state, setState] = useState({});
+  useEffect(() => (cid ? listen((fail, ok) => onSnapshot(at('couples', cid), LIVE,
+    (snap) => { ok(); if (!unsure(snap)) setState({ cid, value: snap.exists() ? withId(snap) : null }); }, fail), () => setState({ cid, value: null })) : undefined), [cid]);
+  return cid === undefined ? undefined : !cid ? null : state.cid === cid ? state.value : undefined;
 }
 export const loversOf = (couple) => Object.entries(couple.people).map(([id, p]) => ({ id, ...p, gone: !couple.memberIds.includes(id) })).sort((a, b) => a.joinedAt - b.joinedAt);
 
@@ -114,14 +136,16 @@ export async function createCouple(uid, profile, since) {
   batch.set(at('users', uid, 'love', 'now'), { cid });
   batch.set(at('couples', cid), { memberIds: [uid], people: { [uid]: lover(profile) }, since, closed: false, createdAt: Date.now() });
   await batch.commit();
+  opened = { [uid]: cid };
   return cid;
 }
-export function joinCouple(cid, uid, profile) {
+export async function joinCouple(cid, uid, profile) {
   // 用交易：等伺服器收下才換畫面。先換畫面的話，會太早去讀帳本而被拒絕。
-  return runTransaction(db, async (tx) => {
+  await runTransaction(db, async (tx) => {
     tx.set(at('users', uid, 'love', 'now'), { cid });
     tx.update(at('couples', cid), { memberIds: arrayUnion(uid), [`people.${uid}`]: lover(profile) });
   });
+  opened = { [uid]: cid };
 }
 export const setSince = (cid, since) => updateDoc(at('couples', cid), { since });
 /** 還有對方在：只有自己離開，紀錄留給對方。只剩自己：整個刪掉。 */
@@ -133,6 +157,7 @@ export async function leaveCouple(couple, uid) {
   if (alone) batch.delete(at(...base));
   else batch.update(at(...base), { memberIds: arrayRemove(uid), closed: true });
   batch.delete(at('users', uid, 'love', 'now'));
+  opened = {};
   await batch.commit();
 }
 async function wipe(base, names) {

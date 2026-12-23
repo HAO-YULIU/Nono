@@ -434,7 +434,7 @@ function Chores({ meet, people, act, run }) {
         ))}
       </ul>
       <AddLine label="要做的事" button="分派" empty="請輸入要做的事" maxLength={60} placeholder="例如：訂位" onAdd={(v) => run(() => act.addChore(v, who))}>
-        <label>負責人<select value={who} onChange={(e) => setWho(e.target.value)}>{people.filter((p) => !p.gone).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label>負責人<select value={who} onChange={(e) => setWho(e.target.value)}><option value="">還沒決定，等人認領</option>{people.filter((p) => !p.gone).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       </AddLine>
     </Slip>
   );
