@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Figure } from './art.jsx';
 import { COUPLE_OPEN, WORLD_OPEN, GROUPS, LOVE_GROUPS, MY_GROUPS } from './features.js';
-import { Gathering, Disc } from './scenes.jsx';
+import { Disc } from './scenes.jsx';
 
 const chat = WORLD_OPEN ? [{ id: 'chat', name: '聊天室' }] : [];
 const own = MY_GROUPS.filter((g) => g.id !== 'setting').flatMap((g) => g.items);
@@ -45,7 +45,7 @@ export function Guide({ invited, linked, done }) {
       <section className="guide-body" key={step}>
         {step === 0 && (
           <div className="guide-hello">
-            <Gathering />
+            <img className="logo" src="/logo.jpg" alt="開桌" width="180" height="180" />
             <h1 ref={title} tabIndex="-1">生活和聚會，<br />一個地方管好</h1>
             <ul className="guide-list kinds">{KINDS.map(([icon, name, text]) => <li key={name}><Disc name={icon} /><span><b>{name}</b>{text}</span></li>)}</ul>
             <p>不用下載，也不用註冊。</p>

@@ -32,8 +32,8 @@ export const isOn = (table, id) => !(table.off || []).includes(id);
 
 // 情侶世界的開關；安全規則已發布，所以打開。
 export const COUPLE_OPEN = true;
-// 聊天室和世界頭像：安全規則還沒發布，先只在本機測試時打開。
-export const WORLD_OPEN = !!(import.meta.env?.DEV && import.meta.env.VITE_EMULATOR);
+// 聊天室和世界頭像的開關；安全規則已發布，所以打開。
+export const WORLD_OPEN = true;
 
 // 自己用的功能：只有自己看得到。id 就是網址 #/me/{id}。
 export const MY_GROUPS = [

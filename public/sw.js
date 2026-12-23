@@ -1,7 +1,7 @@
 // 只負責顯示通知，不快取網頁，所以不會讓人看到舊版。
 self.addEventListener('push', (event) => {
   const { title = '開桌', body = '', url = '/', tag } = event.data ? event.data.json() : {};
-  event.waitUntil(self.registration.showNotification(title, { body, tag, renotify: !!tag, icon: '/icon-192.png', badge: '/icon-192.png', data: { url } }));
+  event.waitUntil(self.registration.showNotification(title, { body, tag, renotify: !!tag, icon: '/icon-192.png?v=2', data: { url } }));
 });
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();

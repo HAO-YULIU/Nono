@@ -1,5 +1,5 @@
 // 大場景與裝飾插圖。純裝飾，螢幕閱讀器會略過。
-import { COLORS, Figure, LOOKS, RoundTable } from './art.jsx';
+import { Figure } from './art.jsx';
 
 const INK = '#1F2A44';
 export const Line = ({ children, w = 2.5 }) => <g stroke={INK} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">{children}</g>;
@@ -55,8 +55,6 @@ export const Kitchen = () => (
 );
 
 /** 開桌的招牌畫面：大家圍著圓桌坐。 */
-const CAST = LOOKS.slice(0, 6).map(([look], i) => ({ id: look, name: '', look, color: COLORS[i][0], photo: '' }));
-export const Gathering = () => <div className="gathering" aria-hidden="true"><RoundTable people={CAST} seats={6}><strong>開桌</strong></RoundTable></div>;
 
 const ICONS = {
   meets: <><path d="M4 11h16M8 3v4M16 3v4" /><rect x="4" y="5" width="16" height="15" rx="2" /></>,

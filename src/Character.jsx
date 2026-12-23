@@ -165,6 +165,7 @@ export function Entrance({ invited, uid, onEntering }) {
   return (
     <main className="entrance">
       <header className="hero">
+        {!invited && <img className="logo" src="/logo.jpg" alt="" width="104" height="104" />}
         <h1>{invited ? '朋友幫你留了位子' : '歡迎來開桌'}</h1>
         <p>{invited ? '取個名字就能入座。' : '取個名字、放上頭像就能開始。'}</p>
       </header>
