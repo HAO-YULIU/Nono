@@ -57,7 +57,7 @@ export const MY_GROUPS = [
     { id: 'look', name: '名字和頭像', about: '改名字、上傳頭像、忌口、生日' },
     { id: 'account', name: '我的帳號', about: '申請後，換手機資料不會不見' },
     { id: 'pay', name: '收款帳號', about: '加銀行、LINE Pay，朋友才知道怎麼付你' },
-    { id: 'notify', name: '手機通知', about: '朋友揪你、要付錢時提醒你' },
+    { id: 'notify', name: '主畫面和通知', about: '像 App 一樣打開，有事會提醒你' },
     { id: 'theme', name: '換風格', about: '換大廳的顏色，只有你看得到' },
   ] },];
 

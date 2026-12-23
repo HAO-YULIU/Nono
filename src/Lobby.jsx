@@ -6,7 +6,7 @@ import { LoveCard } from './Couple.jsx';
 import { COUPLE_OPEN } from './features.js';
 import { fixedState, monthKey, monthReport } from './diary.js';
 import { toggleHabit, toggleMemo } from './Notes.jsx';
-import { NotifyHint } from './Notify.jsx';
+import { SetupHint } from './Notify.jsx';
 import { Disc, Icon } from './scenes.jsx';
 import { themeOf, useTheme } from './themes.jsx';
 import { clockText, dayNumber, phaseOf, taiwan } from './time.js';
@@ -157,9 +157,9 @@ export default function Lobby({ uid, profile }) {
       {tables && <Next next={next} tables={mine} now={now} />}
       {plan && <a className="reply mine-plan" href="#/me/mymeets"><span className="grow"><b>{plan.name}</b><small>{dateText(plan.at)}</small></span>{countdown(plan.at, now) || '現在'}</a>}
       {waiting.map(({ meet, table }) => <a key={meet.id} className="reply" href={`#/t/${table.id}/m/${meet.id}`}><span className="grow"><b>「{meet.name}」等你回覆</b><small>{table.name}</small></span>去回覆</a>)}
+      <SetupHint uid={uid} />
       <Today uid={uid} spends={spends} notes={notes} chores={chores} owe={owe} due={due} now={now} run={run} />
       <Tools badge={badge} />
-      <NotifyHint uid={uid} />
       <section className="mine">
         <header><h2>我的桌子</h2>
           {tables && canOpen && <button className="btn primary small" aria-expanded={opening} onClick={() => (opening ? setOpening(false) : open())}>{opening ? '收起' : <><span aria-hidden="true">＋ </span>開新桌</>}</button>}</header>

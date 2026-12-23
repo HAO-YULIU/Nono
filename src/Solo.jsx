@@ -82,7 +82,7 @@ export default function Solo({ user, uid, profile, part: asked }) {
         </ul>
       </Slip>}
       {part === 'pay' && tables && <PayoutEditor uid={uid} tableIds={tables.map((t) => t.id)} />}
-      {part === 'notify' && tables && couple !== undefined && <NotifySettings uid={uid} tables={pushRooms(tables, couple)} />}
+      {part === 'notify' && tables && couple !== undefined && <NotifySettings uid={uid} email={user.email} tables={pushRooms(tables, couple)} />}
       {part === 'account' && <Slip title="我的帳號">
         {user.email
           ? <><p>目前登入：{user.email}</p><button className="btn" onClick={async () => { if (await ask({ title: '要登出嗎？', text: `之後用 ${user.email} 登入，資料都還在。`, yes: '登出' })) { location.hash = '#/'; logout(); } }}>登出</button></>

@@ -63,7 +63,7 @@ export function Guide({ invited, linked, done }) {
           <>
             <header className="guide-head plain"><div><h2 ref={title} tabIndex="-1">怎麼用？三步就好</h2></div></header>
             <ol className="guide-steps">{(invited ? JOIN : START).map(([name, text]) => <li key={name}><span><b>{name}</b>{text}</span></li>)}</ol>
-            <p className="guide-note">忘記怎麼用時，大廳右上角的問號可以再看一次。</p>
+            <p className="guide-note">建議把開桌加到手機主畫面，大廳會教你怎麼加。忘記怎麼用時，按大廳右上角的問號再看一次。</p>
           </>
         )}
       </section>

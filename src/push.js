@@ -1,14 +1,13 @@
 // 手機通知。金鑰放在伺服器；伺服器還沒設定好時，畫面上不會出現通知的選項。
 import { useEffect, useState } from 'react';
 import { auth } from './firebase.js';
+import { apple, installed } from './install.js';
 import { savePush, removePush } from './store.js';
 
 const KEY = 'kaizhuo-push';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch { return null; } };
 const write = (value) => { try { if (value) localStorage.setItem(KEY, JSON.stringify(value)); else localStorage.removeItem(KEY); } catch { /* 無法儲存就算了 */ } };
 
-const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 /** ok 可以開；install 要先加到主畫面（iPhone）；blocked 被關掉了；none 這個瀏覽器不支援。 */
 export function pushSupport() {
   const able = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -19,8 +18,9 @@ export function pushSupport() {
 
 let asked;
 const serverKey = () => (asked ||= fetch('/api/push').then((r) => (r.ok ? r.json() : {})).then((d) => d.key || '').catch(() => ''));
+/** undefined 是還在問伺服器，空字串是現在不能用。 */
 export function usePushKey() {
-  const [key, setKey] = useState('');
+  const [key, setKey] = useState();
   useEffect(() => { let live = true; serverKey().then((k) => live && setKey(k)); return () => { live = false; }; }, []);
   return key;
 }
