@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Avatar, COLORS, LOOKS } from './art.jsx';
+import { formName } from './heroes.jsx';
 import { Icon } from './scenes.jsx';
 import { bindEmail, errorText, login, resetPassword, startAnonymous } from './auth.js';
 import { shrinkPhoto } from './photo.js';
@@ -8,7 +9,7 @@ import { Check, Slip, useAction } from './ui.jsx';
 
 const range = (n) => Array.from({ length: n }, (_, i) => String(i + 1).padStart(2, '0'));
 
-export function CharacterForm({ initial, button, second, onSave }) {
+export function CharacterForm({ initial, button, second, mine = [], onSave }) {
   const [me, setMe] = useState(initial);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -53,13 +54,14 @@ export function CharacterForm({ initial, button, second, onSave }) {
       <fieldset>
         <legend>或選一個人物</legend>
         <div className="looks">
-          {LOOKS.map(([id, name]) => (
+          {[...mine.map(([look, hero, stage]) => [look, formName(hero, stage)]), ...LOOKS].map(([id, name]) => (
             <label key={id} className="look">
               <input type="radio" name="look" checked={!me.photo && me.look === id} onChange={() => set({ look: id, photo: '' })} />
               <Avatar person={{ ...me, look: id, photo: '' }} size={58} label={false} /><span>{name}</span>
             </label>
           ))}
         </div>
+        {onSave && button === '儲存' && <p className="muted"><a className="link" href="#/me/pet">養角色</a>，解鎖更多會進化的樣子。</p>}
       </fieldset>
       <fieldset>
         <legend>底色</legend>

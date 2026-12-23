@@ -112,12 +112,15 @@ Object.assign(ICONS, {
   card: <><rect x="4" y="3" width="16" height="18" rx="2" /><circle cx="12" cy="10" r="2.500" /><path d="M8 17q0-3 4-3t4 3" /></>,
 });
 ICONS.notify = ICONS.bell;
+ICONS.pet = <><path d="M12 3q6 0 7 10 0 8-7 8t-7-8q1-10 7-10z" /><path d="M5.500 12l3 2 2.500-3 3 3 2-2 2.500 1.500" /></>;
 ICONS.chat = <><path d="M4 5h16v11H11l-5 4v-4H4z" /><path d="M8 9.5h8M8 12.5h5" /></>;
 ICONS.smile = <><circle cx="12" cy="12" r="9" /><path d="M8.5 14q3.5 4 7 0M9 9.5v.5M15 9.5v.5" /></>;
 ICONS.dice = <><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8.5 8.5v.01M15.5 8.5v.01M12 12v.01M8.5 15.5v.01M15.5 15.5v.01" strokeWidth="2.6" /></>;
 ICONS.hand = <path d="M8 12V6.5a1.5 1.5 0 013 0V11V4.5a1.5 1.5 0 013 0V11V6a1.5 1.5 0 013 0v8q0 6-5.5 6-3.5 0-5-3l-2.5-4.5q.8-1.8 2.5-.5z" />;
 ICONS.camera = <><path d="M4 8h4l1.500-3h5L16 8h4v11H4z" /><circle cx="12" cy="13" r="3.500" /></>;
+ICONS.up = <path d="M12 20V5M6 11l6-6 6 6" />;
 ICONS.theme = ICONS.color;
+ICONS.wear = ICONS.smile;
 ICONS.more = <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth="3.6" />;
 ICONS.game = ICONS.play;
 ICONS.plan = ICONS.meets;
@@ -132,7 +135,7 @@ export const Say = ({ look, children }) => (
 const TONES = {
   red: 'bills settle money spend ledger budget pool', blue: 'look time mymeets todo chores memo fixed meets',
   green: 'chat account arrivals habit goals pay deadline', orange: 'notify orders food place pocket pick dates',
-  purple: 'wheel ice draw games ask play theme', pink: 'review badges love days note card', gray: 'set more help',
+  purple: 'wheel ice draw games ask play theme pet wear', pink: 'review badges love days note card', gray: 'set more help',
 };
 const toneOf = (id) => Object.keys(TONES).find((tone) => TONES[tone].split(' ').includes(id)) || 'gray';
 /** 有底色的功能圖示。 */

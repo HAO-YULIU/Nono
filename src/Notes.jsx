@@ -9,9 +9,9 @@ import { AddLine, Check, Slip, clear, dayText, useAction, useNow } from './ui.js
 
 /** 打勾。完成的那筆用固定編號，兩個人同時勾也只會有一筆。 */
 export const toggleMemo = (box, n) => {
-  const { id, done, by, ...rest } = n;
+  const { id, done, doneAt, by, ...rest } = n;
   const base = id.replace(/-done$/, '');
-  return done ? swap(box, 'notes', id, rest, base) : swap(box, 'notes', id, { ...rest, done: true }, `${base}-done`);
+  return done ? swap(box, 'notes', id, rest, base) : swap(box, 'notes', id, { ...rest, done: true, doneAt: Date.now() }, `${base}-done`);
 };
 
 export function Memo({ hint = '例如：買衛生紙', id, kind, title, box, notes, label, empty, nameOf, children }) {

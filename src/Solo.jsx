@@ -12,6 +12,8 @@ import { pushRooms } from './push.js';
 import { Say } from './scenes.jsx';
 import { MY_GROUPS, SETTINGS, isSetting } from './features.js';
 import { Menu } from './Menu.jsx';
+import { PetRoom, Wear, allForms } from './Pet.jsx';
+import { follows, soloTasks } from './pet.js';
 import { MyMeets, MyMoney, MyTodo, PickMeal, TableFeed } from './Mine.jsx';
 import { mapUrl, meetTime, sameName, voteClosed, waitingFor } from './logic.js';
 import { addWish, removeOwn, saveProfile, saveTheme, soloBox, useCouple, useList, useMyTables } from './store.js';
@@ -24,7 +26,8 @@ export default function Solo({ user, uid, profile, part: asked }) {
   const run = useAction();
   const tables = useMyTables(uid);
   const spends = useList(`users/${uid}/spends`) || [];
-  const notes = useList(`users/${uid}/wishes`) || [];
+  const saved = useList(`users/${uid}/wishes`);
+  const notes = saved || [];
   const wishes = notes.filter((n) => !n.kind); // 沒有 kind 的是口袋名單
   const couple = useCouple(uid);
   const [feeds, setFeeds] = useState({});
@@ -60,12 +63,15 @@ export default function Solo({ user, uid, profile, part: asked }) {
       {part === 'todo' && <MyTodo todo={todo} uid={uid} run={run} />}
       {part === 'money' && <MyMoney debts={debts} uid={uid} box={box} notes={notes} rooms={all} now={now} />}
       {part === 'pick' && <PickMeal key={wishes.length > 1} wishes={wishes} />}
-      {part === 'look' && tables && couple !== undefined && (
+      {part === 'look' && saved && tables && couple !== undefined && (
         <Slip title="名字和頭像">
-          <CharacterForm initial={profile} button="儲存"
-            onSave={async (next) => { if (await run(() => saveProfile(uid, next, tables.map((t) => t.id), couple?.id), '改好了')) location.hash = '#/me'; }} />
+          <CharacterForm initial={profile} button="儲存" mine={allForms(notes)}
+            onSave={async (next) => { if (await run(() => saveProfile(uid, next, tables.map((t) => t.id), couple?.id, [...tables, couple].filter((w) => w && !follows(profile, w.people[uid])).map((w) => w.id)), '改好了')) location.hash = '#/me'; }} />
         </Slip>
       )}
+      {part === 'pet' && saved && tables && couple !== undefined && <PetRoom uid={uid} notes={notes} pool="solo" now={now} profile={profile} tables={tables} couple={couple}
+        tasks={soloTasks({ uid, spends, notes, meets: meets.map((x) => x.meet), now })} />}
+      {part === 'wear' && saved && tables && couple !== undefined && <Wear uid={uid} profile={profile} notes={notes} tables={tables} couple={couple} />}
       {part === 'spend' && <Ledger id="spend" {...props} />}
       {part === 'fixed' && <Fixed {...props} />}
       {part === 'goals' && <Goals {...props} />}

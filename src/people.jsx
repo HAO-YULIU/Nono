@@ -1,3 +1,4 @@
+import { Hero, heroOf } from './heroes.jsx';
 // Q 版人物：大頭、短身體。每個人由「後面的頭髮、臉、前面的頭髮、配件」疊起來。
 const DARK = '#3b2d33';
 
@@ -84,7 +85,10 @@ const OLD = { beer: 'cap', crab: 'spiky', shrimp: 'short', clam: 'bun', chili: '
 
 export const LOOKS = Object.entries(PEOPLE).map(([id, p]) => [id, p.name]);
 
+/** look 是人物編號，或「角色-第幾段」，例如 cat-2。 */
 export function Person({ look, mood }) {
+  const hero = heroOf(look);
+  if (hero) return <Hero {...hero} mood={mood} />;
   const p = PEOPLE[look] || PEOPLE[OLD[look]] || PEOPLE.short;
   return (
     <>

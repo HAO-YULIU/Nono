@@ -11,6 +11,8 @@ import { Chat, ChatDoor, RowUnread } from './Chat.jsx';
 import { WorldPhoto, WorldPic } from './World.jsx';
 import { Menu } from './Menu.jsx';
 import { Memo } from './Notes.jsx';
+import { PetAvatar, PetCard, PetRoom } from './Pet.jsx';
+import { loveTasks } from './pet.js';
 import { notify } from './push.js';
 import { Say } from './scenes.jsx';
 import { coupleBox, createCouple, drop, joinCouple, leaveCouple, loversOf, put, setSince, useCouple, useDocument, useList } from './store.js';
@@ -22,7 +24,7 @@ const PARTS = LOVE_GROUPS.flatMap((g) => g.items.map((f) => f.id));
 const useLove = () => useEffect(() => { document.body.dataset.theme = 'love'; return () => { delete document.body.dataset.theme; }; }, []);
 
 const Faces = ({ people, size = 72 }) => (
-  <div className="lovers">{people.map((p) => <span key={p.id}><Avatar person={p} size={size} label={false} />{p.name}</span>)}{people.length < 2 && <span><i className="empty-seat" style={{ width: size, height: size }}>？</i>等對方</span>}</div>
+  <div className="lovers">{people.map((p) => <span key={p.id}><PetAvatar person={p} size={size} />{p.name}</span>)}{people.length < 2 && <span><i className="empty-seat" style={{ width: size, height: size }}>？</i>等對方</span>}</div>
 );
 const SinceField = ({ value, onChange, first }) => <label>在一起的日期{first && '（選填，之後可以改）'}<input type="date" max={dateInput(Date.now())} value={value} onChange={(e) => onChange(e.target.value)} /></label>;
 const badSince = (value) => value && (Number.isNaN(noonOf(value)) || value > dateInput(Date.now())) && '請選今天或以前的日期';
@@ -93,15 +95,16 @@ export default function Couple({ cid, part, uid, profile }) {
   if (couple === undefined) return <Loading />;
   if (!couple) return <main className="page"><Slip title="進不去這個情侶世界"><p>連結可能打錯了，或是裡面已經有兩個人。</p><a className="btn" href="#/">回大廳</a></Slip></main>;
   if (!couple.memberIds.includes(uid)) return <Join couple={couple} uid={uid} profile={profile} />;
-  return <Inside couple={couple} uid={uid} asked={part} />;
+  return <Inside couple={couple} uid={uid} profile={profile} asked={part} />;
 }
 
-function Inside({ couple, uid, asked }) {
+function Inside({ couple, uid, profile, asked }) {
   const run = useAction();
   const now = useNow();
   const box = coupleBox(couple.id, uid);
   const spends = useList(box.spends);
   const notes = useList(box.notes);
+  const own = useList(`users/${uid}/wishes`); // 養的角色存在自己這邊
   if (spends === undefined || notes === undefined) return <Loading />;
   if (!spends || !notes) return <main className="page"><p className="slip error">讀不到資料，請重新整理再試。</p></main>;
 
@@ -121,6 +124,8 @@ function Inside({ couple, uid, asked }) {
   const todo = notes.filter((n) => n.kind === 'memo' && !n.done).length;
   const nameOf = (who) => (who === uid ? '我' : partner?.name || '');
 
+  const energy = own && loveTasks({ uid, cid: couple.id, spends, shared: notes, notes: own, now });
+
   if (asked === 'chat' && WORLD_OPEN) return <Chat path={`couples/${couple.id}`} room={`c:${couple.id}`} title={partner ? `和${partner.name}` : '我們的聊天室'} world={couple} love people={people} uid={uid} back={home} />;
   return (
     <main className="page">
@@ -137,9 +142,11 @@ function Inside({ couple, uid, asked }) {
           <ChatDoor path={`couples/${couple.id}`} href={`${home}/chat`} people={people} uid={uid} />
           {letter && <a className="letter" href={`${home}/note`}><small>{partner.name}留的紙條，{dayText(letter.createdAt)}</small><span>{letter.text}</span></a>}
           <a className="reply" href={`${home}/ask`}><span className="grow"><small>今天的問題</small><b>{questionOf(today)}</b></span>{!answered(uid) ? '去回答' : partner && !answered(partner.id) ? '等對方' : '看答案'}</a>
+          {own && <PetCard notes={own} pool="love" tasks={energy} href={`${home}/pet`} />}
           <Menu tiles groups={LOVE_GROUPS} link={(f) => `${home}/${f.id}`} badge={(f) => ({ fixed: due, memo: todo })[f.id]} />
         </>
       )}
+      {part === 'pet' && own && <PetRoom uid={uid} notes={own} pool="love" now={now} profile={profile} tables={[]} couple={couple} tasks={energy} />}
       {part === 'ask' && <Ask {...props} partner={partner} today={today} onAdded={tell('ask')} />}
       {part === 'days' && <Days {...props} days={days} nth={nth} home={home} />}
       {part === 'dates' && <Memo id="dates" kind="date" title="約會清單" label="想一起做什麼" hint="例如：去看海" empty="還沒有想去的地方。看到不錯的店或展覽就丟進來。" box={box} notes={notes} nameOf={nameOf}>{(open) => <PickDate key={open.length} list={open} />}</Memo>}

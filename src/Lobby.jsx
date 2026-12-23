@@ -6,6 +6,8 @@ import { LoveCard } from './Couple.jsx';
 import { COUPLE_OPEN } from './features.js';
 import { fixedState, monthKey, monthReport } from './diary.js';
 import { toggleHabit, toggleMemo } from './Notes.jsx';
+import { PetCard } from './Pet.jsx';
+import { soloTasks } from './pet.js';
 import { SetupHint } from './Notify.jsx';
 import { Disc, Icon } from './scenes.jsx';
 import { themeOf, useTheme } from './themes.jsx';
@@ -126,7 +128,8 @@ export default function Lobby({ uid, profile }) {
   const report = (id, value) => setFeeds((old) => ({ ...old, [id]: value }));
   const debts = mine.flatMap((t) => (feeds[t.id]?.transfers || []).filter((x) => !x.paid));
   const total = (side) => debts.filter((t) => t[side] === uid).reduce((sum, t) => sum + t.amount, 0);
-  const notes = useList(`users/${uid}/wishes`) || [];
+  const saved = useList(`users/${uid}/wishes`);
+  const notes = saved || [];
   const ious = (dir) => notes.filter((n) => n.kind === 'iou' && !n.done && n.dir === dir).reduce((sum, n) => sum + n.amount, 0);
   const owe = total('from') + ious('out');
   const due = total('to') + ious('in');
@@ -158,6 +161,7 @@ export default function Lobby({ uid, profile }) {
       {plan && <a className="reply mine-plan" href="#/me/mymeets"><span className="grow"><b>{plan.name}</b><small>{dateText(plan.at)}</small></span>{countdown(plan.at, now) || '現在'}</a>}
       {waiting.map(({ meet, table }) => <a key={meet.id} className="reply" href={`#/t/${table.id}/m/${meet.id}`}><span className="grow"><b>「{meet.name}」等你回覆</b><small>{table.name}</small></span>去回覆</a>)}
       <SetupHint uid={uid} />
+      {saved && <PetCard notes={notes} pool="solo" href="#/me/pet" tasks={soloTasks({ uid, spends, notes, meets: all.map((x) => x.meet), now })} />}
       <Today uid={uid} spends={spends} notes={notes} chores={chores} owe={owe} due={due} now={now} run={run} />
       <Tools badge={badge} />
       <section className="mine">

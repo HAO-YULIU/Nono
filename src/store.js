@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { LOVERS } from './heroes.jsx';
+import { follows } from './pet.js';
 import {
   addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs,
   limit, onSnapshot, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch,
@@ -188,14 +190,50 @@ async function freeSlot(uid) {
   return slot;
 }
 
-export function saveProfile(uid, profile, tableIds = [], cid = '') {
+/** keep 是另外選過角色的世界，改個人資料時不蓋掉那裡的角色。 */
+export function saveProfile(uid, profile, tableIds = [], cid = '', keep = []) {
   const batch = writeBatch(db);
   const fields = profileFields(profile);
   batch.set(at('users', uid), fields, { merge: true }); // 保留大廳風格
   const seats = (data) => Object.fromEntries(Object.entries(data).map(([key, value]) => [`people.${uid}.${key}`, value]));
-  for (const tid of tableIds) batch.update(at('tables', tid), seats(fields));
-  if (cid) batch.update(at('couples', cid), seats({ ...fields, pay: '' }));
+  const { look, photo, ...rest } = fields;
+  for (const tid of tableIds) batch.update(at('tables', tid), seats(keep.includes(tid) ? rest : fields));
+  if (cid) batch.update(at('couples', cid), seats({ ...(keep.includes(cid) ? rest : fields), pay: '' }));
   return batch.commit();
+}
+
+/* ---------- 養角色 ---------- */
+// 編號都固定，兩支手機同時按也只會存一次。
+
+const petNotes = (uid) => `users/${uid}/wishes`;
+export const pickEgg = (uid, hero) => put(soloBox(uid), 'notes', { kind: 'pet', name: '角色', hero }, `pet-${hero}`);
+export const claimEnergy = (uid, { key, pool, day, amount }, hero) => put(soloBox(uid), 'notes', { kind: 'xp', name: '能量', pool, day, gain: { [hero]: amount } }, key);
+export const foldEnergy = (uid, { id, ids, data }) => swap(soloBox(uid), 'notes', ids, data, id);
+export const raisePet = (uid, hero, notes) => swap(soloBox(uid), 'notes', notes.filter((n) => n.kind === 'buddy' && LOVERS.includes(n.hero) === LOVERS.includes(hero)).map((n) => n.id), { kind: 'buddy', name: '換養', hero });
+
+const wearing = (batch, uid, look, photo, { me, tables = [], couple }) => {
+  const seat = { [`people.${uid}.look`]: look, [`people.${uid}.photo`]: photo };
+  if (me) batch.update(at('users', uid), { look, photo });
+  for (const t of tables) batch.update(at('tables', t.id), seat);
+  if (couple) batch.update(at('couples', couple.id), seat);
+};
+/** 換角色。有 me 時，跟著我的頭像走的地方會一起換；另外選過的不動。 */
+export function wearLook(uid, look, { me, tables = [], couple }, photo = '') {
+  const batch = writeBatch(db);
+  const along = (world) => !me || follows(me, world.people[uid]);
+  wearing(batch, uid, look, photo, { me, tables: tables.filter(along), couple: couple && along(couple) ? couple : null });
+  return batch.commit();
+}
+/** 孵化或進化；正在用前一段當頭像的地方，跟著換成新的樣子。回傳有沒有換到頭像。 */
+export async function evolvePet(uid, hero, stage, { me, tables = [], couple }) {
+  const batch = writeBatch(db);
+  batch.set(at(petNotes(uid), `evo-${hero}-${stage}`), { kind: 'evo', name: '進化', hero, stage, createdAt: Date.now() });
+  const old = `${hero}-${stage - 1}`;
+  const uses = (p) => p && !p.photo && p.look === old;
+  const on = { me: uses(me) ? me : null, tables: tables.filter((t) => uses(t.people[uid])), couple: couple && uses(couple.people[uid]) ? couple : null };
+  wearing(batch, uid, `${hero}-${stage}`, '', on);
+  await batch.commit();
+  return !!(on.me || on.tables.length || on.couple);
 }
 
 /** 帳號另外存，只有本人和正要付錢的人讀得到；角色上只放「可收哪幾種」。 */

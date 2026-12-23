@@ -13,7 +13,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test tests/logic.test.js tests/diary.test.js",
+    "test": "node --test tests/logic.test.js tests/diary.test.js tests/pet.test.js",
     "emulators": "npx firebase-tools@14.27.0 emulators:start --only auth,firestore --project momey-84c2d",
     "test:rules": "node --test tests/rules.test.js tests/push.test.js"
   },

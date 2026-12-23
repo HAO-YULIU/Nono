@@ -1,6 +1,6 @@
 import { useContext, useState } from 'react';
 import { tell } from './ask.jsx';
-import { Avatar } from './art.jsx';
+import { PetAvatar } from './Pet.jsx';
 import { FEATURES, GROUPS, isOn } from './features.js';
 import { countdown, currentMeet, meetTime, needsSettling, nextStep, poolStatus, stageOf } from './logic.js';
 import { ChatDoor } from './Chat.jsx';
@@ -80,7 +80,7 @@ export function Hall({ inviting, onInvite, decorating, onDecorate, notices, ...p
         <Cover theme={table.theme} />
         <div className="table-name"><WorldPhoto path={`tables/${table.id}`} world={table} size={64} can={table.hostId === uid} /><div><h1>{table.name}</h1><p>{here.length} 人{met > 0 && `，一起聚過 ${met} 次`}</p></div></div>
         <ul className="people">
-          {here.map((p) => <li key={p.id}><Avatar person={p} size={48} label={false} /><span>{p.name}</span>{p.id === table.hostId && <small>桌長</small>}</li>)}
+          {here.map((p) => <li key={p.id}><PetAvatar person={p} size={48} /><span>{p.name}</span>{p.id === table.hostId && <small>桌長</small>}</li>)}
           <li><button className="add-person" aria-expanded={inviting} aria-label={inviting ? '收起邀請' : '邀朋友入座'} onClick={onInvite}><b aria-hidden="true">{inviting ? '×' : '＋'}</b><span>{inviting ? '收起' : '邀朋友'}</span></button></li>
         </ul>
       </header>
@@ -94,6 +94,7 @@ export function Hall({ inviting, onInvite, decorating, onDecorate, notices, ...p
         onPick={(f) => { if (!meet && !f.view) toast(`先發起一次聚會，就能用「${f.name}」`); }} />
       <div className="row links middle">
         <a className="link" href="#/help">怎麼用</a>
+        <a className="link" href="#/me/wear">換我的角色</a>
         {table.hostId === uid && <button className="link" aria-expanded={decorating} onClick={onDecorate}>{decorating ? '布置好了' : '布置大廳'}</button>}
       </div>
       {decorating && <Decorate {...props} />}

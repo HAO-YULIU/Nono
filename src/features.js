@@ -50,11 +50,13 @@ export const MY_GROUPS = [
   { id: 'self', name: '自己的生活', items: [
     { id: 'memo', name: '備忘清單', about: '要買的、要做的，可以設日期' },
     { id: 'habit', name: '每日打卡', about: '喝水、運動，看連續幾天' },
+    { id: 'pet', name: '養角色', about: '孵蛋、升級、三段進化，還能當頭像' },
     { id: 'pocket', name: '口袋名單', about: '存想吃的店，選店時能用' },
     { id: 'pick', name: '今天吃什麼', about: '不知道吃什麼就轉一下' },
   ] },
   { id: 'setting', name: '個人設定', items: [
     { id: 'look', name: '名字和頭像', about: '改名字、上傳頭像、忌口、生日' },
+    { id: 'wear', name: '各個地方的角色', about: '大廳、每一桌、情侶世界，用不同的角色' },
     { id: 'account', name: '我的帳號', about: '申請後，換手機資料不會不見' },
     { id: 'pay', name: '收款帳號', about: '加銀行、LINE Pay，朋友才知道怎麼付你' },
     { id: 'notify', name: '主畫面和通知', about: '像 App 一樣打開，有事會提醒你' },
@@ -74,6 +76,7 @@ export const LOVE_GROUPS = [
     { id: 'days', name: '紀念日', about: '每 100 天、週年、生日倒數' },
     { id: 'dates', name: '約會清單', about: '想去的地方，不知道去哪就轉一下' },
     { id: 'note', name: '小紙條', about: '留一句話，對方打開就看到' },
+    { id: 'pet', name: '情侶角色', about: '這裡才有的角色，養大當頭像' },
     { id: 'card', name: '對方小卡', about: '尺寸、喜歡的、不吃的都記著' },
     { id: 'set', name: '設定', about: '改在一起的日期、離開' },
   ] },
@@ -109,6 +112,8 @@ export const HOW = {
   note: '寫給對方的一句話，會出現在情侶世界的最上面。',
   card: '記下送禮和訂餐用得到的事，兩個人都看得到。',
   pocket: '輸入店名存起來，在朋友的桌子提名店家時可以直接選。',
+  pet: '每天用開桌做事就能領能量，能量會讓牠孵化、升級、進化。',
+  wear: '按「換」選角色。沒有另外選的地方，會跟著「我的頭像」一起換。',
   pick: '按「轉盤決定」，停在哪個就吃哪個。',
 };
 
