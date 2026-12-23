@@ -6,7 +6,7 @@ import { NotifyHint } from './Notify.jsx';
 import { Disc, Icon } from './scenes.jsx';
 import { ThemePicker, themeOf, useTheme } from './themes.jsx';
 import { clockText, phaseOf, taiwan } from './time.js';
-import { countdown, meetTime, voteClosed, waitingFor } from './logic.js';
+import { PLAN_KEEP, countdown, meetTime, voteClosed, waitingFor } from './logic.js';
 import { MAX_TABLES, createTable, peopleOf, saveTheme, setFreeUntil, useCouple, useList, useMyTables } from './store.js';
 import { AddLine, dateText, money, useAction, useNow } from './ui.jsx';
 
@@ -83,8 +83,11 @@ export default function Lobby({ uid, profile }) {
   const report = (id, value) => setFeeds((old) => ({ ...old, [id]: value }));
   const debts = mine.flatMap((t) => (feeds[t.id]?.transfers || []).filter((x) => !x.paid));
   const total = (side) => debts.filter((t) => t[side] === uid).reduce((sum, t) => sum + t.amount, 0);
-  const owe = total('from');
-  const due = total('to');
+  const notes = useList(`users/${uid}/wishes`) || [];
+  const ious = (dir) => notes.filter((n) => n.kind === 'iou' && !n.done && n.dir === dir).reduce((sum, n) => sum + n.amount, 0);
+  const owe = total('from') + ious('out');
+  const due = total('to') + ious('in');
+  const plan = notes.filter((n) => n.kind === 'plan' && n.at >= now - PLAN_KEEP && n.at < now + 7 * 86400000).sort((a, b) => a.at - b.at)[0];
   const all = mine.flatMap((table) => (feeds[table.id]?.meets || []).filter((m) => !m.absent[uid]).map((meet) => ({ meet, table })));
   const next = all.filter(({ meet }) => meet.slotId && meetTime(meet) > now - 3 * 3600000).sort((a, b) => meetTime(a.meet) - meetTime(b.meet))[0];
   const waiting = all.filter(({ meet }) => !voteClosed(meet, now) && waitingFor(meet, [{ id: uid }]).length > 0);
@@ -112,6 +115,7 @@ export default function Lobby({ uid, profile }) {
       )}
       {tables === null && <p className="slip error">讀不到你的桌子，請重新整理再試。</p>}
       {tables && <Next next={next} tables={mine} now={now} />}
+      {plan && <a className="reply mine-plan" href="#/me/mymeets"><span className="grow"><b>{plan.name}</b><small>{dateText(plan.at)}</small></span>{countdown(plan.at, now) || '現在'}</a>}
       {waiting.map(({ meet, table }) => <a key={meet.id} className="reply" href={`#/t/${table.id}/m/${meet.id}`}><span className="grow"><b>「{meet.name}」等你回覆</b><small>{table.name}</small></span>去回覆</a>)}
       {(owe > 0 || due > 0) && (
         <div className="totals"><a href="#/me/money" data-owe={owe > 0}>總共要付<b className="num">{money(owe)}</b></a><a href="#/me/money">總共可收<b className="num">{money(due)}</b></a></div>
@@ -134,12 +138,13 @@ export default function Lobby({ uid, profile }) {
         )}
         <div className="places">
           <a className="place-row" href="#/me"><span className="faces"><Avatar person={profile} size={40} label={false} /></span>
-            <span className="grow"><b>一人桌</b><small>自己用：記帳、備忘、打卡</small></span><i aria-hidden="true">›</i></a>
+            <span className="grow"><b>一人桌</b><small>自己用：記帳、行程、備忘、打卡</small></span><i aria-hidden="true">›</i></a>
           {COUPLE_OPEN && tables && <LoveCard couple={couple} uid={uid} now={now} />}
           {mine.map((t) => <TableRow key={t.id} table={t} uid={uid} onData={report} />)}
         </div>
         {tables && !mine.length && !opening && <p className="muted">想揪朋友？按「開新桌」，把連結傳到 LINE，就能一起約時間、選餐廳、分帳。</p>}
         {mine.length > 0 && <button className="free-switch" aria-pressed={amFree} onClick={toggleFree}><i />{amFree ? `有空到 ${clockText(freeUntil)}` : '我現在有空'}</button>}
+        <a className="link center" href="#/help">看全部功能</a>
         {tables && <p className="count">你的世界 {mine.length + 1}/{MAX_TABLES + 1}{!free && '，離開或收掉一桌才能再開'}</p>}
       </section>
       {mine.length > 0 && <StampCard meets={all.map((x) => x.meet).filter((m) => m.slotId && meetTime(m) < now)} now={now} />}

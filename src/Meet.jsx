@@ -71,7 +71,7 @@ export default function Meet({ tid, mid, uid, startTab, spot }) {
           <p>{meet.slotId ? dateText(meet.slots[meet.slotId]) : '時間還沒定'}<span>{meet.places[meet.placeId]?.name || '地點還沒定'}</span></p>
         </div>
       </header>
-      <section className="info">
+      <section className="info" data-calm={!step.tab && !step.settle && !meet.note}>
         {meet.note && <p className="note">{meet.note}</p>}
         <div className="next"><p><small>{step.tab || step.settle ? '現在要做' : '目前'}</small><b>{step.text}</b></p>
           {step.tab && <button className="btn primary" onClick={() => { setTab(step.tab); setAim(step.spot || ''); }}>去做</button>}
@@ -82,7 +82,7 @@ export default function Meet({ tid, mid, uid, startTab, spot }) {
         {tabs.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}><Icon name={id} />{name}</button>)}
       </div>
       {tab === 'plan' && <><Time {...props} /><Budget {...props} /><Places {...props} /><Deadline {...props} /></>}
-      {tab === 'bills' && <Bills {...props} bills={mine} allBills={bills} transfers={transfers} pool={pool} />}
+      {tab === 'bills' && <Bills {...props} bills={mine} allBills={bills} transfers={transfers} pool={pool} fresh={spot === 'new'} />}
       {tab === 'day' && <>{on('arrivals') && <Arrivals {...props} />}{on('orders') && <Orders {...props} />}{on('chores') && <Chores {...props} />}{on('food') && <Rating {...props} />}</>}
       {tab === 'play' && <>{on('ice') && <Icebreaker {...props} />}{on('draw') && <Draw {...props} />}{on('games') && <Games {...props} />}</>}
       <More {...props}>
@@ -164,7 +164,7 @@ function Deadline({ meet, act, run, canManage, closed }) {
     <section className="deadline" data-closed={closed}>
       {(closed || meet.deadline > 0) && <strong>{closed ? '投票已截止' : `投票到 ${dateText(meet.deadline)} 截止`}</strong>}
       {canManage && (
-        <details key={meet.deadline}><summary>{meet.deadline ? '更改' : '設定截止時間'}</summary>
+        <details key={meet.deadline} className="fold"><summary>{meet.deadline ? '更改' : '設定截止時間'}</summary>
           <AddLine label="截止時間" button="設定" empty="請選日期和時間" type="datetime-local"
             onAdd={(v) => (!(fromInput(v) > Date.now()) ? '截止時間要選現在以後的' : run(() => act.setDeadline(fromInput(v)), '截止時間設好了'))} />
           {meet.deadline > 0 && <button className="link" onClick={() => run(() => act.setDeadline(0), '已取消截止')}>取消截止，繼續投票</button>}
@@ -207,7 +207,7 @@ function Time({ table: { id: tid }, meet, people, uid, act, run, canManage, clos
             {best.includes(s) && <span className="best">最多人有空 {free(s.id).length}/{voters.length}</span>}
             {meet.slotId === s.id && <span className="picked">就這天</span>}
             <span className="acts">
-            {canManage && meet.slotId !== s.id && <button className="link" onClick={() => pick(s)}>選這個</button>}
+            {canManage && meet.slotId !== s.id && <button className="pill" onClick={() => pick(s)}>選這個</button>}
             {canManage && meet.slotId !== s.id && <button className="link" aria-label={`刪除 ${dateText(s.ms)}`} onClick={() => remove(s)}>刪除</button>}
             </span>
           </li>
@@ -281,7 +281,7 @@ function Places({ table: { id: tid }, meet, people, uid, act, run, canManage, cl
             {meet.placeId === p.id && <span className="picked">就這家</span>}
             <span className="acts">
             <a className="link" href={mapUrl(p.name)} target="_blank" rel="noreferrer">看地圖</a>
-            {canManage && meet.placeId !== p.id && <button className="link" onClick={() => pick(p)}>選這家</button>}
+            {canManage && meet.placeId !== p.id && <button className="pill" onClick={() => pick(p)}>選這家</button>}
             {(canManage || p.by === uid) && !closed && meet.placeId !== p.id && <button className="link" aria-label={`刪除 ${p.name}`} onClick={() => remove(p)}>刪除</button>}
             </span>
           </li>
@@ -302,8 +302,7 @@ function Places({ table: { id: tid }, meet, people, uid, act, run, canManage, cl
     : <Slip id="place" title="去哪一家？" note="一人一票">{body}</Slip>;
 }
 
-const WHEEL = ['#CB2E21', '#F2B632', '#1F6B45', '#F6C9CF', '#2F5D8C', '#F58F6A'];
-const DARK = new Set(['#CB2E21', '#1F6B45', '#2F5D8C']);
+const WHEEL = ['#FFC9C0', '#FFE0A3', '#BFE8D0', '#F9C6D6', '#C5DAFB', '#DDD0F8'];
 
 export function Wheel({ options, onPick }) {
   const [spin, setSpin] = useState({ turn: 0, busy: false });
@@ -328,13 +327,13 @@ export function Wheel({ options, onPick }) {
             const label = [...o.name].length > 6 ? `${[...o.name].slice(0, 5).join('')}…` : o.name;
             return (
               <g key={o.id}>
-                <path d={`M100 100L${x1} ${y1}A94 94 0 ${part > 180 ? 1 : 0} 1 ${x2} ${y2}z`} fill={color(i)} stroke="#1F2A44" strokeWidth="2.500" />
-                <text x="100" y="42" textAnchor="middle" fontSize="13" fontWeight="700" fill={DARK.has(color(i)) ? '#fff' : '#1F2A44'}
+                <path d={`M100 100L${x1} ${y1}A94 94 0 ${part > 180 ? 1 : 0} 1 ${x2} ${y2}z`} fill={color(i)} stroke="#fff" strokeWidth="3" />
+                <text x="100" y="42" textAnchor="middle" fontSize="13" fontWeight="700" fill="#23263A"
                   transform={`rotate(${(i + 0.5) * part} 100 100)`}>{label}</text>
               </g>
             );
           })}
-          <circle cx="100" cy="100" r="15" fill="#FBFCFA" stroke="#1F2A44" strokeWidth="3" />
+          <circle cx="100" cy="100" r="14" fill="#fff" />
         </svg>
       </div>
       <button className="btn primary" disabled={spin.busy} onClick={go}>{spin.busy ? '轉轉轉…' : '轉盤決定'}</button>
@@ -342,8 +341,8 @@ export function Wheel({ options, onPick }) {
   );
 }
 
-function Bills({ table, meet, people, uid, act, run, bills, allBills, transfers, pool }) {
-  const [editing, setEditing] = useState(null);
+function Bills({ table, meet, people, uid, act, run, bills, allBills, transfers, pool, fresh }) {
+  const [editing, setEditing] = useState(fresh ? 'new' : null);
   const form = { tid: table.id, meetId: meet.id, absent: meet.absent, orders: meet.orders, people, bills: allBills, transfers, pool, onClose: () => setEditing(null) };
   const seated = people.filter((p) => !p.gone);
   const came = seated.filter((p) => !meet.absent[p.id]);

@@ -138,7 +138,7 @@ function Inside({ couple, uid, asked }) {
       )}
       {part === 'ask' && <Ask {...props} partner={partner} today={today} onAdded={tell('ask')} />}
       {part === 'days' && <Days {...props} days={days} nth={nth} home={home} />}
-      {part === 'dates' && <Memo id="dates" kind="date" title="約會清單" label="想一起做什麼" empty="還沒有想去的地方。看到不錯的店或展覽就丟進來。" box={box} notes={notes} nameOf={nameOf}>{(open) => <PickDate key={open.length} list={open} />}</Memo>}
+      {part === 'dates' && <Memo id="dates" kind="date" title="約會清單" label="想一起做什麼" hint="例如：去看海" empty="還沒有想去的地方。看到不錯的店或展覽就丟進來。" box={box} notes={notes} nameOf={nameOf}>{(open) => <PickDate key={open.length} list={open} />}</Memo>}
       {part === 'note' && <Letters {...props} partner={partner} nameOf={nameOf} onAdded={tell('note')} />}
       {part === 'card' && <Cards {...props} />}
       {part === 'ledger' && <Ledger id="ledger" {...money} />}

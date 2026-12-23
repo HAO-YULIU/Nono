@@ -11,12 +11,12 @@ import { Fixed, Goals, Ledger } from './Ledger.jsx';
 import { Habits, Memo, toggleHabit, toggleMemo } from './Notes.jsx';
 import { pushRooms } from './push.js';
 import { Say } from './scenes.jsx';
-import { dayNumber } from './time.js';
+import { clockText, dayNumber } from './time.js';
 import { MY_GROUPS } from './features.js';
 import { Menu } from './Menu.jsx';
 import { PayHint } from './Payout.jsx';
 import { MyMeets, MyMoney, MyTodo, PickMeal, TableFeed } from './Mine.jsx';
-import { mapUrl, meetTime, sameName, voteClosed, waitingFor } from './logic.js';
+import { PLAN_KEEP, mapUrl, meetTime, sameName, voteClosed, waitingFor } from './logic.js';
 import { addWish, removeOwn, saveProfile, soloBox, useCouple, useList, useMyTables } from './store.js';
 import { AddLine, Check, Slip, money, useAction, useNow } from './ui.jsx';
 
@@ -41,7 +41,7 @@ export default function Solo({ user, uid, profile, part: asked }) {
   const todo = all.flatMap(({ table, meets: list }) => list.flatMap((meet) => Object.entries(meet.chores)
     .filter(([, c]) => c.who === uid && !c.done).map(([id, c]) => ({ id, text: c.text, meet, table }))));
   const debts = all.flatMap(({ table, transfers }) => transfers.filter((t) => !t.paid && (t.from === uid || t.to === uid)).map((t) => ({ t, table })));
-  const count = { mymeets: meets.length, todo: todo.length, money: debts.length };
+  const count = { mymeets: meets.length + notes.filter((n) => n.kind === 'plan' && n.at >= now - PLAN_KEEP).length, todo: todo.length, money: debts.length + notes.filter((n) => n.kind === 'iou' && !n.done).length };
   const box = soloBox(uid);
   const props = { box, notes, entries: spends, me: uid };
   count.fixed = notes.filter((n) => n.kind === 'fixed').filter((f) => { const x = fixedState(f, spends, now); return !x.paid && x.left <= 0; }).length;
@@ -63,9 +63,9 @@ export default function Solo({ user, uid, profile, part: asked }) {
           <Menu groups={MY_GROUPS} link={(f) => `#/me/${f.id}`} badge={(f) => (f.id === 'account' ? !user.email && '還沒綁' : count[f.id])} />
         </>
       )}
-      {part === 'mymeets' && <MyMeets meets={meets} now={now} />}
+      {part === 'mymeets' && <MyMeets meets={meets} now={now} box={box} notes={notes} rooms={all} uid={uid} />}
       {part === 'todo' && <MyTodo todo={todo} uid={uid} run={run} />}
-      {part === 'money' && <MyMoney debts={debts} uid={uid} />}
+      {part === 'money' && <MyMoney debts={debts} uid={uid} box={box} notes={notes} rooms={all} now={now} />}
       {part === 'pick' && <PickMeal key={wishes.length > 1} wishes={wishes} />}
       {part === 'look' && tables && couple !== undefined && (
         <Slip title="我的角色">
@@ -79,7 +79,7 @@ export default function Solo({ user, uid, profile, part: asked }) {
       {part === 'memo' && <Memo id="memo" kind="memo" title="備忘清單" label="要買或要做什麼" empty="清單是空的。想到什麼就先記下來。" box={box} notes={notes} />}
       {part === 'habit' && <Habits box={box} notes={notes} />}
       {part === 'pocket' && <Slip id="pocket" title="口袋名單" note={wishes.length ? `${wishes.length} 家` : ''}>
-        <AddLine label="想吃的店" button="放進口袋" empty="請輸入店名" maxLength={60} onAdd={(v) => (wishes.some((w) => sameName(w.name, v)) ? '這家已經在口袋裡了' : run(() => addWish(uid, v)))} />
+        <AddLine label="想吃的店" button="放進口袋" empty="請輸入店名" maxLength={60} placeholder="例如：阿明熱炒" onAdd={(v) => (wishes.some((w) => sameName(w.name, v)) ? '這家已經在口袋裡了' : run(() => addWish(uid, v)))} />
         {!wishes.length && <Say look="clam">先存起來，之後在任何一桌都能直接提名。</Say>}
         <ul className="lines">
           {wishes.map((w) => (
@@ -108,11 +108,13 @@ function Today({ box, spends, notes, now, run }) {
   const habits = notes.filter((n) => n.kind === 'habit');
   const did = (h) => notes.some((n) => n.kind === 'mark' && n.habit === h.id && n.day === day);
   const memos = notes.filter((n) => n.kind === 'memo' && !n.done && n.due && dayNumber(n.due) <= day);
+  const plans = notes.filter((n) => n.kind === 'plan' && dayNumber(n.at) === day && n.at >= now - PLAN_KEEP).sort((a, b) => a.at - b.at);
   return (
     <section className="slip today">
       <a className="today-money" href="#/me/spend"><span className="grow"><small>今天花了</small><b className="num">{money(r.today)} 元</b></span>
         <span className="grow"><small>{limit ? (r.left < 0 ? '這個月超過' : '這個月還能花') : '這個月花了'}</small><b className={`num ${r.left < 0 && limit ? 'late' : ''}`}>{money(limit ? Math.abs(r.left) : r.spent)} 元</b></span></a>
       <a className="btn primary" href="#/me/spend">記一筆</a>
+      {plans.map((n) => <a key={n.id} className="plan-today" href="#/me/mymeets"><b className="num">{clockText(n.at)}</b><span className="grow">{n.name}</span></a>)}
       {habits.length > 0 && <div className="chips" role="group" aria-label="今天的打卡">{habits.map((h) => <button key={h.id} aria-pressed={did(h)} disabled={run.busy} onClick={() => run.once(() => toggleHabit(box, notes, h.id, day))}>{did(h) && '✓ '}{h.name}</button>)}</div>}
       {memos.length > 0 && <ul className="lines">{memos.map((n) => <li key={n.id}><Check checked={false} disabled={run.busy} onChange={() => run.once(() => toggleMemo(box, n), `「${n.name}」完成了`)}><span>{n.name}<small>{dayNumber(n.due) < day ? '已經過期' : '今天要做'}</small></span></Check></li>)}</ul>}
     </section>

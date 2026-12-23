@@ -14,7 +14,7 @@ export const toggleMemo = (box, n) => {
   return done ? swap(box, 'notes', id, rest, base) : swap(box, 'notes', id, { ...rest, done: true }, `${base}-done`);
 };
 
-export function Memo({ id, kind, title, box, notes, label, empty, nameOf, children }) {
+export function Memo({ hint = '例如：買衛生紙', id, kind, title, box, notes, label, empty, nameOf, children }) {
   const run = useAction();
   const now = useNow();
   const [date, setDate] = useState('');
@@ -29,7 +29,7 @@ export function Memo({ id, kind, title, box, notes, label, empty, nameOf, childr
   return (
     <>
       <Slip id={id} title={title} note={open.length ? `${open.length} 件` : ''}>
-        <AddLine label={label} button="加入" empty="請先寫內容" maxLength={60} onAdd={async (name) => {
+        <AddLine label={label} button="加入" empty="請先寫內容" maxLength={60} placeholder={hint} onAdd={async (name) => {
           if (open.some((n) => n.name === name)) return '清單裡已經有這一項了';
           const ok = await run(() => put(box, 'notes', { kind, name, ...(date && { due: noonOf(date) }) }));
           if (ok) setDate(clear(date));

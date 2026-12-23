@@ -227,7 +227,7 @@ function Settle({ table, uid, people, meets, bills, transfers, run }) {
           <li key={t.id} data-paid={t.paid} data-mine={t.from === uid || t.to === uid}>
             <div className="flow">
               <Avatar person={person(t.from)} size={42} label={false} /><span>{person(t.from).name}<i aria-label="付給"> → </i>{person(t.to).name}</span>
-              <Avatar person={person(t.to)} size={42} label={false} /><b className="num">{money(t.amount)}</b>
+              <Avatar person={person(t.to)} size={42} label={false} /><b className="num yuan">{money(t.amount)}</b>
             </div>
             {!t.paid && person(t.to).pay && <p className="pay">可以收：{person(t.to).pay}</p>}
             {!t.paid && t.from === uid && !person(t.to).guest && <PayoutReveal tid={table.id} transfer={t} me={person(uid)} payee={person(t.to)} />}

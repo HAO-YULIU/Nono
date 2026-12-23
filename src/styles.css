@@ -44,7 +44,7 @@ summary { cursor: pointer; min-height: 44px; padding: 10px 0; } .fold > summary 
 /* 區塊 */
 .slip, .steps, .now, .menu, .info { background: var(--paper); border-radius: 16px; padding: 18px; }
 .slip { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); scroll-margin-top: 60px; }
-.slip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .slip-head span { font-size: 14px; color: var(--soft); white-space: nowrap; }
+.slip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .slip-head > span:not(.disc) { font-size: 14px; color: var(--soft); white-space: nowrap; }
 .how { color: var(--soft); font-size: 15px; margin-top: -8px; }
 .lines > li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 54px; padding: 6px 0; border-bottom: 1px solid var(--line); } .lines > li:last-child { border-bottom: 0; }
 .rows > li { padding: 0; } .rows a { flex: 1; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 6px 0; color: inherit; text-decoration: none; } .state { font-weight: 700; } .sub { display: flex; justify-content: space-between; } .sub b { font-weight: 700; }
@@ -216,3 +216,24 @@ input:not([type=radio], [type=checkbox]), select, textarea { width: 100%; min-wi
 .btn, .chips button, .place-row, .quick a, .plaques a, .week button { transition: scale .12s, background .12s; } .btn:active, .chips button:active, .quick a:active, .week button:active { scale: .96; } .place-row:active, .plaques a:active { background: var(--ground); }
 @media (min-width: 700px) { .shop { margin: 0; border-radius: 24px; padding: 20px; } .home .quick { padding: 18px; } }
 @media (prefers-reduced-motion: reduce) { .btn, .chips button, .place-row, .quick a, .plaques a, .week button { transition: none; } }
+
+/* 整理：每個功能的標題有自己的圖示；只有主要動作用顏色 */
+.slip-head .disc { width: 38px; height: 38px; border-radius: 12px; } .slip-head { align-items: center; } .slip-head h2 { margin-right: auto; } .slip-head > span:not(.disc) { flex: none; }
+.link[aria-label^='刪除'], .link[aria-label^='修改'] { color: var(--soft); font-weight: 400; }
+.add.full { grid-template-columns: minmax(0, 1fr); gap: 14px; } .add.full > label { grid-row: auto !important; } .add.full .btn { grid-row: auto; width: 100%; } .add.full .check { justify-self: start; }
+.panel { padding: 16px; border-radius: 16px; background: var(--ground); } .panel input, .panel select { background: #fff; } .panel .choice { background: #e6e8f0; }
+.pill { min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: var(--tint); color: var(--accent); font: 700 15px 'Noto Sans TC', sans-serif; white-space: nowrap; cursor: pointer; } .option { row-gap: 2px; } .option .acts { align-items: center; }
+.deadline { padding: 0; } .deadline > .fold { padding: 4px 18px; border-radius: 20px; background: var(--paper); box-shadow: 0 1px 2px rgb(35 38 58 / .05), 0 10px 24px -18px rgb(35 38 58 / .28); } .deadline .fold > summary { font-size: 16px; font-weight: 700; color: var(--ink); } .deadline .add { margin: 0 0 14px; }
+.date-chip { flex: none; display: grid; justify-items: center; align-content: center; width: 46px; height: 50px; border-radius: 13px; background: var(--tint); color: var(--accent); line-height: 1.15; } .date-chip small { color: inherit; font-size: 12px; } .date-chip b { font-size: 19px; font-weight: 900; } .rows > li:not(:has(> a)) { gap: 12px; min-height: 66px; padding: 6px 0; }
+.initial { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: var(--ground); font-weight: 700; } .owed + .owed { margin-top: 6px; } .owed .sub { padding-bottom: 6px; border-bottom: 1px solid var(--line); } .owed[data-tone=red], .owed[data-tone=green] { background: none; color: inherit; } .owed[data-tone=red] .sub b { color: var(--red); } .owed[data-tone=green] .sub b { color: var(--green); }
+.plan-today { display: flex; gap: 14px; align-items: center; min-height: 48px; padding: 8px 14px; border-radius: 14px; background: #e3edfd; color: var(--ink); text-decoration: none; } .plan-today b { color: #2a62c0; } .reply.mine-plan { background: #e3edfd; } .reply.mine-plan small { color: #3f5379; }
+.guide-hello .kinds { width: 100%; text-align: left; } .guide-hello .kinds .disc { flex: none; } .guide-hello .gathering { scale: .8; margin: -20px 0 -30px; }
+.guide-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 0; padding: 20px 12px; border-radius: 20px; background: var(--paper); } .guide-grid li { flex: 0 0 33.33%; } .guide-grid a { color: inherit; text-decoration: none; } .guide-grid li:not(:has(a)), .guide-grid a { display: grid; justify-items: center; gap: 8px; text-align: center; font-size: 15px; } .guide-grid .disc { width: 50px; height: 50px; border-radius: 16px; } .guide-grid b { font-weight: 500; }
+.guide-stages { display: grid; gap: 10px; } .guide-stages > li { padding: 12px 16px; border-radius: 18px; background: var(--paper); } .guide-stages > li > b { display: block; margin-bottom: 8px; } .guide-stages ul { display: flex; flex-wrap: wrap; gap: 8px 14px; } .guide-stages ul li { display: flex; align-items: center; gap: 6px; font-size: 14px; } .guide-stages .disc { width: 28px; height: 28px; border-radius: 9px; } .guide-stages .disc .icon { width: 16px; height: 16px; }
+.yuan::after { content: ' 元'; font-size: max(13px, .6em); font-weight: 500; }
+.chips.cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(38px, 1fr)); gap: 5px; } .chips.cats button { padding: 0; justify-content: center; }
+label.inline { display: flex; align-items: center; gap: 14px; } label.inline input { flex: 1; min-width: 0; margin: 0; }
+.lines:not(:empty) + .add.full { margin-top: 6px; padding-top: 18px; border-top: 1px solid var(--line); }
+.meet-head { padding: 14px 16px; gap: 14px; } .meet-head h1 { font-size: 22px; line-height: 1.3; } .info[data-calm=true] { padding: 0 6px; background: none; box-shadow: none; } .info[data-calm=true] .next p { display: flex; gap: 10px; align-items: baseline; } .info[data-calm=true] .next b { font-size: 15px; font-weight: 500; }
+.badges { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .badges li { flex-direction: column; justify-content: flex-start; gap: 10px; padding: 18px 10px 14px; border: 0; border-radius: 18px; background: var(--ground); text-align: center; } .badges li .grow { flex: none; } .badges li[data-won=false] .medal { background: #e3e6ee; }
+.lines .late { white-space: nowrap; } @media (max-height: 690px) { .guide-hello .gathering { scale: .65; margin: -34px 0 -44px; } .guide { gap: 8px; } .guide-stages { gap: 7px; } .guide-stages > li { padding: 10px 14px; } }

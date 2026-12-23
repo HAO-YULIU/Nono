@@ -56,7 +56,7 @@ export function PayoutEditor({ uid, tableIds }) {
         </form>
       )}
       {peeks.length > 0 && (
-        <details><summary>看過帳號的人（{peeks.length}）</summary>
+        <details className="fold"><summary>看過帳號的人（{peeks.length}）</summary>
           <ul className="lines">{[...peeks].reverse().map((p) => <li key={p.id}><span className="grow">{p.name}</span><small>{dateText(p.createdAt)}</small></li>)}</ul>
         </details>
       )}

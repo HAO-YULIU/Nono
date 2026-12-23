@@ -71,7 +71,7 @@ export default function App() {
 
   let screen = <Loading />;
   if (!greeted || route.page === 'help') {
-    screen = <Guide invited={!!invited || route.page === 'c'} done={() => { setGreeted(true); if (route.page === 'help') location.hash = '#/'; }} />;
+    screen = <Guide linked={route.page === 'help' && greeted} invited={!!invited || route.page === 'c'} done={() => { setGreeted(true); if (route.page === 'help') location.hash = '#/'; }} />;
   } else if (atDoor.current) screen = <Entrance invited={invited} uid={user?.uid} onEntering={setEntering} />;
   else if (user && profile) screen = <Inside key={user.uid} user={user} uid={user.uid} profile={profile} route={route} />;
   return (

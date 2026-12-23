@@ -3,8 +3,14 @@ import { Figure } from './art.jsx';
 import { COUPLE_OPEN, GROUPS, LOVE_GROUPS, MY_GROUPS } from './features.js';
 import { Gathering, Disc } from './scenes.jsx';
 
-const PAGES = [...GROUPS, { name: '自己用也可以', look: 'clam', intro: '在「一人桌」，只有你看得到。', items: MY_GROUPS.filter((g) => g.id === 'purse' || g.id === 'self').flatMap((g) => g.items) },
-  ...(COUPLE_OPEN ? [{ name: '兩個人的情侶世界', look: 'chili', intro: '每人最多一個，只有你們看得到。', items: LOVE_GROUPS.slice(0, 2).flatMap((g) => g.items) }] : [])];
+const own = MY_GROUPS.filter((g) => g.id !== 'setting').flatMap((g) => g.items);
+// 三種用法各一頁；朋友的功能多，照時間順序分成四段。
+const PAGES = [
+  { name: '自己用', look: 'clam', intro: '一人桌：只有你看得到。', items: own },
+  ...(COUPLE_OPEN ? [{ name: '兩個人用', look: 'chili', intro: '情侶世界：每人最多一個。', items: LOVE_GROUPS.slice(0, 2).flatMap((g) => g.items) }] : []),
+  { name: '一群朋友用', look: 'beer', intro: '從約時間到算清錢，照順序做。', stages: GROUPS },
+];
+const KINDS = [['habit', '自己', '記帳、行程、備忘、打卡'], ['love', '另一半', '一起記帳、紀念日、每日一問'], ['meets', '一群朋友', '約時間、選餐廳、分帳']];
 const KEY = 'kaizhuo-guide';
 // 瀏覽器不給存時，當作看過，才不會每次都跳出來
 export const seenGuide = () => { try { return !!localStorage.getItem(KEY); } catch { return true; } };
@@ -22,7 +28,7 @@ const JOIN = [
 ];
 
 /** 第一次打開時的介紹；之後從大廳的「怎麼用」可以再看。 */
-export function Guide({ invited, done }) {
+export function Guide({ invited, linked, done }) {
   const [step, setStep] = useState(0);
   const title = useRef();
   const last = PAGES.length + 1;
@@ -39,15 +45,17 @@ export function Guide({ invited, done }) {
         {step === 0 && (
           <div className="guide-hello">
             <Gathering />
-            <h1 ref={title} tabIndex="-1">跟朋友聚會，<br />從約時間到算清錢</h1>
+            <h1 ref={title} tabIndex="-1">生活和聚會，<br />一個地方管好</h1>
+            <ul className="guide-list kinds">{KINDS.map(([icon, name, text]) => <li key={name}><Disc name={icon} /><span><b>{name}</b>{text}</span></li>)}</ul>
             <p>不用下載，也不用註冊。</p>
           </div>
         )}
         {group && (
           <>
             <header className="guide-head"><svg viewBox="0 0 64 64" aria-hidden="true" stroke="#1F2A44" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><Figure look={group.look} /></svg>
-              <div><h2 ref={title} tabIndex="-1">{group.name === '當天' ? '聚會當天' : group.name}</h2><p>{group.intro}</p></div></header>
-            <ul className="guide-list">{group.items.map((f) => <li key={f.id}><Disc name={f.id} /><span><b>{f.name}</b>{f.about}</span></li>)}</ul>
+              <div><h2 ref={title} tabIndex="-1">{group.name}</h2><p>{group.intro}{linked && group.items === own && '點一下就能用。'}</p></div></header>
+            {group.items && <ul className="guide-grid">{group.items.map((f) => { const face = <><Disc name={f.id} /><b>{f.name}</b></>; return <li key={f.id}>{linked && own.includes(f) ? <a href={`#/me/${f.id}`}>{face}</a> : face}</li>; })}</ul>}
+            {group.stages && <ol className="guide-stages">{group.stages.map((g) => <li key={g.id}><b>{g.name}</b><ul>{g.items.map((f) => <li key={f.id}><Disc name={f.id} />{f.name}</li>)}</ul></li>)}</ol>}
           </>
         )}
         {step === last && (

@@ -10,14 +10,14 @@ import { Say } from './scenes.jsx';
 import { Slip, clear, dayText, money, saveCsv, tidy, useAction, useNow } from './ui.jsx';
 
 const BLANK = { kind: 'out', name: '', amount: '', cat: '', date: '', payer: '', mode: 'half', own: '' };
-const wrongAmount = (text) => (!/^\d{1,8}$/.test(text) || +text <= 0) && '請輸入大於 0 的整數金額';
+export const wrongAmount = (text) => (!/^\d{1,8}$/.test(text) || +text <= 0) && '請輸入大於 0 的整數金額';
 /** 金額很大時多問一次，防止多打一個 0。 */
-const sure = (amount) => amount < 50000 || ask({ title: `${money(amount)} 元，對嗎？`, text: '金額有點大，確認一下有沒有多打一個 0。', yes: '沒有錯', no: '我再看看' });
+export const sure = (amount) => amount < 50000 || ask({ title: `${money(amount)} 元，對嗎？`, text: '金額有點大，確認一下有沒有多打一個 0。', yes: '沒有錯', no: '我再看看' });
 
 export const Meter = ({ value, max, label }) => (
   <div className="meter" data-over={value > max} role="img" aria-label={label}><i style={{ width: `${Math.min(100, Math.max(0, (value / max) * 100))}%` }} /></div>
 );
-const Choice = ({ label, options, value, onPick }) => (
+export const Choice = ({ label, options, value, onPick }) => (
   <div className="choice" role="group" aria-label={label}>{options.map(([id, name]) => <button key={id} type="button" aria-pressed={value === id} onClick={() => onPick(id)}>{name}</button>)}</div>
 );
 
@@ -115,7 +115,7 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
             <label>項目<input value={f.name} maxLength={40} placeholder={f.kind === 'in' ? '例如：打工薪水' : '例如：早餐'} onChange={(e) => set({ name: e.target.value, ...(f.quick && { cat: '', quick: false }) })} /></label>
             <label>金額<input value={f.amount} inputMode="numeric" placeholder="0" onChange={(e) => set({ amount: tidy(e.target.value) })} /></label>
           </div>
-          {f.kind === 'out' && <div className="chips" role="group" aria-label="分類">{CATS.filter(([c]) => !pair || c !== 'meet').map(([c, name]) => <button key={c} type="button" aria-pressed={!!(f.cat || f.name.trim()) && cat === c} onClick={() => set({ cat: c })}>{name}</button>)}</div>}
+          {f.kind === 'out' && <div className="chips cats" role="group" aria-label="分類">{CATS.filter(([c]) => !pair || c !== 'meet').map(([c, name]) => <button key={c} type="button" aria-pressed={!!(f.cat || f.name.trim()) && cat === c} onClick={() => set({ cat: c })}>{name}</button>)}</div>}
           {both && (
             <>
               <div><span className="field-name">誰付的</span><Choice label="誰付的" options={people.map((p) => [p.id, nameOf(p.id)])} value={payer} onPick={(p) => set({ payer: p })} /></div>
@@ -123,7 +123,7 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
               {f.mode === 'own' && <label>{nameOf(other.id)}分擔多少元<input value={f.own} inputMode="numeric" onChange={(e) => set({ own: tidy(e.target.value) })} /></label>}
             </>
           )}
-          <label>日期<input type="date" max={today} value={f.date || today} onChange={(e) => set({ date: e.target.value })} /></label>
+          <label className="inline">日期<input type="date" max={today} value={f.date || today} onChange={(e) => set({ date: e.target.value })} /></label>
           {error && <p className="error" role="alert">{error}</p>}
           <div className="row"><button className="btn primary grow" disabled={run.busy}>{editing ? '存好修改' : '記下來'}</button>
             {editing && <button type="button" className="btn" onClick={() => { setEditing(null); setF(BLANK); setError(''); }}>取消</button>}</div>
@@ -137,9 +137,9 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
           <button className="round-btn" aria-label="下個月" disabled={back === 0} onClick={() => setBack(back - 1)}>›</button>
         </header>
         <dl className="figures">
-          <div><dt>花了</dt><dd className="num">{money(r.spent)}</dd></div>
-          {r.earned > 0 && <><div><dt>收入</dt><dd className="num fine">{money(r.earned)}</dd></div><div><dt>剩下</dt><dd className={`num ${r.earned < r.spent ? 'late' : ''}`}>{money(r.earned - r.spent)}</dd></div></>}
-          {both && people.map((p) => <div key={p.id}><dt>{nameOf(p.id)}先付</dt><dd className="num">{money(r.days.flatMap((d) => d.items).filter((e) => isSpend(e) && e.payer === p.id).reduce((t, e) => t + e.amount, 0))}</dd></div>)}
+          <div><dt>花了</dt><dd className="num yuan">{money(r.spent)}</dd></div>
+          {r.earned > 0 && <><div><dt>收入</dt><dd className="num fine yuan">{money(r.earned)}</dd></div><div><dt>剩下</dt><dd className={`num yuan ${r.earned < r.spent ? 'late' : ''}`}>{money(r.earned - r.spent)}</dd></div></>}
+          {both && people.map((p) => <div key={p.id}><dt>{nameOf(p.id)}先付</dt><dd className="num yuan">{money(r.days.flatMap((d) => d.items).filter((e) => isSpend(e) && e.payer === p.id).reduce((t, e) => t + e.amount, 0))}</dd></div>)}
         </dl>
         {back === 0 && (limit > 0
           ? <div className="limit"><Meter value={r.spent} max={limit} label={`上限 ${money(limit)} 元，已花 ${money(r.spent)} 元`} />
@@ -190,14 +190,17 @@ export function Fixed({ box, entries, notes, me, people = [], onAdded }) {
   }, '已記進帳裡');
   const total = list.reduce((t, x) => t + x.fix.amount, 0);
   return (
+    <>
     <Slip id="fixed" title="固定支出" note={total ? `每月 ${money(total)} 元` : ''}>
       {!list.length && <Say look="shrimp">還沒有項目。像房租、手機費、影音訂閱，加進來就不會忘記。</Say>}
       <ul className="lines">{list.map((x) => (
-        <li key={x.fix.id}><span className="grow"><b>{x.fix.name}</b><small>每月 {x.fix.day} 號，<span className={!x.s.paid && x.s.left <= 0 ? 'late' : ''}>{x.s.paid ? '這個月付了' : x.s.left < 0 ? `過了 ${-x.s.left} 天` : x.s.left === 0 ? '今天要付' : `還有 ${x.s.left} 天`}</span></small></span><b className="num">{money(x.fix.amount)}</b>
-          <span className="acts">{!x.s.paid && <button className="link" disabled={run.busy} onClick={() => pay(x)}>這個月付了</button>}
+        <li key={x.fix.id}><span className="grow"><b>{x.fix.name}</b><small>每月 {x.fix.day} 號，<span className={!x.s.paid && x.s.left <= 0 ? 'late' : ''}>{x.s.paid ? '這個月付了' : x.s.left < 0 ? `過了 ${-x.s.left} 天` : x.s.left === 0 ? '今天要付' : `還有 ${x.s.left} 天`}</span></small></span><b className="num yuan">{money(x.fix.amount)}</b>
+          <span className="acts">{!x.s.paid && <button className="pill" disabled={run.busy} onClick={() => pay(x)}>這個月付了</button>}
             <button className="link" aria-label={`刪除 ${x.fix.name}`} onClick={async () => { if (await askDelete(x.fix.name, '以後不會再提醒，已經記進帳裡的不受影響。')) run(() => drop(box, 'notes', x.fix.id), '已刪除'); }}>刪除</button></span></li>
       ))}</ul>
       {both && list.length > 0 && <p className="muted">誰按「這個月付了」，就算誰先付，兩個人各分一半。要改的話，到共同記帳修改那一筆。</p>}
+    </Slip>
+    <Slip title="加一項固定支出">
       <form className="stack" onSubmit={add} noValidate>
         <div className="dish-line">
           <label>項目<input value={f.name} maxLength={40} placeholder="例如：手機費" onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
@@ -208,6 +211,7 @@ export function Fixed({ box, entries, notes, me, people = [], onAdded }) {
         <button className="btn primary" disabled={run.busy}>加入</button>
       </form>
     </Slip>
+    </>
   );
 }
 

@@ -45,7 +45,7 @@ export function Draw({ meet, people, uid, act, run }) {
       {mode === 'one'
         ? <label>抽誰來做什麼（可留空）<input value={task} maxLength={30} placeholder="例如：去拿飲料" onChange={(e) => setTask(e.target.value)} /></label>
         : <label>分成幾組<select value={teams} onChange={(e) => setCount(+e.target.value)}>{Array.from({ length: most - 1 }, (_, i) => <option key={i} value={i + 2}>{i + 2} 組</option>)}</select></label>}
-      <details><summary>誰參加：{names.length} 人</summary>
+      <details className="fold"><summary>誰參加：{names.length} 人</summary>
         <div className="eaters">{all.map((p) => <Check key={p.id} checked={!out[p.id]} onChange={(on) => setOut({ ...out, [p.id]: !on })}>{p.name}</Check>)}</div></details>
       <button className="btn primary" onClick={draw}>{mode === 'one' ? '抽！' : '開始分組'}</button>
     </Slip>
@@ -89,7 +89,7 @@ export function Games({ meet, people, act, run }) {
         <button className="btn" disabled={run.busy}>記下這一局</button>
       </form>
       {games.length > 0 && (
-        <details><summary>每局紀錄</summary>
+        <details className="fold"><summary>每局紀錄</summary>
           <ul className="lines">{games.map((g) => (
             <li key={g.id}><span className="grow">{g.name}<small>{Object.entries(g.scores).map(([id, n]) => `${person(id).name} ${n}`).join('、')}</small></span>
               <button className="link" aria-label={`刪除 ${g.name}`} onClick={async () => { if (await askDelete(g.name, '這一局的分數會從排名扣掉。')) run(() => act.removeGame(g.id)); }}>刪除</button></li>

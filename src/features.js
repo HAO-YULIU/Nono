@@ -36,9 +36,9 @@ export const COUPLE_OPEN = true;
 // 一人桌：只有自己看得到。id 就是網址 #/me/{id}。
 export const MY_GROUPS = [
   { id: 'friends', name: '跟朋友的事', items: [
-    { id: 'mymeets', name: '我的聚會', about: '每一桌要去的聚會排在一起' },
+    { id: 'mymeets', name: '我的行程', about: '自己的事和每一桌的聚會，都能加' },
     { id: 'todo', name: '我的待辦', about: '朋友分工給我的事' },
-    { id: 'money', name: '要付可收', about: '我欠誰、誰欠我' },
+    { id: 'money', name: '要付可收', about: '誰欠你、你欠誰，自己也能記' },
   ] },
   { id: 'purse', name: '自己的錢', items: [
     { id: 'spend', name: '記帳', about: '花費和收入，看這個月還能花多少' },
@@ -91,9 +91,9 @@ export const HOW = {
   pool: '先記每人交了多少，之後記帳時「誰先付」選公費，就會從裡面扣。',
   food: '選過店的聚會結束後，會自動出現在這裡。',
   badges: '照大家的紀錄自動頒發，不用自己領。',
-  mymeets: '點一場聚會，就會進到那一桌。',
+  mymeets: '自己的事直接加；選朋友的桌子，就會在那一桌揪聚會。',
   todo: '做完就打勾，朋友也會看到。',
-  money: '點一筆，就會到那一桌的「結帳」付錢或催款。',
+  money: '借錢、代墊直接記；聚會的帳選那一桌，會自動算好。',
   spend: '輸入項目和金額，按「記下來」。分類會自動猜，也可以自己改。',
   ledger: '誰付的、怎麼分選好，按「記下來」。最上面會算好誰要給誰多少。',
   fixed: '先加項目。每個月付了就按「這個月付了」，會自動記進帳裡。',

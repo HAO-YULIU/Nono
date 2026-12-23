@@ -127,6 +127,8 @@ export function groupOrders(orders) {
   return [...groups].map(([text, ids]) => ({ text, ids })).sort((a, b) => b.ids.length - a.ids.length);
 }
 
+/** 行程開始後還留在清單上多久。 */
+export const PLAN_KEEP = 3 * 3600000;
 export const meetTime = (meet) => meet.slots[meet.slotId] ?? meet.createdAt;
 
 /** 某一年的回顧。 */

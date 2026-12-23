@@ -82,13 +82,13 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
     <form className="slip order stack" onSubmit={submit} onChange={() => setError('')} noValidate>
       <header className="slip-head"><h2>{bill ? '修改帳單' : '新的帳單'}</h2></header>
       {draft && <p className="hint">這是你上次填到一半的帳單，可以接著填。</p>}
-      <label>帳單名稱<input value={name} maxLength={40} placeholder="例如：晚餐" onChange={(e) => setName(e.target.value)} /></label>
+      <div className="dish-line even"><label>帳單名稱<input value={name} maxLength={40} placeholder="例如：晚餐" onChange={(e) => setName(e.target.value)} /></label>
       <label>誰先付
         <select value={payerId} onChange={(e) => setPayerId(e.target.value)}>
           {listed.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           {(pool.length > 0 || payerId === POOL) && <option value={POOL}>公費（剩 {money(inPool)} 元）</option>}
         </select>
-      </label>
+      </label></div>
       {suggestion && (
         <p className="hint">建議這次由{people.find((p) => p.id === suggestion.id).name}先付，因為目前欠最多（{money(suggestion.owes)} 元）</p>
       )}
@@ -124,7 +124,7 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
       </details>
       <p className="sum"><span>合計<small>{payerId === POOL ? '從公費付' : `${people.find((p) => p.id === payerId)?.name}先付`}，{new Set(items.flatMap((it) => it.eaters)).size} 人分</small></span><b>{money(Math.max(0, subtotal + (clean.service || 0) - (clean.discount || 0)))} 元</b></p>
       {error && <p className="error" role="alert">{error}</p>}
-      <div className="row"><button className="btn primary" disabled={run.busy}>{run.busy ? '送出中…' : '送單'}</button><button type="button" className="btn" onClick={giveUp}>取消</button></div>
+      <div className="row"><button className="btn primary grow" disabled={run.busy}>{run.busy ? '送出中…' : '送單'}</button><button type="button" className="btn" onClick={giveUp}>取消</button></div>
     </form>
   );
 }

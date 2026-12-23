@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { errorText } from './auth.js';
+import { Disc } from './scenes.jsx';
 import { HOW } from './features.js';
 
 export const Toast = createContext(() => {});
@@ -46,7 +47,7 @@ export const Tick = () => <svg className="tick" viewBox="0 0 24 24" aria-hidden=
 
 export const Slip = ({ id, title, note, tone = '', children }) => (
   <section id={id} className={`slip ${tone}`}>
-    {title && <header className="slip-head"><h2>{title}</h2>{note && <span>{note}</span>}</header>}
+    {title && <header className="slip-head">{HOW[id] && <Disc name={id} />}<h2>{title}</h2>{note && <span>{note}</span>}</header>}
     {HOW[id] && <p className="how">{HOW[id]}</p>}
     {children}
   </section>
@@ -77,7 +78,7 @@ export function AddLine({ label, button, empty, type = 'text', maxLength, placeh
     else if (result) setValue(clear(value));
   };
   return (
-    <form className="add" onSubmit={submit} noValidate>
+    <form className={`add ${children ? 'full' : ''}`} onSubmit={submit} noValidate>
       <label>{label}
         <input type={type} value={value} maxLength={maxLength} placeholder={placeholder} list={list} onChange={(e) => { setValue(e.target.value); setError(''); }} />
       </label>
