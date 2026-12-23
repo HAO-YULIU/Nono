@@ -12,12 +12,13 @@ export const watchUser = (callback) => onIdTokenChanged(auth, (u) => callback(u 
 
 /** 把免註冊的角色綁上 Email，換裝置也能登入同一個角色。 */
 export async function bindEmail(email, password) {
+  if (auth.currentUser.email) return; // 上次已經申請成功，只是後面的步驟沒做完
   await linkWithCredential(auth.currentUser, EmailAuthProvider.credential(email, password));
   await auth.currentUser.getIdToken(true);
 }
 
 const MESSAGES = {
-  'auth/email-already-in-use': '這個 Email 已經綁定其他角色',
+  'auth/email-already-in-use': '這個 Email 已經申請過了，請改用登入',
   'auth/invalid-email': 'Email 格式不正確',
   'auth/missing-email': '請輸入 Email',
   'auth/weak-password': '密碼至少要 6 個字',

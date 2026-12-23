@@ -55,7 +55,7 @@ export const Kitchen = () => (
 );
 
 /** 開桌的招牌畫面：大家圍著圓桌坐。 */
-const CAST = LOOKS.map(([look], i) => ({ id: look, name: '', look, color: COLORS[i][0], photo: '' }));
+const CAST = LOOKS.slice(0, 6).map(([look], i) => ({ id: look, name: '', look, color: COLORS[i][0], photo: '' }));
 export const Gathering = () => <div className="gathering" aria-hidden="true"><RoundTable people={CAST} seats={6}><strong>開桌</strong></RoundTable></div>;
 
 const ICONS = {
@@ -114,6 +114,9 @@ Object.assign(ICONS, {
   card: <><rect x="4" y="3" width="16" height="18" rx="2" /><circle cx="12" cy="10" r="2.500" /><path d="M8 17q0-3 4-3t4 3" /></>,
 });
 ICONS.notify = ICONS.bell;
+ICONS.camera = <><path d="M4 8h4l1.500-3h5L16 8h4v11H4z" /><circle cx="12" cy="13" r="3.500" /></>;
+ICONS.theme = ICONS.color;
+ICONS.more = <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth="3.6" />;
 ICONS.game = ICONS.play;
 ICONS.plan = ICONS.meets;
 export const Icon = ({ name }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;
@@ -125,9 +128,9 @@ export const Say = ({ look, children }) => (
 
 // 用顏色分類：紅＝錢，藍＝時間和待辦，綠＝到場和完成，橘＝吃喝，紫＝玩樂，粉＝兩個人和回憶，灰＝設定。
 const TONES = {
-  red: 'bills settle money spend ledger budget pool', blue: 'time mymeets todo chores memo fixed meets',
-  green: 'arrivals habit goals pay deadline', orange: 'orders food place pocket pick dates',
-  purple: 'wheel ice draw games ask play', pink: 'review badges love days note card', gray: 'look notify account set',
+  red: 'bills settle money spend ledger budget pool', blue: 'look time mymeets todo chores memo fixed meets',
+  green: 'account arrivals habit goals pay deadline', orange: 'notify orders food place pocket pick dates',
+  purple: 'wheel ice draw games ask play theme', pink: 'review badges love days note card', gray: 'set more help',
 };
 const toneOf = (id) => Object.keys(TONES).find((tone) => TONES[tone].split(' ').includes(id)) || 'gray';
 /** 有底色的功能圖示。 */

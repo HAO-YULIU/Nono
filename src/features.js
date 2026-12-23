@@ -33,7 +33,7 @@ export const isOn = (table, id) => !(table.off || []).includes(id);
 // 情侶世界的開關；安全規則已發布，所以打開。
 export const COUPLE_OPEN = true;
 
-// 一人桌：只有自己看得到。id 就是網址 #/me/{id}。
+// 自己用的功能：只有自己看得到。id 就是網址 #/me/{id}。
 export const MY_GROUPS = [
   { id: 'friends', name: '跟朋友的事', items: [
     { id: 'mymeets', name: '我的行程', about: '自己的事和每一桌的聚會，都能加' },
@@ -51,13 +51,13 @@ export const MY_GROUPS = [
     { id: 'pocket', name: '口袋名單', about: '存想吃的店，選店時能用' },
     { id: 'pick', name: '今天吃什麼', about: '不知道吃什麼就轉一下' },
   ] },
-  { id: 'setting', name: '我的設定', items: [
-    { id: 'look', name: '我的角色', about: '改名字、頭像、忌口、生日' },
+  { id: 'setting', name: '個人設定', items: [
+    { id: 'look', name: '名字和頭像', about: '改名字、上傳頭像、忌口、生日' },
+    { id: 'account', name: '我的帳號', about: '申請後，換手機資料不會不見' },
     { id: 'pay', name: '收款帳號', about: '加銀行、LINE Pay，朋友才知道怎麼付你' },
     { id: 'notify', name: '手機通知', about: '朋友揪你、要付錢時提醒你' },
-    { id: 'account', name: '登入 Email', about: '綁好後，換手機資料不會不見' },
-  ] },
-];
+    { id: 'theme', name: '換風格', about: '換大廳的顏色，只有你看得到' },
+  ] },];
 
 // 情侶世界：id 就是網址 #/c/{cid}/{id}。
 export const LOVE_GROUPS = [
@@ -91,6 +91,7 @@ export const HOW = {
   pool: '先記每人交了多少，之後記帳時「誰先付」選公費，就會從裡面扣。',
   food: '選過店的聚會結束後，會自動出現在這裡。',
   badges: '照大家的紀錄自動頒發，不用自己領。',
+  theme: '只有你自己看得到。朋友那桌的風格，由桌長在那一桌布置。',
   mymeets: '自己的事直接加；選朋友的桌子，就會在那一桌揪聚會。',
   todo: '做完就打勾，朋友也會看到。',
   money: '借錢、代墊直接記；聚會的帳選那一桌，會自動算好。',
@@ -108,3 +109,7 @@ export const HOW = {
   pocket: '輸入店名存起來，在朋友的桌子提名店家時可以直接選。',
   pick: '按「轉盤決定」，停在哪個就吃哪個。',
 };
+
+/** 「我的」只放個人設定，其他功能都在大廳。沒帶 id 就是「我的」首頁。 */
+export const SETTINGS = MY_GROUPS.filter((g) => g.id === 'setting');
+export const isSetting = (id) => !id || SETTINGS[0].items.some((f) => f.id === id) || !MY_GROUPS.some((g) => g.items.some((f) => f.id === id));

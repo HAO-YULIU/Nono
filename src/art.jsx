@@ -1,3 +1,5 @@
+import { LOOKS, Person } from './people.jsx';
+export { LOOKS };
 // 全站插圖：角色、圓桌、結清章。都是自己畫的向量圖。
 const INK = '#1F2A44';
 const Eyes = ({ x = 32, y = 34, gap = 7 }) => (
@@ -73,9 +75,6 @@ export const Figure = ({ look }) => (
   <g stroke={INK} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">{DRAWINGS[look]}</g>
 );
 
-export const LOOKS = [
-  ['beer', '啤酒杯'], ['crab', '螃蟹'], ['shrimp', '蝦子'], ['clam', '蛤蜊'], ['chili', '辣椒'], ['cabbage', '高麗菜'],
-];
 export const COLORS = [
   ['yellow', '檸檬黃', '#FFE08A'], ['pink', '複寫粉', '#F9C6CE'], ['mint', '薄荷綠', '#BFE5CF'],
   ['blue', '天空藍', '#BCD9F2'], ['orange', '橘子汁', '#FFCB9A'], ['steel', '不鏽鋼', '#D5DDE0'],
@@ -89,10 +88,7 @@ export function Avatar({ person, size = 44, label = true }) {
       {person.photo.startsWith('data:image/jpeg;base64,')
         ? <img src={person.photo} alt={alt} />
         : (
-          <svg viewBox="0 0 64 64" role={label ? 'img' : undefined} aria-label={alt || undefined} aria-hidden={!label}
-            stroke={INK} strokeWidth="2.800" strokeLinecap="round" strokeLinejoin="round">
-            {DRAWINGS[person.look] || DRAWINGS.beer}
-          </svg>
+          <svg viewBox="0 0 64 64" role={label ? 'img' : undefined} aria-label={alt || undefined} aria-hidden={!label}><Person look={person.look} /></svg>
         )}
     </span>
   );

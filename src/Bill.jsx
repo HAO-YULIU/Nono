@@ -155,7 +155,7 @@ export function BillSlip({ tid, bill, absent, people: everyone, uid, tableName, 
       <div className="row links">
         <button className="link" onClick={onEdit}>修改</button>
         <button className="link" onClick={() => run(() => saveImage(bill, people, shares, payer, tableName))}>存成圖片</button>
-        {shares[uid] > 0 && <button className="link" disabled={run.busy} onClick={() => run.once(() => addSpend(uid, bill.name, shares[uid]), '已記到你的一人桌')}>記到我的花費</button>}
+        {shares[uid] > 0 && <button className="link" disabled={run.busy} onClick={() => run.once(() => addSpend(uid, bill.name, shares[uid]), '已記到你的記帳')}>記到我的花費</button>}
         <button className="link" onClick={async () => { if (await askDelete(bill.name, `這張 ${money(billTotal(bill))} 元的帳單會刪掉，大家的錢要重新結算。`)) run(() => removeBill(tid, bill.id), '已刪除'); }}>刪除</button>
       </div>
     </section>

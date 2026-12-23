@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { Avatar, COLORS, LOOKS } from './art.jsx';
-import { Gathering } from './scenes.jsx';
+import { Icon } from './scenes.jsx';
 import { bindEmail, errorText, login, resetPassword, startAnonymous } from './auth.js';
 import { joinTable, saveProfile } from './store.js';
-import { Slip, useAction } from './ui.jsx';
+import { Check, Slip, useAction } from './ui.jsx';
 
 const SIZE = 160;
 const range = (n) => Array.from({ length: n }, (_, i) => String(i + 1).padStart(2, '0'));
@@ -28,7 +28,7 @@ async function shrinkPhoto(file) {
   }
 }
 
-export function CharacterForm({ initial, button, onSave }) {
+export function CharacterForm({ initial, button, second, onSave }) {
   const [me, setMe] = useState(initial);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -53,26 +53,25 @@ export function CharacterForm({ initial, button, onSave }) {
   };
   const submit = async (e) => {
     e.preventDefault();
+    const which = e.nativeEvent.submitter?.value;
     if (!me.name.trim()) return setError('請輸入暱稱');
     if (!month !== !day) return setError('生日的月和日要一起選，或都不選');
     setError('');
     setBusy(true);
-    await onSave({ ...me, name: me.name.trim(), diet: me.diet.trim(), birthday: month && `${month}-${day}` });
+    await onSave({ ...me, name: me.name.trim(), diet: me.diet.trim(), birthday: month && `${month}-${day}` }, which);
     setBusy(false);
   };
   return (
     <form className="stack" onSubmit={submit} noValidate>
       <div className="mirror">
-        <Avatar person={me} size={96} label={false} />
-        <div className="stack">
-          <input ref={file} type="file" accept="image/*" hidden onChange={choosePhoto} data-testid="photo" />
-          <button type="button" className="btn" onClick={() => file.current.click()}>上傳頭像</button>
-          {me.photo && <button type="button" className="link" onClick={() => set({ photo: '' })}>改用角色圖案</button>}
-        </div>
+        <button type="button" className="photo-btn" aria-label="換頭像" onClick={() => file.current.click()}><Avatar person={me} size={116} label={false} /><i><Icon name="camera" /></i></button>
+        <input ref={file} type="file" accept="image/*" hidden onChange={choosePhoto} data-testid="photo" />
+        <div className="row"><button type="button" className="btn" onClick={() => file.current.click()}>{me.photo ? '換一張照片' : '上傳自己的照片'}</button>
+          {me.photo && <button type="button" className="btn" onClick={() => set({ photo: '' })}>改用人物</button>}</div>
       </div>
       <label>暱稱<input value={me.name} maxLength={20} autoComplete="nickname" onChange={(e) => set({ name: e.target.value })} /></label>
       <fieldset>
-        <legend>角色</legend>
+        <legend>或選一個人物</legend>
         <div className="looks">
           {LOOKS.map(([id, name]) => (
             <label key={id} className="look">
@@ -82,7 +81,6 @@ export function CharacterForm({ initial, button, onSave }) {
           ))}
         </div>
       </fieldset>
-      <details className="fold" open={!!initial.name}><summary>忌口、生日、底色（可以之後再填）</summary><div className="stack">
       <fieldset>
         <legend>底色</legend>
         <div className="colors">
@@ -94,6 +92,7 @@ export function CharacterForm({ initial, button, onSave }) {
           ))}
         </div>
       </fieldset>
+      <details className="fold" open={!!initial.name}><summary>忌口、生日（可以之後再填）</summary><div className="stack">
       <label>忌口（沒有就留空）
         <input value={me.diet} maxLength={100} placeholder="例如：不喝酒、對蝦過敏" onChange={(e) => set({ diet: e.target.value })} />
       </label>
@@ -109,13 +108,15 @@ export function CharacterForm({ initial, button, onSave }) {
       </div></details>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>{busy ? '處理中…' : button}</button>
+      {second && <button className="btn" value="second" disabled={busy}>{second}</button>}
     </form>
   );
 }
 
-function EmailForm({ button, note, needEmailOnly, onSubmit, children }) {
+function EmailForm({ button, note, fresh, needEmailOnly, onSubmit, children }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async (e) => {
@@ -136,7 +137,8 @@ function EmailForm({ button, note, needEmailOnly, onSubmit, children }) {
     <form className="stack" onSubmit={submit} noValidate>
       {note && <p>{note}</p>}
       <label>Email<input type="email" value={email} autoComplete="email" onChange={(e) => setEmail(e.target.value)} /></label>
-      {!needEmailOnly && <label>密碼<input type="password" value={password} autoComplete="current-password" onChange={(e) => setPassword(e.target.value)} /></label>}
+      {!needEmailOnly && <><label>密碼{fresh && '（至少 6 個字）'}<input type={show ? 'text' : 'password'} value={password} autoComplete={fresh ? 'new-password' : 'current-password'} onChange={(e) => setPassword(e.target.value)} /></label>
+        <Check checked={show} onChange={setShow}>顯示密碼</Check></>}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="btn primary" disabled={busy}>{busy ? '處理中…' : button}</button>
       {children}
@@ -147,8 +149,8 @@ function EmailForm({ button, note, needEmailOnly, onSubmit, children }) {
 export const BindEmail = () => {
   const run = useAction();
   return (
-    <EmailForm button="綁定" note="目前這個角色只存在這台裝置。綁定 Email 後，換手機也找得回來。"
-      onSubmit={async (email, password) => { await bindEmail(email, password); await run(async () => {}, '綁定成功'); }} />
+    <EmailForm fresh button="申請帳號" note="現在的資料只存在這台裝置。申請後，換手機登入就找得回來。"
+      onSubmit={async (email, password) => { await bindEmail(email, password); await run(async () => {}, '帳號申請好了'); }} />
   );
 };
 
@@ -158,43 +160,62 @@ export function Entrance({ invited, uid, onEntering }) {
   const [look] = useState(() => ({
     look: LOOKS[Math.floor(Math.random() * LOOKS.length)][0], color: COLORS[Math.floor(Math.random() * 5)][0],
   }));
-  const enter = async (profile) => {
-    onEntering(true);
-    await run(() => create(profile));
-    onEntering(false);
-  };
-  const create = async (profile) => {
+  const [draft, setDraft] = useState({ name: '', photo: '', diet: '', ...look });
+  const create = async (profile, account) => {
     const id = uid || await startAnonymous();
+    if (account) await bindEmail(...account);
     if (invited) {
       await joinTable(invited, id, profile).catch((error) => console.error('入座失敗，進門後可再試', error));
     }
     await saveProfile(id, profile);
   };
+  // 被朋友邀來的人先入座最快；自己來的人先申請帳號，資料才不會不見。
+  const next = async (profile, which) => {
+    setDraft(profile);
+    if ((which === 'second') === !!invited) return setMode('account');
+    onEntering(true);
+    await run(() => create(profile));
+    onEntering(false);
+  };
+  const register = async (...account) => {
+    onEntering(true);
+    try { await create(draft, account); } finally { onEntering(false); }
+  };
+  const fresh = mode === 'new' || mode === 'account';
   return (
     <main className="entrance">
       <header className="hero">
-        <Gathering />
         <h1>{invited ? '朋友幫你留了位子' : '歡迎來開桌'}</h1>
-        <p>{invited ? '取個名字就能入座。' : '先取個名字，選一個角色。'}</p>
+        <p>{invited ? '取個名字就能入座。' : '取個名字、放上頭像就能開始。'}</p>
       </header>
+      <div className="modes" role="group" aria-label="新朋友或登入">
+        <button type="button" aria-pressed={fresh} onClick={() => setMode('new')}>第一次來</button>
+        <button type="button" aria-pressed={!fresh} onClick={() => setMode('login')}>我有帳號</button>
+      </div>
       {mode === 'new' && (
-        <Slip title="你是誰？">
-          <CharacterForm initial={{ name: '', photo: '', diet: '', ...look }} button={invited ? '入座' : '進門'} onSave={enter} />
-          {!uid && <button className="link" onClick={() => setMode('login')}>我有綁定過 Email，直接登入</button>}
-        </Slip>
+        <section className="slip">
+          <CharacterForm initial={draft} button={invited ? '入座' : '下一步：申請帳號'} second={invited ? '申請帳號再入座' : '先不申請，直接進門'} onSave={next} />
+        </section>
+      )}
+      {mode === 'account' && (
+        <section className="slip">
+          <div className="mirror"><Avatar person={draft} size={84} label={false} /><b>{draft.name}</b></div>
+          <EmailForm fresh button={invited ? '申請並入座' : '申請並進門'} note="申請後，換手機登入資料都還在。" onSubmit={register}>
+            <button type="button" className="link center" onClick={() => setMode('new')}>回上一步</button>
+          </EmailForm>
+        </section>
       )}
       {mode === 'login' && (
         <Slip title="歡迎回來">
           <EmailForm button="登入" onSubmit={login}>
-            <button type="button" className="link" onClick={() => setMode('reset')}>忘記密碼</button>
-            <button type="button" className="link" onClick={() => setMode('new')}>建立新角色</button>
+            <button type="button" className="link center" onClick={() => setMode('reset')}>忘記密碼</button>
           </EmailForm>
         </Slip>
       )}
       {mode === 'reset' && (
         <Slip title="重設密碼">
           <EmailForm button="寄送重設信" needEmailOnly
-            onSubmit={async (email) => { await resetPassword(email); await run(async () => {}, '如果這個 Email 綁定過，重設信會寄到信箱'); setMode('login'); }}>
+            onSubmit={async (email) => { await resetPassword(email); await run(async () => {}, '如果這個 Email 申請過，重設信會寄到信箱'); setMode('login'); }}>
             <button type="button" className="link" onClick={() => setMode('login')}>回到登入</button>
           </EmailForm>
         </Slip>

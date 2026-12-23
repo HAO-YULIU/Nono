@@ -6,7 +6,7 @@ import { Gathering, Disc } from './scenes.jsx';
 const own = MY_GROUPS.filter((g) => g.id !== 'setting').flatMap((g) => g.items);
 // 三種用法各一頁；朋友的功能多，照時間順序分成四段。
 const PAGES = [
-  { name: '自己用', look: 'clam', intro: '一人桌：只有你看得到。', items: own },
+  { name: '自己用', look: 'clam', intro: '都在大廳，只有你看得到。', items: own },
   ...(COUPLE_OPEN ? [{ name: '兩個人用', look: 'chili', intro: '情侶世界：每人最多一個。', items: LOVE_GROUPS.slice(0, 2).flatMap((g) => g.items) }] : []),
   { name: '一群朋友用', look: 'beer', intro: '從約時間到算清錢，照順序做。', stages: GROUPS },
 ];
@@ -62,7 +62,7 @@ export function Guide({ invited, linked, done }) {
           <>
             <header className="guide-head plain"><div><h2 ref={title} tabIndex="-1">怎麼用？三步就好</h2></div></header>
             <ol className="guide-steps">{(invited ? JOIN : START).map(([name, text]) => <li key={name}><span><b>{name}</b>{text}</span></li>)}</ol>
-            <p className="guide-note">忘記怎麼用時，大廳的「怎麼用」可以再看一次。</p>
+            <p className="guide-note">忘記怎麼用時，大廳右上角的問號可以再看一次。</p>
           </>
         )}
       </section>

@@ -8,7 +8,7 @@ import Meet from './Meet.jsx';
 import { pushRooms, usePushSync } from './push.js';
 import { Icon } from './scenes.jsx';
 import Couple from './Couple.jsx';
-import { COUPLE_OPEN } from './features.js';
+import { COUPLE_OPEN, isSetting } from './features.js';
 import Solo from './Solo.jsx';
 import Table from './Table.jsx';
 import { useCouple, useDocument, useMyTables } from './store.js';
@@ -85,10 +85,10 @@ export default function App() {
   );
 }
 
-const BAR = [['#/', 'home', '首頁'], ['#/me/mymeets', 'meets', '行程'], ['#/me/money', 'settle', '帳款'], ['#/me', 'look', '我的']];
+const BAR = [['#/', 'home', '大廳'], ['#/me/mymeets', 'meets', '行程'], ['#/me/money', 'settle', '帳款'], ['#/me', 'look', '我的']];
 /** 手機 App 常見的底部導覽，在哪一頁都能一步回到這四個地方。 */
 function TabBar({ route }) {
-  const at = route.page !== 'me' ? '首頁' : { mymeets: '行程', money: '帳款' }[route.tid] || '我的';
+  const at = route.page !== 'me' ? '大廳' : { mymeets: '行程', money: '帳款' }[route.tid] || (isSetting(route.tid) ? '我的' : '大廳');
   return <nav className="bar" aria-label="主選單">{BAR.map(([href, icon, name]) => <a key={href} href={href} aria-current={at === name ? 'page' : undefined}><Icon name={icon} />{name}</a>)}</nav>;
 }
 
