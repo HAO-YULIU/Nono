@@ -1,18 +1,33 @@
 // Q 版人物：大頭、短身體。每個人由「後面的頭髮、臉、前面的頭髮、配件」疊起來。
 const DARK = '#3b2d33';
 
-const Face = ({ skin, blush = '#f58f86', mouth = 'smile', brow }) => (
+const Face = ({ skin, blush = '#f58f86', mouth = 'smile', brow, mood }) => (
   <>
     <circle cx="14.5" cy="37" r="4" fill={skin} /><circle cx="49.5" cy="37" r="4" fill={skin} />
     <path d="M14.5 32Q14 17 32 17t17.5 15q.5 9-4.5 14-5 5.5-13 5.5T19 46q-5-5-4.5-14z" fill={skin} />
-    <g fill={DARK}><ellipse cx="24.3" cy="37" rx="2.9" ry="3.8" /><ellipse cx="39.7" cy="37" rx="2.9" ry="3.8" /></g>
+    {!mood && <><g fill={DARK}><ellipse cx="24.3" cy="37" rx="2.9" ry="3.8" /><ellipse cx="39.7" cy="37" rx="2.9" ry="3.8" /></g>
     <g fill="#fff"><circle cx="25.3" cy="35.5" r="1.25" /><circle cx="40.7" cy="35.5" r="1.25" /><circle cx="23.4" cy="38.8" r=".65" /><circle cx="38.8" cy="38.8" r=".65" /></g>
-    <path d="M21.5 30.3q2.5-1.5 5-.5M37.5 29.8q2.5-1 5 .5" fill="none" stroke={brow} strokeWidth="1.3" strokeLinecap="round" />
+    <path d="M21.5 30.3q2.5-1.5 5-.5M37.5 29.8q2.5-1 5 .5" fill="none" stroke={brow} strokeWidth="1.3" strokeLinecap="round" /></>}
     <g fill={blush} opacity=".55"><ellipse cx="19.5" cy="42.6" rx="3.1" ry="1.9" /><ellipse cx="44.5" cy="42.6" rx="3.1" ry="1.9" /></g>
-    {mouth === 'open' ? <><path d="M28 42.3h8q-.3 5-4 5t-4-5z" fill="#a63c3f" /><path d="M29.8 46.1q2.2-1.5 4.4 0-.8 1.2-2.2 1.2t-2.2-1.2z" fill="#f58f86" /></>
+    {mood ? mood.face : mouth === 'open' ? <><path d="M28 42.3h8q-.3 5-4 5t-4-5z" fill="#a63c3f" /><path d="M29.8 46.1q2.2-1.5 4.4 0-.8 1.2-2.2 1.2t-2.2-1.2z" fill="#f58f86" /></>
       : <path d={mouth === 'cat' ? 'M28.5 42.8q1.7 2.2 3.5 0 1.8 2.2 3.5 0' : 'M28.8 42.8q3.2 3 6.4 0'} fill="none" stroke={DARK} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />}
   </>
 );
+const HEART = 'M0 3.6Q-5.6 -.4-4-3.4-1.8-5.8 0-2.8 1.8-5.8 4-3.4 5.6-.4 0 3.6z';
+const line = { fill: 'none', stroke: DARK, strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round' };
+const Grin = () => <><path d="M25.5 41.5h13q0 7.5-6.5 7.5t-6.5-7.5z" fill="#a63c3f" /><path d="M28.3 47q3.7-2.6 7.4 0-1.4 2-3.7 2t-3.7-2z" fill="#f58f86" /></>;
+/** 貼圖的表情：換掉眼睛和嘴巴；放在頭髮上面的東西寫在 over。 */
+export const MOODS = {
+  ha: { name: '哈哈', face: <><path d="M20.5 38q3.5-5 7 0M36.5 38q3.5-5 7 0" {...line} /><Grin /></>, over: <path d="M3 20l-5-3M4 12L1 7M61 20l5-3M60 12l3-5" {...line} stroke="#ffb020" strokeWidth="2.6" /> },
+  love: { name: '好愛', face: <><g fill="#f0476b"><path d={HEART} transform="translate(24 37.5) scale(1.150)" /><path d={HEART} transform="translate(40 37.5) scale(1.150)" /></g><Grin /></>, over: <g fill="#f0476b"><path d={HEART} transform="translate(60 10) scale(1.4) rotate(14)" /><path d={HEART} transform="translate(2 16) rotate(-14)" /></g> },
+  cry: { name: '哭哭', face: <><path d="M20.5 36.5q3.5 4 7 0M36.5 36.5q3.5 4 7 0" {...line} /><path d="M28 47q4-5.5 8 0-4-1.5-8 0z" fill="#a63c3f" /></>, over: <g fill="#6cbcf2"><path d="M21 39q3 1.5 5.5 0v12q-2.7 3-5.5 0zM37.5 39q3 1.5 5.5 0v12q-2.7 3-5.5 0z" opacity=".9" /><path d="M8 46q-4 5-1 7t3-1q0-3-2-6zM56 46q4 5 1 7t-3-1q0-3 2-6z" /></g> },
+  angry: { name: '生氣', face: <><ellipse cx="24.3" cy="38" rx="2.7" ry="3.2" fill={DARK} /><ellipse cx="39.7" cy="38" rx="2.7" ry="3.2" fill={DARK} /><path d="M28 46.5q4-4 8 0" {...line} /></>, over: <><path d="M19.5 31l8 3M44.5 31l-8 3" {...line} strokeWidth="2.4" /><path d="M55 5q0 5 5 5M55 5q0-5-5-5M63 2q-5 0-5-4M52 12q0-5-4-5" {...line} stroke="#e23b2e" strokeWidth="2.6" transform="translate(1 3)" /></> },
+  wow: { name: '蛤？', face: <><circle cx="24" cy="36.5" r="5" fill="#fff" stroke={DARK} strokeWidth="1.5" /><circle cx="40" cy="36.5" r="5" fill="#fff" stroke={DARK} strokeWidth="1.5" /><circle cx="24" cy="36.5" r="1.8" fill={DARK} /><circle cx="40" cy="36.5" r="1.8" fill={DARK} /><ellipse cx="32" cy="46" rx="2.7" ry="3.4" fill="#a63c3f" /></>, over: <path d="M59 1v8M59 14.5v.1M65 3l-1.5 7M62.5 15.5v.1" {...line} stroke="#7a4fd0" strokeWidth="3" /> },
+  sleep: { name: '想睡', face: <><path d="M20.5 37q3.5 3 7 0M36.5 37q3.5 3 7 0" {...line} /><ellipse cx="32" cy="44.5" rx="2" ry="2.5" fill="#a63c3f" /></>, over: <><circle cx="41" cy="46" r="4.5" fill="#bfe3fa" stroke="#6cbcf2" strokeWidth="1.2" opacity=".9" /><path d="M52 12h6l-6 7h6M61 0h5l-5 6h5" {...line} stroke="#5a7fd0" strokeWidth="2.4" /></> },
+  cool: { name: '沒問題', face: <path d="M28 43.5q5 3.5 9-1" {...line} />, over: <><path d="M15 33.5h34v3q0 6-7.5 6-6.5 0-7.5-6h-4q-1 6-7.5 6-7.5 0-7.5-6z" fill="#23263a" /><path d="M20 36l3.5 4M38 36l3.5 4" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" opacity=".6" /><path d="M59 2l1.8 5.2L66 9l-5.2 1.8L59 16l-1.8-5.2L52 9l5.2-1.8z" fill="#ffb020" /></> },
+  yum: { name: '好餓', face: <><path d="M20.5 38q3.5-5 7 0M36.5 38q3.5-5 7 0" {...line} /><path d="M27 42q5 5.5 10 0" {...line} /><path d="M33 44.6q2.2 5.4 4.6 2.5 1-1.8-.6-5z" fill="#f0696b" /></>, over: <><path d="M15 55h34q-1 11-11 11H26q-10 0-11-11z" fill="#ef5a4c" /><path d="M15 55q3-6 9-4 4-5 9-1 6-4 9 1 6-1 7 4z" fill="#fff" /><path d="M46 38l-8 17M51 40L41.5 55" stroke="#a5633a" strokeWidth="2.2" strokeLinecap="round" /></> },
+};
+
 const Body = ({ skin, top, trim = '#fff' }) => (
   <>
     <path d="M12 66q0-13 13-14h14q13 1 13 14z" fill={top} />
@@ -60,7 +75,7 @@ const PEOPLE = {
     front: (h) => <><path d="M12.5 36L6 27l5.5-1L8 15l8.5 2.5L19 6l7.5 6.5L33 3l5 9 9-5.5 .5 10.5 9-1.5-4.5 9.5 6 2.5-6.5 8.5q-3-3-3.8-8l-6 1.5-1.2-3-6 3.5-2.5-3.5-6 3.5-2-3-7 1.5q-.5 4.5-4.5 7z" fill={h} strokeLinejoin="round" stroke={h} strokeWidth="1.5" /><Shine d="M20 18q4-4 9-4.5" /></> },
   beard: { name: '鬍子', hair: '#54382c', skin: S3, top: '#d9824a',
     back: (h) => <path d="M13 36Q10 11 32 11t19 25z" fill={h} />,
-    mid: (h) => <path d="M14.3 36q2 5 7 4.5 4.5-1 10.7-1t10.7 1q5 .5 7-4.500.5 18.5-17.7 18.5T14.3 36zM28 42.5q4 4.5 8 0-4-1.5-8 0z" fillRule="evenodd" fill={h} />,
+    mid: (h) => <path d="M14.3 36q2 5 7 4.5 4.5-1 10.7-1t10.7 1q5 .5 7-4.5.5 18.5-17.7 18.5T14.3 36zM28 42.5q4 4.5 8 0-4-1.5-8 0z" fillRule="evenodd" fill={h} />,
     front: (h) => <><path d="M13 35Q8 15 22 13q3-6 16-4 14 1 13 26-2.5-3-3.3-9-14 2.5-23-3-2 6-8.2 5-.5 3.5-3.5 7z" fill={h} /><Shine /></> },
 };
 
@@ -69,15 +84,16 @@ const OLD = { beer: 'cap', crab: 'spiky', shrimp: 'short', clam: 'bun', chili: '
 
 export const LOOKS = Object.entries(PEOPLE).map(([id, p]) => [id, p.name]);
 
-export function Person({ look }) {
+export function Person({ look, mood }) {
   const p = PEOPLE[look] || PEOPLE[OLD[look]] || PEOPLE.short;
   return (
     <>
       {p.back(p.hair)}
       <Body skin={p.skin} top={p.top} trim={p.trim} />
-      <Face skin={p.skin} blush={p.blush} mouth={p.mouth} brow={p.hair} />
+      <Face skin={p.skin} blush={p.blush} mouth={p.mouth} brow={p.hair} mood={MOODS[mood]} />
       {p.mid?.(p.hair)}
       {p.front(p.hair)}
+      {MOODS[mood]?.over}
     </>
   );
 }

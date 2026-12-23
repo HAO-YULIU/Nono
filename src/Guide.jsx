@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Figure } from './art.jsx';
-import { COUPLE_OPEN, GROUPS, LOVE_GROUPS, MY_GROUPS } from './features.js';
+import { COUPLE_OPEN, WORLD_OPEN, GROUPS, LOVE_GROUPS, MY_GROUPS } from './features.js';
 import { Gathering, Disc } from './scenes.jsx';
 
+const chat = WORLD_OPEN ? [{ id: 'chat', name: '聊天室' }] : [];
 const own = MY_GROUPS.filter((g) => g.id !== 'setting').flatMap((g) => g.items);
 // 三種用法各一頁；朋友的功能多，照時間順序分成四段。
 const PAGES = [
   { name: '自己用', look: 'clam', intro: '都在大廳，只有你看得到。', items: own },
-  ...(COUPLE_OPEN ? [{ name: '兩個人用', look: 'chili', intro: '情侶世界：每人最多一個。', items: LOVE_GROUPS.slice(0, 2).flatMap((g) => g.items) }] : []),
-  { name: '一群朋友用', look: 'beer', intro: '從約時間到算清錢，照順序做。', stages: GROUPS },
+  ...(COUPLE_OPEN ? [{ name: '兩個人用', look: 'chili', intro: '情侶世界：每人最多一個。', items: [...chat, ...LOVE_GROUPS.slice(0, 2).flatMap((g) => g.items)] }] : []),
+  { name: '一群朋友用', look: 'beer', intro: '從約時間到算清錢，照順序做。', stages: [...(chat.length ? [{ id: 'chat', name: '隨時', items: chat }] : []), ...GROUPS] },
 ];
 const KINDS = [['habit', '自己', '記帳、行程、備忘、打卡'], ['love', '另一半', '一起記帳、紀念日、每日一問'], ['meets', '一群朋友', '約時間、選餐廳、分帳']];
 const KEY = 'kaizhuo-guide';

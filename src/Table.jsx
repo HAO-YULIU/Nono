@@ -1,7 +1,8 @@
 import { useContext, useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { ask, askName, copyText, tell } from './ask.jsx';
-import { TABLE_TABS, isOn } from './features.js';
+import { TABLE_TABS, WORLD_OPEN, isOn } from './features.js';
+import { Chat } from './Chat.jsx';
 import { Hall } from './Hall.jsx';
 import { useTheme } from './themes.jsx';
 import { taiwan } from './time.js';
@@ -95,6 +96,7 @@ function Seated({ table, uid, run, view }) {
     if (await ask({ title: `要離開「${table.name}」嗎？`, text: '之後要用邀請連結才能回來。', yes: '離開', danger: true })) run.once(async () => { await leaveTable(table, uid); location.hash = '#/'; }, '已離開');
   };
 
+  if (view === 'chat' && WORLD_OPEN) return <Chat path={`tables/${tid}`} room={tid} title={table.name} world={table} people={people} uid={uid} canClean={isHost} back={`#/t/${tid}`} />;
   const tabs = TABLE_TABS.filter((f) => isOn(table, f.id));
   if (tabs.some((f) => f.id === view)) {
     return (

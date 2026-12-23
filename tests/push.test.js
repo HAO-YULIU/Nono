@@ -86,3 +86,26 @@ test('情侶世界的通知：只送對方，不透露答案和紙條內容', as
   assert.equal((await send(a, 'joined', b)).sent, 0);
   assert.equal((await send(out, 'spend', 's')).status, 403);
 });
+
+test('聊天室的通知：一分鐘最多響一次，戳人只通知被戳的人', async () => {
+  const R = `chat${run}`;
+  const send = (uid, tid, kind, id) => { box.length = 0; return deliver({ token: token(uid), body: { tid, kind, id }, base, send: async (sub, text) => { box.push([sub.endpoint, JSON.parse(text)]); } }); };
+  await put(`tables/${R}`, { name: '室友', hostId: a, memberIds: [a, b, c], people: { [a]: { name: '小明' }, [b]: { name: '小華' }, [c]: { name: '小美' } } });
+  await put(`couples/${R}c`, { memberIds: [a, b], people: { [a]: { name: '小明' }, [b]: { name: '小華' } }, closed: false });
+  for (const u of [a, b, c]) await put(`tables/${R}/push/${u}`, { subs: [{ endpoint: `https://fcm.googleapis.com/${u}`, p256dh: 'k', auth: 'k' }] });
+  for (const u of [a, b]) await put(`couples/${R}c/push/${u}`, { subs: [{ endpoint: `https://fcm.googleapis.com/${u}`, p256dh: 'k', auth: 'k' }] });
+  const msg = (kind, text) => ({ by: a, kind, text, createdAt: now, likes: {}, picks: {} });
+  await put(`tables/${R}/chat/1`, msg('text', '晚上吃什麼'));
+  await put(`tables/${R}/chat/2`, msg('sticker', 'yum'));
+  await put(`tables/${R}/chat/3`, msg('poke', c));
+  await put(`couples/${R}c/chat/1`, msg('text', '秘密訊息'));
+  assert.equal((await send(b, R, 'chat', '1')).sent, 0); // 不是自己說的
+  assert.equal((await send(a, R, 'chat', '1')).sent, 2);
+  assert.deepEqual([box[0][1].title, box[0][1].body, box[0][1].url], ['小明（室友）', '晚上吃什麼', `/#/t/${R}/chat`]);
+  assert.equal((await send(a, R, 'chat', '2')).status, 429);
+  assert.equal((await send(a, R, 'poke', '3')).sent, 1);
+  assert.ok(box[0][0].endsWith(c) && box[0][1].title === '小明戳了你一下');
+  assert.equal((await send(out, R, 'chat', '1')).status, 403);
+  assert.equal((await send(a, `c:${R}c`, 'chat', '1')).sent, 1);
+  assert.ok(!JSON.stringify(box).includes('秘密'));
+});

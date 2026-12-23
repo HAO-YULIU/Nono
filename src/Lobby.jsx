@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Avatar, RoundTable } from './art.jsx';
+import { RowUnread } from './Chat.jsx';
+import { WorldPic } from './World.jsx';
 import { LoveCard } from './Couple.jsx';
 import { COUPLE_OPEN } from './features.js';
 import { fixedState, monthKey, monthReport } from './diary.js';
@@ -32,11 +34,11 @@ function TableRow({ table, uid, onData }) {
   const due = sum('to');
   return (
     <a className="place-row" data-theme={themeOf(table.theme).id} href={`#/t/${table.id}`}>
-      <span className="faces">{people.slice(0, 3).map((p) => <Avatar key={p.id} person={p} size={40} label={false} />)}</span>
+      <WorldPic world={table} size={52} />
       <span className="grow"><b>{table.name}</b><small>{people.length} 人，{around.length > 0 ? `${around.map((p) => p.name).join('、')}有空`
         : next ? `${countdown(meetTime(next), now)}聚會` : meets?.length ? '最近沒有聚會' : '還沒聚過'}</small></span>
       {owe > 0 ? <span className="tag owe">要付 {money(owe)} 元</span> : due > 0 && <span className="tag due">可收 {money(due)} 元</span>}
-      <i aria-hidden="true">›</i>
+      <RowUnread path={`tables/${table.id}`} people={people} uid={uid} /><i aria-hidden="true">›</i>
     </a>
   );
 }

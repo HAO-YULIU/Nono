@@ -13,8 +13,27 @@ service cloud.firestore {
         && (!('freeUntil' in p) || p.freeUntil is int)
         && p.birthday is string && (p.birthday == '' || p.birthday.matches('^[0-1][0-9]-[0-3][0-9]$'))
         && p.pay is string && p.pay.size() <= 200
-        && p.photo is string && p.photo.size() <= 40000
-        && (p.photo == '' || p.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'));
+        && validPhoto(p.photo);
+    }
+    function validPhoto(photo) {
+      return photo is string && photo.size() <= 40000 && (photo == '' || photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'));
+    }
+    // 聊天室：只能用自己的名義說話，內容送出後不能改。
+    function newMessage() {
+      return request.resource.data.keys().hasOnly(['by', 'kind', 'text', 'createdAt', 'likes', 'picks'])
+        && request.resource.data.by == uid()
+        && request.resource.data.kind in ['text', 'sticker', 'dice', 'draw', 'rps', 'poke']
+        && text(request.resource.data.text, 300) && request.resource.data.createdAt is int
+        && request.resource.data.likes == {} && request.resource.data.picks == {};
+    }
+    // 按表情只能改自己那一格；猜拳只能出一次，出了不能改。
+    function reacting() {
+      return changed().hasOnly(['likes'])
+          && request.resource.data.likes.diff(resource.data.likes).affectedKeys().hasOnly([uid()])
+          && request.resource.data.likes.get(uid(), 'heart') in ['heart', 'laugh', 'good', 'wow', 'sad']
+        || changed().hasOnly(['picks']) && resource.data.kind == 'rps' && !(uid() in resource.data.picks)
+          && request.resource.data.picks.diff(resource.data.picks).affectedKeys().hasOnly([uid()])
+          && request.resource.data.picks[uid()] in ['rock', 'paper', 'scissors'];
     }
 
     // 角色與一人桌：只有本人能讀寫。
@@ -83,7 +102,9 @@ service cloud.firestore {
           && request.resource.data.memberIds == resource.data.memberIds.removeAll([uid()]))
         // 改自己的角色，或改在一起的日期。
         || (uid() in resource.data.memberIds && changed().hasOnly(['people']) && onlyMyself())
-        || (uid() in resource.data.memberIds && changed().hasOnly(['since']) && validSince()));
+        || (uid() in resource.data.memberIds && changed().hasOnly(['since']) && validSince())
+        // 換情侶世界的頭像。
+        || (uid() in resource.data.memberIds && changed().hasOnly(['photo']) && validPhoto(request.resource.data.photo)));
       // 只剩自己時才能整個刪掉，不會刪到對方的。
       allow delete: if signedIn() && resource.data.memberIds == [uid()];
 
@@ -107,6 +128,13 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['subs'])
           && request.resource.data.subs is list && request.resource.data.subs.size() <= 5;
         allow delete: if inPair();
+      }
+      // 聊天室：只能收回自己的；只剩自己、要整個刪掉時才能刪對方的。
+      match /chat/{id} {
+        allow read: if inPair();
+        allow create: if inPair() && newMessage();
+        allow update: if inPair() && reacting();
+        allow delete: if inPair() && (resource.data.by == uid() || pair().memberIds == [uid()]);
       }
     }
 
@@ -194,6 +222,8 @@ service cloud.firestore {
         || (uid() == resource.data.hostId && changed().hasOnly(['name']) && text(request.resource.data.name, 40))
         // 桌長布置大廳、開關功能。
         || (uid() == resource.data.hostId && changed().hasOnly(['off', 'theme']) && validLook())
+        // 桌長換這一桌的頭像。
+        || (uid() == resource.data.hostId && changed().hasOnly(['photo']) && validPhoto(request.resource.data.photo))
         // 桌長代加沒用網頁的朋友：只能新增，不能改別人。
         || (uid() == resource.data.hostId
           && changed().hasOnly(['people'])
@@ -250,6 +280,14 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['subs'])
           && request.resource.data.subs is list && request.resource.data.subs.size() <= 5;
         allow delete: if isMember() && (uid() == who || isHost());
+      }
+
+      // 聊天室：只能收回自己的，桌長可以刪不適合的訊息。
+      match /chat/{id} {
+        allow read: if isMember();
+        allow create: if isMember() && newMessage();
+        allow update: if isMember() && reacting();
+        allow delete: if isMember() && (resource.data.by == uid() || isHost());
       }
 
       // 公費進出：記錄後不能改，只有記的人或桌長能刪。

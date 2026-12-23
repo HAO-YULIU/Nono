@@ -2,7 +2,7 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { deleteApp, initializeApp } from 'firebase/app';
-import { arrayRemove, arrayUnion, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, query, setDoc, setLogLevel, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { arrayRemove, arrayUnion, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, getDoc, getDocs, getFirestore, query, setDoc, setLogLevel, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 setLogLevel('silent');
 const run = Date.now().toString(36);
@@ -205,12 +205,13 @@ test('手機通知：同桌讀得到，只能改自己的', async () => {
   await allow(deleteDoc(host.at('tables', tid, 'push', friend.uid)));
 });
 
+const lover = (extra) => { const { guest, slot, ...p } = person('1', extra); return p; };
+const couple = (u, extra) => ({ memberIds: [u.uid], people: { [u.uid]: lover() }, since: '2025-01-01', closed: false, createdAt: 1, ...extra });
+const start = (u, cid, extra) => { const w = u.batch(); w.set(u.at('users', u.uid, 'love', 'now'), { cid }); w.set(u.at('couples', cid), couple(u, extra)); return w.commit(); };
+const enter = (u, cid) => { const w = u.batch(); w.set(u.at('users', u.uid, 'love', 'now'), { cid }); w.update(u.at('couples', cid), { memberIds: arrayUnion(u.uid), [`people.${u.uid}`]: lover() }); return w.commit(); };
+
 test('情侶世界：每人一個、只有兩個人、外人讀不到', async () => {
   const [a, b, c] = ['loveA', 'loveB', 'loveC'].map(as);
-  const lover = (extra) => { const { guest, slot, ...p } = person('1', extra); return p; };
-  const couple = (u, extra) => ({ memberIds: [u.uid], people: { [u.uid]: lover() }, since: '2025-01-01', closed: false, createdAt: 1, ...extra });
-  const start = (u, cid, extra) => { const w = u.batch(); w.set(u.at('users', u.uid, 'love', 'now'), { cid }); w.set(u.at('couples', cid), couple(u, extra)); return w.commit(); };
-  const enter = (u, cid) => { const w = u.batch(); w.set(u.at('users', u.uid, 'love', 'now'), { cid }); w.update(u.at('couples', cid), { memberIds: arrayUnion(u.uid), [`people.${u.uid}`]: lover() }); return w.commit(); };
   const L = `love${run}`;
   await deny(setDoc(a.at('couples', L), couple(a))); // 沒登記名額
   await deny(start(a, L, { since: '去年' }));
@@ -271,4 +272,68 @@ test('一人桌的新紀錄只有本人看得到', async () => {
   await allow(setDoc(note, { kind: 'goal', name: '耳機', amount: 3000, createdAt: 1 }));
   await deny(getDoc(friend.at('users', host.uid, 'wishes', 'goal')));
   await allow(setDoc(host.at('users', host.uid, 'spends', 'in'), { kind: 'in', name: '薪水', amount: 100, cat: 'other', createdAt: 1 }));
+});
+
+const JPG = 'data:image/jpeg;base64,AAAA';
+const talk = (by, extra) => ({ by, kind: 'text', text: '嗨', createdAt: 1, likes: {}, picks: {}, ...extra });
+/** 兩種世界的聊天室規則一樣：owner 和 mate 在裡面，out 在外面。 */
+async function chatRules(root, owner, mate, out) {
+  const m = (u, id) => u.at(...root, 'chat', id);
+  await allow(setDoc(m(mate, 'a'), talk(mate.uid)));
+  await allow(getDocs(owner.list(...root, 'chat')));
+  await deny(getDocs(out.list(...root, 'chat')));
+  await deny(getDocs(nobody.list(...root, 'chat')));
+  await deny(setDoc(m(out, 'b'), talk(out.uid)));
+  await deny(setDoc(m(owner, 'b'), talk(mate.uid))); // 冒名
+  for (const bad of [{ text: '' }, { text: '長'.repeat(301) }, { kind: 'html' }, { createdAt: '現在' }, { likes: { [mate.uid]: 'heart' } }, { more: 1 }]) await deny(setDoc(m(owner, 'b'), talk(owner.uid, bad)));
+  await deny(updateDoc(m(mate, 'a'), { text: '改掉' })); // 送出後不能改
+  await deny(updateDoc(m(owner, 'a'), { text: '改別人' }));
+  await allow(updateDoc(m(owner, 'a'), { [`likes.${owner.uid}`]: 'laugh' }));
+  await deny(updateDoc(m(owner, 'a'), { [`likes.${mate.uid}`]: 'laugh' }));
+  await deny(updateDoc(m(owner, 'a'), { [`likes.${owner.uid}`]: '亂填' }));
+  await deny(updateDoc(m(out, 'a'), { [`likes.${out.uid}`]: 'laugh' }));
+  await allow(updateDoc(m(owner, 'a'), { [`likes.${owner.uid}`]: deleteField() }));
+  await deny(updateDoc(m(owner, 'a'), { [`picks.${owner.uid}`]: 'rock' })); // 不是猜拳
+  await allow(setDoc(m(owner, 'r'), talk(owner.uid, { kind: 'rps' })));
+  await deny(updateDoc(m(mate, 'r'), { [`picks.${mate.uid}`]: '炸彈' }));
+  await deny(updateDoc(m(mate, 'r'), { [`picks.${owner.uid}`]: 'rock' }));
+  await allow(updateDoc(m(mate, 'r'), { [`picks.${mate.uid}`]: 'rock' }));
+  await deny(updateDoc(m(mate, 'r'), { [`picks.${mate.uid}`]: 'paper' })); // 出了不能改
+  await deny(deleteDoc(m(mate, 'r'))); // 不能刪別人的
+  await deny(deleteDoc(m(out, 'a')));
+}
+
+test('群組聊天室和頭像', async () => {
+  const [h, f, x] = ['chat1', 'chat2', 'chat3'].map(as);
+  const id = `chat${run}`;
+  await open(h, id, '1');
+  await join(f, id, '1');
+  await chatRules(['tables', id], h, f, x);
+  await allow(deleteDoc(h.at('tables', id, 'chat', 'a'))); // 桌長可以刪不適合的訊息
+  await allow(updateDoc(h.at('tables', id), { photo: JPG }));
+  await allow(updateDoc(h.at('tables', id), { photo: '' }));
+  await deny(updateDoc(h.at('tables', id), { photo: 'https://example.com/a.jpg' }));
+  await deny(updateDoc(h.at('tables', id), { photo: `${JPG}${'A'.repeat(40000)}` }));
+  await deny(updateDoc(f.at('tables', id), { photo: JPG })); // 只有桌長能換
+  await deny(updateDoc(x.at('tables', id), { photo: JPG }));
+});
+
+test('情侶聊天室和頭像', async () => {
+  const [a, b, x] = ['chat4', 'chat5', 'chat6'].map(as);
+  const id = `lchat${run}`;
+  await start(a, id);
+  await deny(getDocs(b.list('couples', id, 'chat'))); // 還沒加入
+  await enter(b, id);
+  await chatRules(['couples', id], a, b, x);
+  await deny(deleteDoc(a.at('couples', id, 'chat', 'a')));
+  await allow(updateDoc(a.at('couples', id), { photo: JPG }));
+  await allow(updateDoc(b.at('couples', id), { photo: '' }));
+  await deny(updateDoc(x.at('couples', id), { photo: JPG }));
+  await deny(updateDoc(b.at('couples', id), { photo: 'data:text/html;base64,AAAA' }));
+  const out = a.batch();
+  out.update(a.at('couples', id), { memberIds: arrayRemove(a.uid), closed: true });
+  out.delete(a.at('users', a.uid, 'love', 'now'));
+  await out.commit();
+  await deny(getDocs(a.list('couples', id, 'chat')));
+  await allow(deleteDoc(b.at('couples', id, 'chat', 'r'))); // 只剩自己，要能整個清掉
 });

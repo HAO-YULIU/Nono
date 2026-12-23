@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Icon } from './scenes.jsx';
-import { COUPLE_OPEN } from './features.js';
+import { COUPLE_OPEN, WORLD_OPEN } from './features.js';
 import { disablePush, enablePush, pushOn, pushSupport, usePushKey } from './push.js';
 import { Slip, useAction } from './ui.jsx';
 
@@ -8,7 +8,7 @@ const WHAT = ['朋友揪了新聚會', '時間或地點定了', '有人記了你
 
 /** 我的設定：手機通知。 */
 export function NotifySettings({ uid, tables }) {
-  const what = COUPLE_OPEN ? [...WHAT, '情侶世界有新的記帳、回答或紙條'] : WHAT;
+  const what = [...WHAT, ...(WORLD_OPEN ? ['聊天室有新訊息，或有人戳你'] : []), ...(COUPLE_OPEN ? ['情侶世界有新的記帳、回答或紙條'] : [])];
   const run = useAction();
   const key = usePushKey();
   const [on, setOn] = useState(() => pushOn(uid));

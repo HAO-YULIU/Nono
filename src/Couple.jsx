@@ -3,14 +3,16 @@ import { useEffect, useState } from 'react';
 import { ask, askDelete, copyText } from './ask.jsx';
 import { Avatar } from './art.jsx';
 import { comingDays, dateInput, dayTogether, fixedState, noonOf, questionOf } from './diary.js';
-import { LOVE_GROUPS } from './features.js';
+import { LOVE_GROUPS, WORLD_OPEN } from './features.js';
 import { Fixed, Goals, Ledger } from './Ledger.jsx';
 import { mapUrl } from './logic.js';
 import { Wheel } from './Meet.jsx';
+import { Chat, ChatDoor, RowUnread } from './Chat.jsx';
+import { WorldPhoto, WorldPic } from './World.jsx';
 import { Menu } from './Menu.jsx';
 import { Memo } from './Notes.jsx';
 import { notify } from './push.js';
-import { Disc, Say } from './scenes.jsx';
+import { Say } from './scenes.jsx';
 import { coupleBox, createCouple, drop, joinCouple, leaveCouple, loversOf, put, setSince, useCouple, useDocument, useList } from './store.js';
 import { dayNumber } from './time.js';
 import { AddLine, Check, Loading, Slip, clear, dayText, useAction, useNow } from './ui.jsx';
@@ -119,18 +121,21 @@ function Inside({ couple, uid, asked }) {
   const todo = notes.filter((n) => n.kind === 'memo' && !n.done).length;
   const nameOf = (who) => (who === uid ? '我' : partner?.name || '');
 
+  if (asked === 'chat' && WORLD_OPEN) return <Chat path={`couples/${couple.id}`} room={`c:${couple.id}`} title={partner ? `和${partner.name}` : '我們的聊天室'} world={couple} love people={people} uid={uid} back={home} />;
   return (
     <main className="page">
       <nav className="back"><a href={part ? home : '#/'}>{part ? '回情侶世界' : '回大廳'}</a></nav>
       {!part && (
         <>
           <section className="love-top">
+            <WorldPhoto path={`couples/${couple.id}`} world={couple} love size={72} can />
             <Faces people={people} />
             {nth > 0 ? <h1>在一起第 <b className="num">{nth.toLocaleString('zh-TW')}</b> 天</h1> : <h1>我們的世界</h1>}
             {days[0] ? <a href={`${home}/days`}>{days[0].left === 0 ? `今天是${days[0].name}` : `${days[0].name}，還有 ${days[0].left} 天`}</a> : <a href={`${home}/${nth ? 'days' : 'set'}`}>{nth ? '加一個紀念日' : '設定在一起的日期'}</a>}
           </section>
           {couple.closed && <p className="hint">對方已經離開。紀錄都還在，你可以繼續看；要開新的情侶世界，先到「情侶世界設定」刪掉這個。</p>}
           {!partner && !couple.closed && <Invite cid={couple.id} />}
+          <ChatDoor path={`couples/${couple.id}`} href={`${home}/chat`} people={people} uid={uid} />
           {letter && <a className="letter" href={`${home}/note`}><small>{partner.name}留的紙條，{dayText(letter.createdAt)}</small><span>{letter.text}</span></a>}
           <a className="reply" href={`${home}/ask`}><span className="grow"><small>今天的問題</small><b>{questionOf(today)}</b></span>{!answered(uid) ? '去回答' : partner && !answered(partner.id) ? '等對方' : '看答案'}</a>
           <Menu groups={LOVE_GROUPS} link={(f) => `${home}/${f.id}`} badge={(f) => ({ fixed: due, memo: todo })[f.id]} />
@@ -284,15 +289,15 @@ function Settings({ couple, uid, partner }) {
   );
 }
 
-/** 首頁的入口卡。 */
+/** 大廳「我的桌子」裡的那一列，開好後才會出現。 */
 export function LoveCard({ couple, uid, now }) {
-  if (couple === undefined) return null;
-  const people = couple ? loversOf(couple).sort((a, b) => (b.id === uid) - (a.id === uid)) : [];
-  const nth = couple ? dayTogether(couple.since, now) : 0;
+  const people = loversOf(couple).sort((a, b) => (b.id === uid) - (a.id === uid));
+  const nth = dayTogether(couple.since, now);
   return (
-    <a className="place-row love-card" data-theme="love" href={couple ? `#/c/${couple.id}` : '#/c/new'}>
-      {couple ? <span className="faces">{people.map((p) => <Avatar key={p.id} person={p} size={40} label={false} />)}</span> : <Disc name="love" />}
-      <span className="grow"><b>{nth ? `在一起第 ${nth.toLocaleString('zh-TW')} 天` : '情侶世界'}</b><small>{!couple ? '兩個人用：一起記帳、記紀念日' : people.length < 2 ? '還在等對方加入' : `和${people[1].name}的世界`}</small></span><i>›</i>
+    <a className="place-row love-card" data-theme="love" href={`#/c/${couple.id}`}>
+      <WorldPic world={couple} love size={52} />
+      <span className="grow"><b>{nth ? `在一起第 ${nth.toLocaleString('zh-TW')} 天` : '情侶世界'}</b><small>{people.length < 2 ? '還在等對方加入' : `和${people[1].name}的世界`}</small></span>
+      <RowUnread path={`couples/${couple.id}`} people={people} uid={uid} /><i aria-hidden="true">›</i>
     </a>
   );
 }

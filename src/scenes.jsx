@@ -114,6 +114,10 @@ Object.assign(ICONS, {
   card: <><rect x="4" y="3" width="16" height="18" rx="2" /><circle cx="12" cy="10" r="2.500" /><path d="M8 17q0-3 4-3t4 3" /></>,
 });
 ICONS.notify = ICONS.bell;
+ICONS.chat = <><path d="M4 5h16v11H11l-5 4v-4H4z" /><path d="M8 9.5h8M8 12.5h5" /></>;
+ICONS.smile = <><circle cx="12" cy="12" r="9" /><path d="M8.5 14q3.5 4 7 0M9 9.5v.5M15 9.5v.5" /></>;
+ICONS.dice = <><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8.5 8.5v.01M15.5 8.5v.01M12 12v.01M8.5 15.5v.01M15.5 15.5v.01" strokeWidth="2.6" /></>;
+ICONS.hand = <path d="M8 12V6.5a1.5 1.5 0 013 0V11V4.5a1.5 1.5 0 013 0V11V6a1.5 1.5 0 013 0v8q0 6-5.5 6-3.5 0-5-3l-2.5-4.5q.8-1.8 2.5-.5z" />;
 ICONS.camera = <><path d="M4 8h4l1.500-3h5L16 8h4v11H4z" /><circle cx="12" cy="13" r="3.500" /></>;
 ICONS.theme = ICONS.color;
 ICONS.more = <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth="3.6" />;
@@ -129,7 +133,7 @@ export const Say = ({ look, children }) => (
 // 用顏色分類：紅＝錢，藍＝時間和待辦，綠＝到場和完成，橘＝吃喝，紫＝玩樂，粉＝兩個人和回憶，灰＝設定。
 const TONES = {
   red: 'bills settle money spend ledger budget pool', blue: 'look time mymeets todo chores memo fixed meets',
-  green: 'account arrivals habit goals pay deadline', orange: 'notify orders food place pocket pick dates',
+  green: 'chat account arrivals habit goals pay deadline', orange: 'notify orders food place pocket pick dates',
   purple: 'wheel ice draw games ask play theme', pink: 'review badges love days note card', gray: 'set more help',
 };
 const toneOf = (id) => Object.keys(TONES).find((tone) => TONES[tone].split(' ').includes(id)) || 'gray';

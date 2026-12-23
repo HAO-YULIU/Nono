@@ -19,6 +19,18 @@ const when = (ms) => new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: '
 const money = (n) => n.toLocaleString('zh-TW');
 const isId = (v) => typeof v === 'string' && /^[\w-]{1,120}$/.test(v);
 
+const MOODS = { ha: '哈哈', love: '好愛', cry: '哭哭', angry: '生氣', wow: '蛤？', sleep: '想睡', cool: '沒問題', yum: '好餓' };
+/** 聊天室：戳一下只通知被戳的人，其他通知同一個世界的人。情侶的內容不顯示在鎖定畫面。 */
+function composeChat({ doc, uid, table, now, couple }) {
+  if (!doc || doc.by !== uid || now - doc.createdAt > FRESH) return [];
+  const nameOf = (who) => table.people[who]?.name || '朋友';
+  const others = table.memberIds.filter((m) => m !== uid);
+  const note = { url: `/#/${couple ? 'c' : 't'}/${table.id}/chat`, tag: `chat-${table.id}` };
+  if (doc.kind === 'poke') return others.filter((m) => m === doc.text).map((m) => [m, { ...note, title: `${nameOf(uid)}戳了你一下`, body: couple ? '點進來戳回去。' : `在「${table.name}」聊天室，點進來戳回去。` }]);
+  const body = couple ? '點進來看看。' : { text: doc.text, sticker: `傳了貼圖「${MOODS[doc.text] || '貼圖'}」`, dice: `擲出 ${doc.text} 點`, draw: `抽中了${nameOf(doc.text)}`, rps: '出了拳，來比一場' }[doc.kind];
+  return others.map((m) => [m, { ...note, title: couple ? `${nameOf(uid)}傳了訊息給你` : `${nameOf(uid)}（${table.name}）`, body }]);
+}
+
 /** 情侶世界的通知。紙條和答案的內容不放進來，免得鎖定畫面被別人看到。 */
 async function composeCouple({ kind, id, uid, table, read, now }) {
   const name = table.people[uid]?.name || '對方';
@@ -79,11 +91,13 @@ export async function deliver({ token, body, send, base = 'https://firestore.goo
   try { const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url')); uid = claims.user_id || claims.sub; } catch { return { status: 403, sent: 0 }; }
   const table = { id: tid, ...fields(doc.fields) };
   if (!table.memberIds.includes(uid)) return { status: 403, sent: 0 };
-  const key = `${uid} ${tid} ${kind} ${id}`;
+  const key = `${uid} ${tid} ${kind} ${['chat', 'poke'].includes(kind) ? '' : id}`; // 聊天每人一分鐘最多響一次
   if (now - (recent.get(key) || 0) < 60000) return { status: 429, sent: 0 }; // 同一件事一分鐘只通知一次
   const list = async (name) => ((await get(`/${name}?pageSize=300`))?.documents || []).map((d) => ({ id: d.name.split('/').at(-1), ...fields(d.fields) }));
   const read = async (path) => { const d = await get(`/${path}`); return d && fields(d.fields); };
-  const notes = await (couple ? composeCouple : compose)({ kind, id, uid, table, read, list, now });
+  const notes = ['chat', 'poke'].includes(kind)
+    ? composeChat({ doc: await read(`chat/${id}`), uid, table, now, couple })
+    : await (couple ? composeCouple : compose)({ kind, id, uid, table, read, list, now });
   if (!notes.length) return { status: 200, sent: 0 };
   if (recent.size > 5000) recent.clear();
   recent.set(key, now);

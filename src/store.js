@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
   addDoc, arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, getDoc, getDocs,
-  onSnapshot, query, runTransaction, setDoc, updateDoc, where, writeBatch,
+  limit, onSnapshot, orderBy, query, runTransaction, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebase.js';
-import { COUPLE_OPEN } from './features.js';
+import { COUPLE_OPEN, WORLD_OPEN } from './features.js';
 import { summarize } from './pay.js';
 import { balances, removeEater, settle } from './logic.js';
 
@@ -35,6 +35,29 @@ export function useList(path) {
   return state.path === path ? state.value : undefined;
 }
 
+/* ---------- 每個世界共用：聊天室和頭像。path 是 tables/編號 或 couples/編號 ---------- */
+
+/** 最新的 max 則，由舊到新。加大 max 時先留著原本的，畫面才不會閃一下。 */
+export function useChat(path, max) {
+  const [state, setState] = useState({});
+  useEffect(() => (WORLD_OPEN ? onSnapshot(
+    query(collection(db, `${path}/chat`), orderBy('createdAt', 'desc'), limit(max)),
+    (snap) => setState({ path, value: snap.docs.map(withId).reverse() }),
+    () => setState({ path, value: null }),
+  ) : undefined), [path, max]);
+  return state.path === path ? state.value : undefined;
+}
+export async function say(path, uid, kind, text) {
+  const id = newId();
+  await setDoc(at(path, 'chat', id), { by: uid, kind, text, createdAt: Date.now(), likes: {}, picks: {} });
+  return id;
+}
+export const like = (path, id, uid, face) => updateDoc(at(path, 'chat', id), { [`likes.${uid}`]: face || deleteField() });
+export const throwHand = (path, id, uid, hand) => updateDoc(at(path, 'chat', id), { [`picks.${uid}`]: hand });
+export const unsay = (path, id) => deleteDoc(at(path, 'chat', id));
+export const setWorldPhoto = (path, photo) => updateDoc(at(path), { photo });
+const CHAT = WORLD_OPEN ? ['chat'] : []; // 規則發布前讀不到聊天室，刪除時先略過
+
 export function useMyTables(uid) {
   const [tables, setTables] = useState();
   useEffect(() => onSnapshot(
@@ -50,7 +73,7 @@ export const peopleOf = (table) => Object.entries(table.people)
   .map(([id, person]) => ({ id, ...person, gone: !person.guest && !table.memberIds.includes(id) }))
   .sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1));
 
-/* ---------- 記帳本：一人桌和情侶世界共用 ---------- */
+/* ---------- 記帳本：個人和情侶世界共用 ---------- */
 // 每一筆只有新增和刪除，修改就是「刪舊的、加新的」一次送出，所以兩個人同時改也不會互相蓋掉。
 
 export const soloBox = (uid) => ({ spends: `users/${uid}/spends`, notes: `users/${uid}/wishes`, extra: {} });
@@ -105,7 +128,7 @@ export const setSince = (cid, since) => updateDoc(at('couples', cid), { since })
 export async function leaveCouple(couple, uid) {
   const base = ['couples', couple.id];
   const alone = couple.memberIds.length === 1;
-  if (alone) await wipe(base, ['spends', 'notes', 'push']);
+  if (alone) await wipe(base, ['spends', 'notes', 'push', ...CHAT]);
   const batch = writeBatch(db);
   if (alone) batch.delete(at(...base));
   else batch.update(at(...base), { memberIds: arrayRemove(uid), closed: true });
@@ -125,18 +148,18 @@ async function erase(refs) {
   }
 }
 
-/* ---------- 角色與一人桌 ---------- */
+/* ---------- 角色和個人資料 ---------- */
 
 const profileFields = ({ name, look, color, photo, diet, pay = '', birthday = '' }) => ({ name, look, color, photo, diet, pay, birthday });
 const seat = (profile, slot) => ({ ...profileFields(profile), guest: !slot, slot, joinedAt: Date.now() });
 
-/** 每人最多 5 個世界：一人桌加 4 桌。位子編號 1 到 4，由安全規則確認沒有超過。 */
+/** 每人最多 4 張朋友的桌子。位子編號 1 到 4，由安全規則確認沒有超過。 */
 export const MAX_TABLES = 4;
 async function freeSlot(uid) {
   const mine = await getDocs(query(collection(db, 'tables'), where('memberIds', 'array-contains', uid)));
   const used = mine.docs.map((d) => d.data().people[uid].slot);
   const slot = ['1', '2', '3', '4'].find((n) => !used.includes(n));
-  if (!slot) throw Object.assign(new Error('full'), { userMessage: '你已經有 5 個世界了，先離開或收掉一桌再來' });
+  if (!slot) throw Object.assign(new Error('full'), { userMessage: '你已經有 4 張朋友的桌子了，先離開或收掉一桌再來' });
   return slot;
 }
 
@@ -224,7 +247,7 @@ export function renameTable(tid, name) {
 }
 
 export async function deleteTable({ id: tid, hostId, people }) {
-  await wipe(['tables', tid], ['meets', 'bills', 'transfers', 'pool', 'push']);
+  await wipe(['tables', tid], ['meets', 'bills', 'transfers', 'pool', 'push', ...CHAT]);
   const last = writeBatch(db);
   last.delete(at('invites', tid));
   last.delete(at('tables', tid));

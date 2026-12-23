@@ -3,6 +3,8 @@ import { tell } from './ask.jsx';
 import { Avatar } from './art.jsx';
 import { FEATURES, GROUPS, isOn } from './features.js';
 import { countdown, currentMeet, meetTime, needsSettling, nextStep, poolStatus, stageOf } from './logic.js';
+import { ChatDoor } from './Chat.jsx';
+import { WorldPhoto } from './World.jsx';
 import { Menu } from './Menu.jsx';
 import { setFeature, setTableTheme } from './store.js';
 import { Cover, ThemePicker } from './themes.jsx';
@@ -76,12 +78,13 @@ export function Hall({ inviting, onInvite, decorating, onDecorate, notices, ...p
     <>
       <header className="table-head room">
         <Cover theme={table.theme} />
-        <div className="table-name"><h1>{table.name}</h1><p>{here.length} 人{met > 0 && `，一起聚過 ${met} 次`}</p></div>
+        <div className="table-name"><WorldPhoto path={`tables/${table.id}`} world={table} size={64} can={table.hostId === uid} /><div><h1>{table.name}</h1><p>{here.length} 人{met > 0 && `，一起聚過 ${met} 次`}</p></div></div>
         <ul className="people">
           {here.map((p) => <li key={p.id}><Avatar person={p} size={48} label={false} /><span>{p.name}</span>{p.id === table.hostId && <small>桌長</small>}</li>)}
           <li><button className="add-person" aria-expanded={inviting} aria-label={inviting ? '收起邀請' : '邀朋友入座'} onClick={onInvite}><b aria-hidden="true">{inviting ? '×' : '＋'}</b><span>{inviting ? '收起' : '邀朋友'}</span></button></li>
         </ul>
       </header>
+      <ChatDoor path={`tables/${table.id}`} href={`#/t/${table.id}/chat`} people={people} uid={uid} />
       <Steps {...props} here={here} meet={meet} onInvite={() => { if (!inviting) onInvite(); else document.querySelector('.invite')?.scrollIntoView({ block: 'center' }); }} />
       {notices}
       <Now {...props} meet={meet} now={now} />

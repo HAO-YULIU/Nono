@@ -8,7 +8,7 @@ import Meet from './Meet.jsx';
 import { pushRooms, usePushSync } from './push.js';
 import { Icon } from './scenes.jsx';
 import Couple from './Couple.jsx';
-import { COUPLE_OPEN, isSetting } from './features.js';
+import { COUPLE_OPEN, WORLD_OPEN, isSetting } from './features.js';
 import Solo from './Solo.jsx';
 import Table from './Table.jsx';
 import { useCouple, useDocument, useMyTables } from './store.js';
@@ -78,7 +78,7 @@ export default function App() {
     <Toast.Provider value={toast}>
       <Offline />
       <Safe>{screen}</Safe>
-      {greeted && route.page !== 'help' && user && profile && !atDoor.current && <TabBar route={route} />}
+      {greeted && route.page !== 'help' && user && profile && !atDoor.current && !(route.view === 'chat' && WORLD_OPEN) && <TabBar route={route} />}
       <Asker />
       <div className="toast" role="status" data-show={!!message}>{message}</div>
     </Toast.Provider>
