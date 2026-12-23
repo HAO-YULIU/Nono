@@ -6,24 +6,24 @@ import { Egg, HEROES, Hero, LOVERS, eggHint, formLine, formName, heroOf, linesOf
 import { EGG_DAYS, EVOLVE, FOODS, foldable, follows, formsOf, levelOf, petState, progress, rps, tasteOf } from './pet.js';
 import { claimEnergy, evolvePet, foldEnergy, pickEgg, raisePet, wearLook } from './store.js';
 import { Icon } from './scenes.jsx';
-import { Slip, useAction } from './ui.jsx';
+import { Slip, burst, useAction } from './ui.jsx';
 
 const POOLS = { solo: HEROES, love: LOVERS };
 export const poolState = (notes, pool) => petState(notes, pool, POOLS[pool]);
 export const allForms = (notes) => ['solo', 'love'].flatMap((pool) => formsOf(poolState(notes, pool)));
 const Pic = ({ id, stage, mood, size }) => <svg className="pet-pic" viewBox="0 0 64 64" style={size && { width: size }} aria-hidden="true">{stage ? <Hero id={id} stage={stage} mood={mood} /> : <Egg id={id} />}</svg>;
-const nameOf = (p) => (p.stage ? formName(p.hero, p.stage) : '神祕的蛋');
-const cracksOf = (p) => (p.ready ? 3 : Math.min(2, p.xp));
+export const nameOf = (p) => (p.stage ? formName(p.hero, p.stage) : '神祕的蛋');
+export const cracksOf = (p) => (p.ready ? 3 : Math.min(2, p.xp));
 
 /** 現在該做什麼，大廳的小卡和養成頁都用同一句。 */
-function nextWord(p) {
+export function nextWord(p) {
   if (p.ready) return p.stage ? '可以進化了！' : '蛋在晃，快孵出來了！';
   const { now, need } = progress(p.xp);
   if (!p.stage) return `再 ${need - now} 點能量就孵化`;
   if (!p.next) return `最終型態，再 ${need - now} 點升級`;
   return `Lv.${EVOLVE[p.next]} ${p.next === 3 ? '終極' : ''}進化成…？`;
 }
-const Bar = ({ p }) => {
+export const Bar = ({ p }) => {
   const { now, need } = p.ready ? { now: 1, need: 1 } : progress(p.xp);
   return <span className="pet-bar" role="progressbar" aria-label="能量" aria-valuemin={0} aria-valuemax={need} aria-valuenow={now}><i style={{ width: `${(now / need) * 100}%` }} /></span>;
 };
@@ -139,6 +139,7 @@ export function PetRoom({ uid, notes, pool, tasks: all, now, profile, tables, co
   const take = (t) => run.item(t.key, async () => {
     if (t.taken) return;
     await claimEnergy(uid, t, p.hero);
+    burst(document.querySelector('.pet-touch'));
   }, (() => { const to = levelOf(p.xp + t.amount); return p.stage && to > p.level ? `能量 +${t.amount}，升到 Lv.${to}！` : `能量 +${t.amount}`; })());
   const daily = (id) => { const t = tasks.find((x) => x.id === id); if (!t.taken) take(t); };
   const pat = () => { reply(p.stage ? POKES[count.current % POKES.length] : '（咚咚）'); daily('pat'); };

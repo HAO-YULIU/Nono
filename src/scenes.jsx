@@ -1,5 +1,6 @@
 // 大場景與裝飾插圖。純裝飾，螢幕閱讀器會略過。
 import { Figure } from './art.jsx';
+import { artOf } from './objects.jsx';
 
 const INK = '#1F2A44';
 export const Line = ({ children, w = 2.5 }) => <g stroke={INK} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round">{children}</g>;
@@ -139,4 +140,6 @@ const TONES = {
 };
 const toneOf = (id) => Object.keys(TONES).find((tone) => TONES[tone].split(' ').includes(id)) || 'gray';
 /** 有底色的功能圖示。 */
-export const Disc = ({ name }) => <span className="disc" data-tone={toneOf(name)}><Icon name={name} /></span>;
+export const Disc = ({ name }) => <span className="disc" data-tone={toneOf(name)} data-art={!!artOf(name)}><Pic name={name} /></span>;
+/** 有表情的小物件；還沒畫的就用線條圖示。 */
+export const Pic = ({ name }) => (artOf(name) ? <svg className="thing" viewBox="0 0 48 48" aria-hidden="true">{artOf(name)}</svg> : <Icon name={name} />);

@@ -5,7 +5,7 @@ import { Avatar } from './art.jsx';
 import { WORLD_OPEN } from './features.js';
 import { MOODS, Person } from './people.jsx';
 import { notify } from './push.js';
-import { Icon } from './scenes.jsx';
+import { Icon, Disc } from './scenes.jsx';
 import { like, say, throwHand, unsay, useChat } from './store.js';
 import { dayNumber } from './time.js';
 import { Loading, dayText, useAction, useNow } from './ui.jsx';
@@ -55,7 +55,7 @@ function Door({ path, href, people, uid }) {
   const { last, count, text } = useUnread(path, people, uid);
   return (
     <a className="chat-door" href={href}>
-      <span className="disc" data-tone="green"><Icon name="chat" /></span>
+      <Disc name="chat" />
       <span className="grow"><b>聊天室</b><small>{last ? text : '說聲嗨，或丟個貼圖'}</small></span>
       <Badge count={count} /><i aria-hidden="true">›</i>
     </a>

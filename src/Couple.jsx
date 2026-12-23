@@ -16,7 +16,7 @@ import { loveTasks } from './pet.js';
 import { notify } from './push.js';
 import { Say } from './scenes.jsx';
 import { coupleBox, createCouple, drop, joinCouple, leaveCouple, loversOf, put, setSince, useCouple, useDocument, useList } from './store.js';
-import { dayNumber } from './time.js';
+import { dayNumber, phaseOf } from './time.js';
 import { AddLine, Check, Loading, Slip, clear, dayText, useAction, useNow } from './ui.jsx';
 
 const PARTS = LOVE_GROUPS.flatMap((g) => g.items.map((f) => f.id));
@@ -25,6 +25,16 @@ const useLove = () => useEffect(() => { document.body.dataset.theme = 'love'; re
 
 const Faces = ({ people, size = 72 }) => (
   <div className="lovers">{people.map((p) => <span key={p.id}><PetAvatar person={p} size={size} />{p.name}</span>)}{people.length < 2 && <span><i className="empty-seat" style={{ width: size, height: size }}>？</i>等對方</span>}</div>
+);
+/** 兩個人站的山丘，天色跟著台灣時間。 */
+const LoveSky = ({ phase }) => (
+  <svg className="love-sky" viewBox="0 0 390 250" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    {phase === 'night' || phase === 'dusk'
+      ? <>{[[30, 30], [82, 58], [140, 22], [246, 34], [300, 70], [362, 28], [18, 96]].map(([x, y], i) => <circle key={x} className="star" style={{ '--i': i }} cx={x} cy={y} r={i % 2 ? 1.6 : 2.4} fill="#fff" />)}</>
+      : <g fill="#fff" opacity=".22"><path d="M22 60q2-16 18-14 9-15 24-4 16-3 16 18z" /><path d="M296 44q2-14 16-12 8-13 22-3 14-2 14 15z" /></g>}
+    <g fill="#fff" opacity=".28">{[[52, 118, 0.9], [340, 112, 1.1], [196, 20, 0.7]].map(([x, y, k], i) => <path key={x} className="float" style={{ '--i': i }} d="M0 7Q-9 1-9-4A4.500 4.500 0 0 1 0-6 4.500 4.500 0 0 1 9-4Q9 1 0 7z" transform={`translate(${x} ${y}) scale(${k})`} />)}</g>
+    <path d="M0 168q90-56 200-22t190-14v118H0z" fill="#000" opacity=".1" /><path d="M0 206q120-44 220-14t170-16v74H0z" fill="#000" opacity=".12" />
+  </svg>
 );
 const SinceField = ({ value, onChange, first }) => <label>在一起的日期{first && '（選填，之後可以改）'}<input type="date" max={dateInput(Date.now())} value={value} onChange={(e) => onChange(e.target.value)} /></label>;
 const badSince = (value) => value && (Number.isNaN(noonOf(value)) || value > dateInput(Date.now())) && '請選今天或以前的日期';
@@ -132,7 +142,8 @@ function Inside({ couple, uid, profile, asked }) {
       <nav className="back"><a href={part ? home : '#/'}>{part ? '回情侶世界' : '回大廳'}</a></nav>
       {!part && (
         <>
-          <section className="love-top">
+          <section className="love-top" data-phase={phaseOf(now)}>
+            <LoveSky phase={phaseOf(now)} />
             <div className="love-pair"><Faces people={people} /><WorldPhoto path={`couples/${couple.id}`} world={couple} love size={72} can /></div>
             {nth > 0 ? <h1>在一起第 <b className="num">{nth.toLocaleString('zh-TW')}</b> 天</h1> : <h1>我們的世界</h1>}
             {days[0] ? <a href={`${home}/days`}>{days[0].left === 0 ? `今天是${days[0].name}` : `${days[0].name}，還有 ${days[0].left} 天`}</a> : <a href={`${home}/${nth ? 'days' : 'set'}`}>{nth ? '加一個紀念日' : '設定在一起的日期'}</a>}

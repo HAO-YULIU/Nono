@@ -78,11 +78,11 @@ export function Hall({ inviting, onInvite, decorating, onDecorate, notices, ...p
     <>
       <header className="table-head room">
         <Cover theme={table.theme} />
-        <div className="table-name"><WorldPhoto path={`tables/${table.id}`} world={table} size={64} can={table.hostId === uid} /><div><h1>{table.name}</h1><p>{here.length} 人{met > 0 && `，一起聚過 ${met} 次`}</p></div></div>
         <ul className="people">
-          {here.map((p) => <li key={p.id}><PetAvatar person={p} size={48} /><span>{p.name}</span>{p.id === table.hostId && <small>桌長</small>}</li>)}
+          {here.map((p) => <li key={p.id}><PetAvatar person={p} size={60} /><span>{p.name}</span>{p.id === table.hostId && <small>桌長</small>}</li>)}
           <li><button className="add-person" aria-expanded={inviting} aria-label={inviting ? '收起邀請' : '邀朋友入座'} onClick={onInvite}><b aria-hidden="true">{inviting ? '×' : '＋'}</b><span>{inviting ? '收起' : '邀朋友'}</span></button></li>
         </ul>
+        <div className="table-name"><WorldPhoto path={`tables/${table.id}`} world={table} size={64} can={table.hostId === uid} /><div><h1>{table.name}</h1><p>{here.length} 人{met > 0 && `，一起聚過 ${met} 次`}</p></div></div>
       </header>
       {here.length === 1 && notices}{/* 只有自己時，先邀朋友最重要 */}
       <ChatDoor path={`tables/${table.id}`} href={`#/t/${table.id}/chat`} people={people} uid={uid} />

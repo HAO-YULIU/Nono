@@ -5,7 +5,7 @@ import { dueText, habitStats, noonOf } from './diary.js';
 import { drop, put, swap } from './store.js';
 import { Say } from './scenes.jsx';
 import { dayNumber } from './time.js';
-import { AddLine, Check, Slip, clear, dayText, useAction, useNow } from './ui.jsx';
+import { AddLine, Check, Slip, clear, dayText, useAction, useNow, burst } from './ui.jsx';
 
 /** 打勾。完成的那筆用固定編號，兩個人同時勾也只會有一筆。 */
 export const toggleMemo = (box, n) => {
@@ -76,7 +76,7 @@ export function Habits({ box, notes }) {
             <header><h3>{h.name}</h3><button className="link" aria-label={`刪除 ${h.name}`} onClick={async () => { if (await askDelete(h.name, '這個習慣的打卡紀錄也會刪掉。')) run(() => drop(box, 'notes', [h.id, ...marks.filter((m) => m.habit === h.id).map((m) => m.id)]), '已刪除'); }}>刪除</button></header>
             <div className="week">{week.map((d) => {
               const at = d * 86400000; // 台灣那天的早上 8 點
-              return <button key={d} aria-pressed={s.days.has(d)} data-today={d === today} aria-label={`${h.name} ${dayText(at)}`} onClick={() => run.item(h.id + d, () => toggleHabit(box, notes, h.id, d))}><span>{d === today ? '今天' : '日一二三四五六'[new Date(at).getUTCDay()]}</span><i>{s.days.has(d) ? '✓' : ''}</i></button>;
+              return <button key={d} aria-pressed={s.days.has(d)} data-today={d === today} aria-label={`${h.name} ${dayText(at)}`} onClick={(e) => { if (!s.days.has(d)) burst(e.currentTarget, 8); run.item(h.id + d, () => toggleHabit(box, notes, h.id, d)); }}><span>{d === today ? '今天' : '日一二三四五六'[new Date(at).getUTCDay()]}</span><i>{s.days.has(d) ? '✓' : ''}</i></button>;
             })}</div>
             <p className="muted">{s.streak > 0 ? <b>連續 {s.streak >= KEEP ? `${KEEP} 天以上` : `${s.streak} 天`}</b> : '今天開始也可以'}，這個月 {s.month} 次</p>
           </section>

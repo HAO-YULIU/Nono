@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { claimId, foldable, follows, formsOf, levelOf, loveTasks, rps, tasteOf, FOODS, petState, progress, soloTasks } from '../src/pet.js';
+import { claimId, foldable, follows, formsOf, levelOf, loveTasks, rps, tasteOf, FOODS, petState, progress, roomOf, soloTasks } from '../src/pet.js';
 import { dayNumber } from '../src/time.js';
 
 const H = ['cat', 'dog', 'boba'];
@@ -94,4 +94,10 @@ test('另外選過角色的地方不跟著頭像換', () => {
 test('口味固定，每隻都有愛吃和討厭的；猜拳輸贏正確', () => {
   for (const h of ['cat', 'boba', 'six']) assert.deepEqual([...new Set(FOODS.map((f) => tasteOf(h, f)))].sort(), ['hate', 'love', 'yum']);
   assert.deepEqual([rps(0, 0), rps(0, 2), rps(1, 0), rps(2, 1), rps(0, 1), rps(2, 0)], [0, 1, 1, 1, -1, -1]);
+});
+
+test('房間的家具跟著所有角色的等級變多，蛋不算', () => {
+  assert.deepEqual(roomOf([]), { level: 0, have: [], next: { name: '一塊地毯', left: 2 } });
+  assert.deepEqual(roomOf([{ stage: 1, level: 2 }, { stage: 2, level: 1 }, { stage: 0, level: 1 }]), { level: 3, have: ['rug', 'plant'], next: { name: '一幅畫', left: 2 } });
+  assert.equal(roomOf([{ stage: 3, level: 40 }]).next, null);
 });

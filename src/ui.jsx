@@ -5,6 +5,25 @@ import { HOW } from './features.js';
 
 export const Toast = createContext(() => {});
 
+/** 做完一件事的小慶祝：從那個位置噴出幾顆星星。設定成減少動態的人不會看到。 */
+export function burst(el, count = 10) {
+  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const box = el.getBoundingClientRect();
+  const wrap = document.createElement('div');
+  wrap.className = 'sparks';
+  wrap.setAttribute('aria-hidden', 'true');
+  wrap.style.cssText = `left:${box.left + box.width / 2}px;top:${box.top + box.height / 2}px`;
+  for (let i = 0; i < count; i += 1) {
+    const dot = document.createElement('i');
+    const far = 34 + Math.min(box.width, 160) * 0.5 + (i % 3) * 12;
+    const turn = (i / count) * Math.PI * 2 - Math.PI / 2;
+    dot.style.cssText = `--x:${Math.cos(turn) * far}px;--y:${Math.sin(turn) * far}px`;
+    wrap.append(dot);
+  }
+  document.body.append(wrap);
+  setTimeout(() => wrap.remove(), 900);
+}
+
 /**
  * 執行寫入；失敗時顯示原因。回傳是否成功。
  * run.once 給「新增一筆」用：上一次還沒送完就不再送，連點也不會記兩筆；run.busy 表示正在送。
@@ -63,7 +82,7 @@ export const Slip = ({ id, title, note, tone = '', children }) => (
 /** 可以打勾的格子 */
 export const Check = ({ checked, onChange, children, disabled }) => (
   <label className="check">
-    <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+    <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => { if (e.target.checked) burst(e.target.parentElement.querySelector('.box'), 8); onChange(e.target.checked); }} />
     <span className="box">{checked && <Tick />}</span>{children}
   </label>
 );

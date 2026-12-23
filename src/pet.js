@@ -34,6 +34,15 @@ export function petState(notes, pool, heroes) {
   return { pets, buddy, days, eggs, left, nextEggIn: EGG_DAYS - (days % EGG_DAYS) };
 }
 
+/** 房間的家具：[編號, 所有角色等級加起來到多少就有, 名字]。 */
+export const DECOR = [['rug', 2, '一塊地毯'], ['plant', 3, '一盆植物'], ['picture', 5, '一幅畫'], ['lamp', 7, '一盞落地燈'], ['shelf', 10, '一排書'], ['lights', 13, '一串燈泡'], ['fish', 17, '一缸金魚'], ['trophy', 22, '一座獎盃'], ['disco', 30, '一顆迪斯可球']];
+/** 房間現在的樣子，和下一樣家具還差幾級。 */
+export function roomOf(pets) {
+  const level = pets.filter((p) => p.stage > 0).reduce((sum, p) => sum + p.level, 0);
+  const next = DECOR.find(([, at]) => at > level);
+  return { level, have: DECOR.filter(([, at]) => at <= level).map(([id]) => id), next: next ? { name: next[2], left: next[1] - level } : null };
+}
+
 /** 解鎖的每一個樣子：[look, 角色, 第幾段]。 */
 export const formsOf = (state) => state.pets.flatMap((p) => Array.from({ length: p.stage }, (_, i) => [`${p.hero}-${i + 1}`, p.hero, i + 1]));
 
