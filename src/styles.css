@@ -362,3 +362,5 @@ fieldset > legend { display: flex; align-items: center; justify-content: space-b
 .flow span:not(.avatar) { word-break: keep-all; } .flow b { flex: none; } @media (max-width: 430px) { .flow { gap: 7px; } .flow b { font-size: 21px; } .flow .avatar { width: 36px; height: 36px; } }
 .panel .btn:not(.primary) { background: #fff; } .people-list .grow { min-width: 200px; }
 .share-row .grow { min-width: 200px; } .chips[aria-label=常用期數] { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .chips[aria-label=常用期數] button { padding: 0; }
+/* 分期明細六欄，手機上不用左右滑就看得到還欠多少 */
+@media (max-width: 599px) { .plan .matrix th, .plan .matrix td { padding: 9px 3px; font-size: 13px; } }
