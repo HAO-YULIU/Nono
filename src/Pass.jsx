@@ -1,7 +1,10 @@
 // 登機證：大廳最上面和旅程頁都用它。幣別剛好是三個字母，像機場代碼。
 import { dateInput, noonOf } from './diary.js';
 import { currencyName, showMoney, toTwd } from './rates.js';
+import { placeOf } from './places.js';
+import { Scenery } from './scenery.jsx';
 import { Icon } from './scenes.jsx';
+import { phaseOf } from './time.js';
 import { useList } from './store.js';
 import { settleTrip, tripDays, tripPeople, whoAmI } from './trip.js';
 import { dayText, money } from './ui.jsx';
@@ -24,9 +27,10 @@ const day = (text) => dayText(noonOf(text));
 /** as="h1" 是旅程頁的標題；children 放在撕線下面。 */
 export function Pass({ trip, now, as: Title = 'h2', children }) {
   const abroad = trip.currency !== 'TWD';
+  const place = placeOf(trip);
   return (
     <>
-      <div className="pass-band"><Plane /><b>旅遊分帳</b><span>{tripState(trip, now)}</span></div>
+      <div className="pass-view"><Scenery scene={place.scene} phase={phaseOf(now)} /><p><Plane /><b>{place.guessed ? '旅遊分帳' : place.name}</b><span>{tripState(trip, now)}</span></p></div>
       <div className="pass-main">
         <Title>{trip.name}</Title>
         <div className="route"><p><b>TWD</b><small>新台幣</small></p>{abroad && <><i><Plane /></i><p><b>{trip.currency}</b><small>{currencyName(trip.currency)}</small></p></>}</div>
@@ -56,9 +60,9 @@ export function NextTrip({ trip, user, now }) {
 }
 
 /** 還沒有旅程時的空白登機證。 */
-export const BlankPass = () => (
+export const BlankPass = ({ now }) => (
   <a className="pass blank" data-theme="beach" href="#/trips">
-    <div className="pass-band"><Plane /><b>旅遊分帳</b><span>還沒有旅程</span></div>
+    <div className="pass-view"><Scenery scene="TWD" phase={phaseOf(now)} /><p><Plane /><b>旅遊分帳</b><span>還沒有旅程</span></p></div>
     <div className="pass-main"><h2>下一趟去哪裡？</h2><div className="route"><p><b>TWD</b><small>新台幣</small></p><i><Plane /></i><p><b>???</b><small>你選的幣別</small></p></div></div>
     <div className="pass-stub"><span className="grow"><small>自動換匯率、算誰付誰、刷卡回饋</small><b>建立旅程</b></span><Icon name="next" /></div>
   </a>

@@ -8,6 +8,11 @@ import { Choice } from './Ledger.jsx';
 import { billShares, billTotal, sameName } from './logic.js';
 import { useRates } from './useRates.js';
 import { Pass, tripState } from './Pass.jsx';
+import { placeOf } from './places.js';
+import { postcard } from './postcard.js';
+import { parseSay } from './say.js';
+import { Scenery } from './scenery.jsx';
+import { Weather } from './Weather.jsx';
 import { CURRENCIES, currencyName, digitsOf, fromMinor, rateOn, rateText, readMoney, showMoney, toTwd } from './rates.js';
 import { Icon, Say } from './scenes.jsx';
 import { changeTrip, createTrip, deleteTrip, newId, payTrip, removeCard, removeTripBill, saveCard, saveTripBill, unpayTrip, useDocument, useList, useTrips } from './store.js';
@@ -86,7 +91,7 @@ export function Trips({ user, uid, profile }) {
         {trips === null && <p className="error">讀不到旅程，請重新整理再試。</p>}
         {trips?.map((t) => (
           <a key={t.id} className="ticket trip-ticket" href={`#/trip/${t.id}`}>
-            <span className="grow"><strong>{t.name}</strong><small>{spanText(t)}</small><small>{tripState(t, now)}，{Object.keys(t.people).length} 人{t.owner !== uid && '，別人分享給你的'}</small></span><b className="code">{t.currency}</b>
+            <span className="view"><Scenery thumb scene={placeOf(t).scene} phase="day" />{t.end < dateInput(now) && <i className="visa" aria-hidden="true">{t.end.slice(2, 7).replace('-', '/')}<b>到此一遊</b></i>}</span><span className="grow"><strong>{t.name}</strong><small>{spanText(t)}</small><small>{tripState(t, now)}，{Object.keys(t.people).length} 人{t.owner !== uid && '，別人分享給你的'}</small></span><b className="code">{t.currency}</b>
           </a>
         ))}
         {!show && <button className="btn primary wide" onClick={() => setOpen(true)}><span aria-hidden="true">＋ </span>建立新旅程</button>}
@@ -149,10 +154,10 @@ function Aboard({ trip, user, uid, view }) {
       <header className="pass"><Pass as="h1" trip={trip} now={now}><small>總花費</small><b className="num" data-testid="total">{showMoney(total, trip.currency)}</b>{trip.currency !== 'TWD' && totalTwd > 0 && <small>約合台幣 {money(totalTwd)} 元</small>}</Pass></header>
       {trip.currency !== 'TWD' && <p className="pass-rate"><small>{rates === undefined ? '正在查匯率…' : latest ? <>1 {currencyName(trip.currency)} ≈ {rateText(latest)} 台幣，{rates.date} 的匯率（<RateSource rates={rates} />）{rates.stale && '，現在連不上，先用上次的'}</> : <>現在查不到匯率，台幣金額先不顯示。<button className="link" onClick={retry}>再試一次</button></>}</small></p>}
       <div className="tabs" role="tablist">{TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => { location.hash = `#/trip/${trip.id}/${id}`; }}>{name}</button>)}</div>
-      {tab === 'bills' && <Bills {...props} />}
+      {tab === 'bills' && <Bills {...props} weather={<Weather trip={trip} now={now} />} />}
       {tab === 'settle' && <Settle {...props} />}
       {tab === 'cards' && <Cards {...props} />}
-      {tab === 'stats' && <Stats {...props} total={total} />}
+      {tab === 'stats' && <Stats {...props} total={total} totalTwd={totalTwd} />}
       {tab === 'people' && <People {...props} />}
     </main>
   );
@@ -166,8 +171,10 @@ function Bills(props) {
   const ids = people.map((p) => p.id);
   return (
     <>
-      {editing === 'new' ? <BillForm {...props} onClose={() => setEditing(null)} /> : <button className="btn primary wide" onClick={() => setEditing('new')}><span aria-hidden="true">＋ </span>記一筆支出</button>}
-      {!bills.length && editing !== 'new' && <Say look="shrimp">還沒有支出。誰先付了錢，就記一筆。</Say>}
+      {editing === 'new' || editing?.draft ? <BillForm key={editing.draft ? 'draft' : 'new'} {...props} draft={editing.draft} onClose={() => setEditing(null)} />
+        : <><button className="btn primary wide" onClick={() => setEditing('new')}><span aria-hidden="true">＋ </span>記一筆支出</button><Quick {...props} onDraft={(draft) => setEditing({ draft })} /></>}
+      {!editing && props.weather}
+      {!bills.length && !editing && <Say look="shrimp">還沒有支出。誰先付了錢，就記一筆。</Say>}
       {days.map((day) => {
         const list = bills.filter((b) => b.date === day).sort((a, b) => b.createdAt - a.createdAt);
         return (
@@ -195,14 +202,49 @@ function Bills(props) {
   );
 }
 
+const Speech = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+/** 打一句話或用說的，拆成一筆支出；填好後還是要自己看過再存。 */
+function Quick({ trip, me, people, onDraft }) {
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [hearing, setHearing] = useState(false);
+  const mic = useRef();
+  useEffect(() => () => mic.current?.abort(), []);
+  const use = (words) => {
+    const draft = parseSay(words, { people, me, trip });
+    if (!draft.amount && !draft.name) return setError('看不懂這一句，請寫項目和金額，例如：拉麵 980');
+    onDraft(draft);
+  };
+  const listen = () => {
+    if (hearing) return mic.current.stop();
+    const ear = new Speech();
+    Object.assign(ear, { lang: 'zh-TW', interimResults: true });
+    let heard = '';
+    ear.onresult = (e) => { heard = [...e.results].map((r) => r[0].transcript).join(''); setText(heard); };
+    ear.onerror = (e) => { if (e.error !== 'aborted') setError(e.error === 'not-allowed' ? '麥克風沒有開放，請到瀏覽器設定允許，或直接打字' : '沒聽清楚，再說一次或直接打字'); };
+    ear.onend = () => { setHearing(false); if (heard.trim()) use(heard); };
+    mic.current = ear;
+    setError('');
+    setHearing(true);
+    ear.start();
+  };
+  return (
+    <form className="quick-say" onSubmit={(e) => { e.preventDefault(); use(text); }}>
+      <label><span className="sr">用一句話記帳</span><input value={text} maxLength={120} enterKeyHint="done" placeholder={hearing ? '正在聽…' : '例如：兔兔付燒肉 35500 大家分'} onChange={(e) => { setText(e.target.value); setError(''); }} /></label>
+      {text.trim() && !hearing ? <button className="round" aria-label="幫我填好"><Icon name="next" /></button> : Speech ? <button type="button" className="round" data-on={hearing || undefined} aria-label={hearing ? '說完了' : '用說的記帳'} onClick={listen}><Icon name="mic" /></button> : null}
+      {error && <p className="error" role="alert">{error}</p>}
+    </form>
+  );
+}
+
 const clamp = (day, trip) => (day < trip.start ? trip.start : day > trip.end ? trip.end : day);
 
-function BillForm({ trip, me, people, bills, cards, code, latest, rateOf, run, bill, onClose }) {
+function BillForm({ trip, me, people, bills, cards, code, latest, rateOf, run, bill, draft, onClose }) {
   const everyone = people.map((p) => p.id);
   const text = (n) => (n ? String(fromMinor(n, code)) : '');
   const [f, setF] = useState(() => (bill
     ? { name: bill.name, amount: text(billTotal(bill)), date: bill.date, payerId: bill.payerId, cat: bill.cat, cardId: bill.cardId, eaters: eatersOf(bill), custom: !!bill.custom, own: Object.fromEntries(Object.entries(billShares(bill, everyone)).map(([id, n]) => [id, text(n)])) }
-    : { name: '', amount: '', date: clamp(dateInput(Date.now()), trip), payerId: me || everyone[0], cat: '', cardId: '', eaters: everyone, custom: false, own: {} }));
+    : { name: '', amount: '', date: clamp(dateInput(Date.now()), trip), payerId: me || everyone[0], cat: '', cardId: '', eaters: everyone, custom: false, own: {}, ...draft }));
   const [error, setError] = useState('');
   const [fx, setFx] = useState({ day: '', r: null });
   const top = useRef();
@@ -244,6 +286,7 @@ function BillForm({ trip, me, people, bills, cards, code, latest, rateOf, run, b
   return (
     <form className={bill ? 'stack panel' : 'slip stack'} ref={top} onSubmit={save} noValidate>
       <h2>{bill ? '修改支出' : '記一筆支出'}</h2>
+      {draft && <p className="hint">幫你填好了，看過沒問題再按「記下來」。</p>}
       <div className="dish-line money-line">
         <label>項目<input value={f.name} maxLength={40} placeholder="例如：成田特快車票" onChange={(e) => set({ name: e.target.value })} /></label>
         <label>金額（{currencyName(code)}）<input value={f.custom ? text(amount) : f.amount} readOnly={f.custom} inputMode={digitsOf(code) ? 'decimal' : 'numeric'} placeholder="0" onChange={(e) => set({ amount: tidy(e.target.value) })} /></label>
@@ -368,13 +411,15 @@ function Cards({ trip, me, people, bills, cards, code, rateOf, latest, run }) {
   );
 }
 
-function Stats({ trip, people, bills, cards, code, rateOf, total }) {
+function Stats({ trip, people, bills, cards, code, rateOf, run, total, totalTwd }) {
   const s = tripStats(bills);
   const totals = memberTotals(bills, people.map((p) => p.id));
   if (!bills.length) return <Say look="cabbage">記了支出，這裡就會有圖表。</Say>;
   const show = (n) => showMoney(n, code);
   return (
     <>
+      <Slip title="旅行紀念圖"><p className="muted">把風景、花費和同行的人畫成一張圖，可以傳到 LINE 或貼到 IG。</p>
+        <button className="btn primary" disabled={run.busy} onClick={() => run.once(() => postcard({ trip, people, bills, totalTwd, svg: document.querySelector('.pass .scenery') }))}>{run.busy ? '正在畫…' : '存成圖片'}</button></Slip>
       <Slip title="花在哪裡" note={`共 ${show(total)}`}><Bars rows={s.cats.map((c) => ({ id: c.id, name: c.name, value: c.total }))} total={total} show={show} /></Slip>
       <Slip title="每天花多少"><Bars rows={s.days.map((d) => ({ id: d.day, name: dayOf(d.day).replace(/（.*/, ''), value: d.total }))} show={show} /></Slip>
       <Slip title="每個人該付多少"><Bars rows={people.map((p) => ({ id: p.id, name: p.name, value: totals[p.id].share }))} show={show} />

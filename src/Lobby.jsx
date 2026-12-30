@@ -104,7 +104,7 @@ export default function Lobby({ user, uid, profile }) {
   return (
     <main className="page home">
       <Room uid={uid} profile={profile} notes={saved} now={now} next={next} tasks={soloTasks({ uid, notes, meets: all.map((x) => x.meet), now })} />
-      {trip ? <NextTrip key={trip.id} trip={trip} user={user} now={now} /> : trips && <BlankPass />}
+      {trip ? <NextTrip key={trip.id} trip={trip} user={user} now={now} /> : trips && <BlankPass now={now} />}
       <Tools badge={badge} />
       {tables === null && <p className="slip error">讀不到你的桌子，請重新整理再試。</p>}
       {tables && <Next next={next} tables={mine} now={now} />}

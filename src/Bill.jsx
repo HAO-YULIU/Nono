@@ -1,3 +1,4 @@
+import { sharePicture } from './share.js';
 import { useEffect, useState } from 'react';
 import { ask, askDelete } from './ask.jsx';
 import { POOL, balances, poolStatus, billShares, billTotal, doubtBill, itemsTotal, suggestPayer, validateBill } from './logic.js';
@@ -189,17 +190,5 @@ async function saveImage(bill, people, shares, payer, tableName) {
   y += 88;
   c.fillStyle = '#1F2A44'; font(25);
   for (const p of people) { put(p.name, 40, y); put(`${money(shares[p.id])} 元`, W - 40, y, 'right'); y += 48; }
-  const name = `${bill.name.replace(/[\\/:*?"<>|]/g, '_')}.png`;
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-  // 手機直接叫出分享選單，可選 LINE；電腦則下載。
-  const file = new File([blob], name, { type: 'image/png' });
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file] }).catch((e) => { if (e.name !== 'AbortError') throw e; });
-    return;
-  }
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  await sharePicture(canvas, bill.name);
 }

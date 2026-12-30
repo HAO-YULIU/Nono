@@ -1,6 +1,6 @@
 // 畫圖的小工具：線、色塊、圓、橢圓、方塊、星星。
 export const s = (d, stroke, w = 2, more) => <path d={d} fill="none" stroke={stroke} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" {...more} />;
-export const f = (d, fill, more) => <path d={d} fill={fill} {...more} />;
+export const f = (d, fill, { key, ...more } = {}) => <path key={key} d={d} fill={fill} {...more} />;
 export const c = (x, y, r, fill, { key, ...more } = {}) => <circle key={key} cx={x} cy={y} r={r} fill={fill} {...more} />;
 export const e = (x, y, rx, ry, fill, more) => <ellipse cx={x} cy={y} rx={rx} ry={ry} fill={fill} {...more} />;
 export const r = (x, y, w, h, rx, fill, { key, ...more } = {}) => <rect key={key} x={x} y={y} width={w} height={h} rx={rx} fill={fill} {...more} />;
