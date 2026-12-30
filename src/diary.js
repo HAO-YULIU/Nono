@@ -2,11 +2,14 @@
 import { dayNumber, taiwan, taiwanMidnight } from './time.js';
 
 export const CATS = [['food', '吃喝'], ['ride', '交通'], ['shop', '購物'], ['fun', '娛樂'], ['life', '生活'], ['meet', '聚會'], ['other', '其他']];
-export const catName = (id) => (CATS.find(([key]) => key === id) || CATS.at(-1))[1];
+export const IN_CATS = [['pay', '薪資'], ['bonus', '獎金'], ['invest', '投資'], ['gift', '禮金'], ['income', '其他收入']];
+export const catName = (id) => ([...CATS, ...IN_CATS].find(([key]) => key === id) || CATS.at(-1))[1];
+const IN_WORDS = [['pay', /薪|打工|工讀|家教|時薪/], ['bonus', /獎|分紅|年終/], ['invest', /股|利息|配息|投資/], ['gift', /紅包|禮金|零用|生活費/]];
+export const guessInCat = (name) => IN_WORDS.find(([, re]) => re.test(name))?.[0] || 'income';
 const WORDS = [
   ['food', /早餐|午餐|晚餐|宵夜|飲料|咖啡|奶茶|便當|飯|麵|鍋|餐|水果|點心|零食|蛋糕|燒烤|壽司|吃|喝/],
-  ['ride', /捷運|公車|火車|高鐵|計程車|加油|停車|悠遊卡|機車|車票|機票|YouBike|Uber/i],
-  ['fun', /電影|唱歌|KTV|遊戲|演唱會|展覽|門票|桌遊|旅遊|住宿|Netflix|Spotify/i],
+  ['ride', /交通|捷運|公車|火車|高鐵|計程車|加油|停車|悠遊卡|機車|車票|機票|YouBike|Uber/i],
+  ['fun', /電影|唱歌|卡拉|KTV|遊戲|演唱會|展覽|門票|桌遊|旅遊|住宿|Netflix|Spotify/i],
   ['life', /房租|水電|電費|水費|瓦斯|網路|電話費|手機費|衛生紙|洗衣|剪髮|看醫生|藥|學費|保險/],
   ['shop', /衣|鞋|褲|包包|書|文具|蝦皮|禮物|保養|化妝/],
 ];
@@ -47,6 +50,14 @@ export function monthReport(entries, key, now = Date.now(), limit = 0) {
     left: limit ? limit - spent : null,
     perDay: limit && current ? Math.max(0, Math.floor((limit - spent) / restDays)) : 0,
   };
+}
+
+/** 最近幾個月的收入和支出，由舊到新；以 key 那個月為最後一個月。 */
+export function incomeVsSpend(entries, key, count = 6) {
+  return Array.from({ length: count }, (_, i) => key - count + 1 + i).map((k) => {
+    const list = entries.filter((e) => monthKey(e.createdAt) === k);
+    return { key: k, month: monthParts(k).month, earned: sum(list.filter((e) => e.kind === 'in')), spent: sum(list.filter(isSpend)) };
+  });
 }
 
 /** 最近常記的項目，點一下就填好。 */
