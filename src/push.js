@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { auth } from './firebase.js';
 import { apple, installed } from './install.js';
+import { API, BASE, file } from './site.js';
 import { savePush, removePush } from './store.js';
 
 const KEY = 'kaizhuo-push';
@@ -17,7 +18,7 @@ export function pushSupport() {
 }
 
 let asked;
-const serverKey = () => (asked ||= fetch('/api/push').then((r) => (r.ok ? r.json() : {})).then((d) => d.key || '').catch(() => ''));
+const serverKey = () => (asked ||= fetch(`${API}/api/push`).then((r) => (r.ok ? r.json() : {})).then((d) => d.key || '').catch(() => ''));
 /** undefined 是還在問伺服器，空字串是現在不能用。 */
 export function usePushKey() {
   const [key, setKey] = useState();
@@ -31,7 +32,7 @@ export const pushOn = (uid) => read()?.uid === uid && pushSupport() === 'ok' && 
 export async function enablePush(uid, tableIds) {
   const key = await serverKey();
   if (await Notification.requestPermission() !== 'granted') throw Object.assign(new Error('denied'), { userMessage: '你沒有允許通知。要開的話，到瀏覽器的網站設定改成「允許」' });
-  await navigator.serviceWorker.register('/sw.js');
+  await navigator.serviceWorker.register(file('sw.js'), { scope: BASE });
   const worker = await navigator.serviceWorker.ready;
   const sub = (await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(key) })).toJSON();
   const mine = { endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth };
@@ -74,7 +75,7 @@ export function usePushSync(uid, tables) {
 export async function notify(tid, kind, id = '') {
   try {
     if (!await serverKey()) return 0;
-    const res = await fetch('/api/push', {
+    const res = await fetch(`${API}/api/push`, {
       method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${await auth.currentUser.getIdToken()}` },
       body: JSON.stringify({ tid, kind, id }),
     });

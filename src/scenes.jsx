@@ -67,30 +67,19 @@ const ICONS = {
 Object.assign(ICONS, {
   pool: <><path d="M4 11q0-5 8-5t8 5q0 7-3 9H7q-3-2-3-9z" /><path d="M9.5 9.5h5M12 2.5v3" /></>,
   food: <><path d="M12 21q-7-7-7-12a7 7 0 0 1 14 0q0 5-7 12z" /><circle cx="12" cy="9" r="2.5" /></>,
-  play: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01" strokeWidth="3" /></>,
   eat: <path d="M7 3v8M4 3v5q0 3 3 3t3-3V3M7 11v10M17 3q-4 3-3 10h3zM17 3v18" />,
   sing: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11q0 7 7 7t7-7M12 18v3" /></>,
   trip: <><path d="M4 8h16v11H4zM9 8V5h6v3" /><path d="M4 13h16" /></>,
 });
 Object.assign(ICONS, {
-  arrivals: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2.5" /></>,
-  orders: ICONS.day,
-  chores: <><path d="M4 6l2 2 3-4M4 13l2 2 3-4M4 20l2 1 3-4" /><path d="M13 6h7M13 13h7M13 20h7" /></>,
-  ice: <><path d="M4 5h16v11h-9l-5 4v-4H4z" /><path d="M10 8.5q2-2 3.5 0t-1.5 3M12 13.500h.01" /></>,
-  games: <><rect x="3" y="12" width="5.5" height="8" /><rect x="9.5" y="6" width="5" height="14" /><rect x="15.5" y="14" width="5.5" height="6" /></>,
-});
-Object.assign(ICONS, {
   time: ICONS.meets,
   place: ICONS.food,
   food: <><path d="M4 12h16q-1 7-6 8h-4q-5-1-6-8z" /><path d="M9 8q-2-2 0-4M14 8q-2-2 0-4" /></>,
-  budget: <><circle cx="12" cy="12" r="9" /><path d="M9 7l3 5 3-5M12 12v5M9 12.500h6M9 15h6" /></>,
   wheel: <><circle cx="12" cy="12" r="9" /><path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9" /></>,
   draw: <><path d="M7 21V8M12 21V4M17 21V10" /><path d="M5 14h14l-1.500 7h-11z" /></>,
-  badges: <><circle cx="12" cy="9" r="6" /><path d="M8.500 14L7 21l5-3 5 3-1.500-7" /></>,
 });
 Object.assign(ICONS, {
-  mymeets: ICONS.meets, todo: ICONS.chores, money: ICONS.settle, spend: ICONS.bills, pick: ICONS.wheel,
-  pocket: <path d="M12 20q-8-6-8-11a4 4 0 0 1 8-1.500 4 4 0 0 1 8 1.500q0 5-8 11z" />,
+  mymeets: ICONS.meets, money: ICONS.settle, spend: ICONS.bills,
   look: <><circle cx="12" cy="8" r="4" /><path d="M4 21q0-7 8-7t8 7" /></>,
   pay: <><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M3 10h18M7 15h4" /></>,
   account: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M4 7l8 6 8-6" /></>,
@@ -103,16 +92,14 @@ Object.assign(ICONS, {
 });
 const heart = <path d="M12 20Q3 14 3 8.500A4.700 4.700 0 0 1 12 6.500 4.700 4.700 0 0 1 21 8.500Q21 14 12 20z" />;
 Object.assign(ICONS, {
-  love: heart, days: heart, ledger: ICONS.bills, dates: ICONS.food, set: ICONS.look,
+  love: heart, ledger: ICONS.bills, set: ICONS.look,
   fixed: <><path d="M4 12a8 8 0 0 1 14-5.300L20 9M20 12a8 8 0 0 1-14 5.300L4 15" /><path d="M20 4v5h-5M4 20v-5h5" /></>,
   goals: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>,
   memo: <><path d="M10 6h10M10 12h10M10 18h10" /><path d="M3.500 6l1 1 2-2M3.500 12l1 1 2-2M3.500 18l1 1 2-2" /></>,
-  habit: <><circle cx="12" cy="12" r="9" /><path d="M8 12l3 3 5-6" /></>,
-  ask: <path d="M4 5h16v11h-9l-5 4v-4H4z" />,
-  note: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M4 7l8 6 8-6" /></>,
-  card: <><rect x="4" y="3" width="16" height="18" rx="2" /><circle cx="12" cy="10" r="2.500" /><path d="M8 17q0-3 4-3t4 3" /></>,
 });
 ICONS.notify = ICONS.bell;
+ICONS.trips = ICONS.trip;
+ICONS.assets = <><path d="M4 9l8-5 8 5z" /><path d="M6 9v8M10 9v8M14 9v8M18 9v8M4 20h16" /></>;
 ICONS.pet = <><path d="M12 3q6 0 7 10 0 8-7 8t-7-8q1-10 7-10z" /><path d="M5.500 12l3 2 2.500-3 3 3 2-2 2.500 1.500" /></>;
 ICONS.chat = <><path d="M4 5h16v11H11l-5 4v-4H4z" /><path d="M8 9.5h8M8 12.5h5" /></>;
 ICONS.smile = <><circle cx="12" cy="12" r="9" /><path d="M8.5 14q3.5 4 7 0M9 9.5v.5M15 9.5v.5" /></>;
@@ -123,7 +110,7 @@ ICONS.up = <path d="M12 20V5M6 11l6-6 6 6" />;
 ICONS.theme = ICONS.color;
 ICONS.wear = ICONS.smile;
 ICONS.more = <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth="3.6" />;
-ICONS.game = ICONS.play;
+ICONS.game = ICONS.dice;
 ICONS.plan = ICONS.meets;
 export const Icon = ({ name }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;
 
@@ -132,11 +119,11 @@ export const Say = ({ look, children }) => (
   <div className="say"><svg viewBox="0 0 64 64" aria-hidden="true"><Figure look={look} /></svg><p>{children}</p></div>
 );
 
-// 用顏色分類：紅＝錢，藍＝時間和待辦，綠＝到場和完成，橘＝吃喝，紫＝玩樂，粉＝兩個人和回憶，灰＝設定。
+// 用顏色分類：紅＝錢，藍＝時間和待辦，綠＝資產和聊天，橘＝旅遊和提醒，紫＝玩樂，粉＝兩個人和回憶，灰＝設定。
 const TONES = {
-  red: 'bills settle money spend ledger budget pool', blue: 'look time mymeets todo chores memo fixed meets',
-  green: 'chat account arrivals habit goals pay deadline', orange: 'notify orders food place pocket pick dates',
-  purple: 'wheel ice draw games ask play theme pet wear', pink: 'review badges love days note card', gray: 'set more help',
+  red: 'bills settle money spend ledger pool trip-settle report', blue: 'look time mymeets memo fixed meets trip-people',
+  green: 'chat account goals pay assets stock fx loan share trip-cards', orange: 'notify place trips',
+  purple: 'wheel theme pet wear', pink: 'review love', gray: 'set more help',
 };
 const toneOf = (id) => Object.keys(TONES).find((tone) => TONES[tone].split(' ').includes(id)) || 'gray';
 /** 有底色的功能圖示。 */

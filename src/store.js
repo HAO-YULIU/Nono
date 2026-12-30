@@ -113,8 +113,6 @@ export async function swap(box, kind, oldIds, data, id = newId()) {
   return id;
 }
 export const drop = (box, kind, ids) => erase([ids].flat().map((id) => at(box[kind], id)));
-/** 口袋名單跟其他個人筆記放在一起，沒有 kind 的才是店。 */
-export const usePocket = (uid) => (useList(`users/${uid}/wishes`) || []).filter((w) => !w.kind);
 
 /* ---------- 情侶世界 ---------- */
 
@@ -325,8 +323,7 @@ export async function revealPayout(tid, transfer, me) {
 
 /** 把聚會帳單裡自己的份記到一人桌。 */
 export const addSpend = (uid, name, amount) => put(soloBox(uid), 'spends', { name, amount, cat: 'meet' });
-export const addWish = (uid, name) => addDoc(list('users', uid, 'wishes'), { name, createdAt: Date.now() });
-export const removeOwn = (uid, kind, id) => deleteDoc(at('users', uid, kind, id));
+
 
 /* ---------- 桌 ---------- */
 
@@ -406,20 +403,19 @@ export const removePool = (tid, id) => deleteDoc(at('tables', tid, 'pool', id));
 
 /* ---------- 聚會 ---------- */
 
-export async function createMeet(tid, uid, name, chores = []) {
-  const now = Date.now();
+/** 後面幾個空的欄位是舊版功能留下的，安全規則會檢查，所以照樣存。 */
+export async function createMeet(tid, uid, name) {
   const ref = await addDoc(list('tables', tid, 'meets'), {
     name, by: uid, createdAt: Date.now(), slots: {}, slotId: '', free: {}, places: {}, placeId: '',
     votes: {}, arrivals: {}, orders: {}, absent: {}, ratings: {}, games: {}, card: null, deadline: 0, note: '',
-    chores: Object.fromEntries(chores.map((text, i) => [newId(), { text, who: '', done: false, createdAt: now + i }])),
+    chores: {},
   });
   return ref.id;
 }
 
-/** 用同樣的名稱、分工和店家再約一次；時間、投票和帳單都重新開始。 */
+/** 用同樣的名稱和店家再約一次；時間、投票和帳單都重新開始。 */
 export async function repeatMeet(tid, uid, meet) {
-  const chores = Object.values(meet.chores).sort((a, b) => a.createdAt - b.createdAt).slice(0, 10).map((c) => c.text);
-  const mid = await createMeet(tid, uid, meet.name, chores);
+  const mid = await createMeet(tid, uid, meet.name);
   const place = meet.places[meet.placeId]?.name;
   if (place) await meetActions(tid, mid, uid).addPlace(place);
   return mid;
@@ -435,29 +431,11 @@ export function meetActions(tid, mid, uid) {
     removePlace: (id) => patch({ [`places.${id}`]: deleteField() }),
     addSlot: (ms) => patch({ [`slots.${newId()}`]: ms }),
     setFree: (slotId, on) => patch({ [`free.${uid}`]: on ? arrayUnion(slotId) : arrayRemove(slotId) }),
-    setBudget: (list) => patch({ [`free.${uid}`]: list }),
     pickSlot: (slotId) => patch({ slotId }),
     addPlace: (name) => patch({ [`places.${newId()}`]: { name, by: uid, createdAt: Date.now() } }),
     vote: (placeId) => patch({ [`votes.${uid}`]: placeId }),
     pickPlace: (placeId) => patch({ placeId }),
-    arrive: (ms) => patch({ [`arrivals.${uid}`]: ms }),
-    undoArrive: () => patch({ [`arrivals.${uid}`]: deleteField() }),
-    cancelOrder: () => patch({ [`orders.${uid}`]: deleteField() }),
-    order: (text) => patch({ [`orders.${uid}`]: text }),
-    addChore: (text, who) => patch({ [`chores.${newId()}`]: { text, who, done: false, createdAt: Date.now() } }),
-    setChore: (id, done) => patch({ [`chores.${id}.done`]: done }),
-    /** 兩個人同時按「我來」時，只有第一個算數。 */
-    claimChore: (id) => runTransaction(db, async (tx) => {
-      const chore = (await tx.get(at('tables', tid, 'meets', mid))).data()?.chores[id];
-      if (!chore || chore.who) throw Object.assign(new Error('taken'), { userMessage: chore ? '剛剛已經有人說要做了' : '這件事剛被刪掉了' });
-      tx.update(at('tables', tid, 'meets', mid), { [`chores.${id}.who`]: uid });
-    }),
     setDeadline: (ms) => patch({ deadline: ms }),
-    drawCard: (card) => patch({ card }),
-    addGame: (name, scores) => patch({ [`games.${newId()}`]: { name, scores, createdAt: Date.now() } }),
-    removeGame: (id) => patch({ [`games.${id}`]: deleteField() }),
-    rate: (stars, text) => patch({ [`ratings.${uid}`]: { stars, text } }),
-    removeChore: (id) => patch({ [`chores.${id}`]: deleteField() }),
     /** 標記沒來時，同時把他從這場聚會的帳單扣掉。 */
     setAbsent: (id, absent, bills) => {
       const batch = writeBatch(db);

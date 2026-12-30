@@ -1,15 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Avatar } from './art.jsx';
 import { ask, askDelete } from './ask.jsx';
 import { Choice, sure, wrongAmount } from './Ledger.jsx';
-import { Wheel } from './Meet.jsx';
-import { PLAN_KEEP, checkSlot, countdown, currentMeet, mapUrl, meetTime } from './logic.js';
+import { PLAN_KEEP, checkSlot, countdown, currentMeet, meetTime } from './logic.js';
 import { PayHint } from './Payout.jsx';
 import { notify } from './push.js';
 import { Say } from './scenes.jsx';
 import { createMeet, drop, meetActions, peopleOf, put, swap, useList } from './store.js';
 import { fromInput, taiwan } from './time.js';
-import { Check, Slip, clear, dateText, money, tidy, useAction } from './ui.jsx';
+import { Slip, clear, dateText, money, tidy, useAction } from './ui.jsx';
 
 const IOU = { who: '', meet: '', dir: 'in', name: '', amount: '', text: '' };
 
@@ -94,17 +93,6 @@ export function MyMeets({ meets, now, box, notes, rooms, uid }) {
 /** 日曆小方塊，一眼看到是幾號。 */
 const DateChip = ({ at }) => { const d = at ? taiwan(at) : null; return <span className="date-chip" aria-hidden="true"><small>{d ? `${d.month}月` : '日期'}</small><b>{d ? d.day : '？'}</b></span>; };
 
-export const MyTodo = ({ todo, uid, run }) => (
-  <Slip id="todo" title="我的待辦" note={todo.length ? `${todo.length} 件` : ''}>
-    {!todo.length && <Say look="crab">沒有待辦。朋友在聚會裡分工給你時，會出現在這裡。</Say>}
-    <ul className="lines">
-      {todo.map(({ id, text, meet, table }) => (
-        <li key={id}><Check checked={false} onChange={() => run(() => meetActions(table.id, meet.id, uid).setChore(id, true), `「${text}」完成了`)}><span><b>{text}</b><small>{table.name}，{meet.name}</small></span></Check></li>
-      ))}
-    </ul>
-  </Slip>
-);
-
 const DIRS = [['in', '對方欠我'], ['out', '我欠對方']];
 /** 帳款：自己記誰欠誰，加上每一桌結算後的錢。 */
 export function MyMoney({ debts, uid, box, notes, rooms, now }) {
@@ -188,24 +176,5 @@ export function MyMoney({ debts, uid, box, notes, rooms, now }) {
       </Slip>
       <PayHint uid={uid} always />
     </>
-  );
-}
-
-const ANY = ['火鍋', '拉麵', '便當', '水餃', '咖哩飯', '滷肉飯', '炒麵', '早午餐'];
-/** 一個人不知道吃什麼時用的轉盤。 */
-export function PickMeal({ wishes }) {
-  const [mode, setMode] = useState(wishes.length > 1 ? 'pocket' : 'any');
-  const [result, setResult] = useState('');
-  const pocket = useMemo(() => wishes.map((w) => w.name).sort(() => Math.random() - 0.5).slice(0, 8), [wishes.length]);
-  const options = (mode === 'pocket' ? pocket : ANY).map((name, i) => ({ id: String(i), name }));
-  const change = (next) => { setMode(next); setResult(''); };
-  return (
-    <Slip id="pick" title="今天吃什麼？">
-      <div className="modes"><button aria-pressed={mode === 'any'} onClick={() => change('any')}>隨便吃</button><button aria-pressed={mode === 'pocket'} onClick={() => change('pocket')}>從口袋名單</button></div>
-      {options.length < 2
-        ? <><Say look="chili">口袋名單要有兩家以上才能轉。</Say><a className="btn" href="#/me/pocket">去加想吃的店</a></>
-        : <Wheel key={mode} options={options} onPick={(id) => setResult(options[id].name)} />}
-      {result && <p className="answer" role="status">就吃<b>{result}</b><a className="link" href={mapUrl(result)} target="_blank" rel="noreferrer">看附近哪裡有</a></p>}
-    </Slip>
   );
 }

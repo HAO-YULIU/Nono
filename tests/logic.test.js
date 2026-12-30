@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allocate, balances, billShares, billTotal, groupOrders, lateMinutes, leaders, needsSettling, removeEater, settle, suggestPayer, validateBill, yearReview } from '../src/logic.js';
-import { POOL, checkSlot, doubtBill, nextStep, sameName, stageOf, badges, budgetResult, monthlyTotals, myBudget, splitTeams, withBudget, billsCsv, birthdayIn, waitingFor, currentMeet, countdown, foodMap, gameRanking, poolStatus, voteClosed } from '../src/logic.js';
-import { DECKS, drawCard } from '../src/decks.js';
+import { allocate, balances, billShares, billTotal, leaders, needsSettling, removeEater, settle, suggestPayer, validateBill, yearReview } from '../src/logic.js';
+import { POOL, checkSlot, doubtBill, nextStep, sameName, stageOf, monthlyTotals, billsCsv, birthdayIn, waitingFor, currentMeet, countdown, poolStatus, voteClosed } from '../src/logic.js';
 import { clockText, fromInput, phaseOf, taiwan, taiwanMidnight } from '../src/time.js';
 import { makeMethod, mask, summarize } from '../src/pay.js';
 
@@ -81,25 +80,14 @@ test('最高票與平手', () => {
   assert.deepEqual(leaders([{ v: 0 }], (x) => x.v), []);
 });
 
-test('Story 12：遲到分鐘', () => {
-  const at = Date.UTC(2026, 11, 26, 10);
-  assert.equal(lateMinutes(at, at - 2 * 60000), 0);
-  assert.equal(lateMinutes(at, at + 12 * 60000), 12);
-});
-
 test('Story 13：建議欠最多的人先付', () => {
   assert.deepEqual(suggestPayer(balances([food, ktv], [], ids), ids), { id: '傑', owes: 553 });
   assert.equal(suggestPayer(balances([], [], ids), ids), null);
 });
 
-test('Story 14：點餐統計', () => {
-  const list = groupOrders({ 明: '珍珠奶茶 微糖少冰', 美: '綠茶 無糖', 華: ' 珍珠奶茶  微糖少冰', 傑: ' ' });
-  assert.deepEqual(list.map((o) => [o.text, o.ids.length]), [['珍珠奶茶 微糖少冰', 2], ['綠茶 無糖', 1]]);
-});
-
 test('Story 16：年度回顧', () => {
   const at = tw(2026, 12, 20, 18);
-  const meet = (id, place) => ({ id, createdAt: at, slotId: 's', slots: { s: at }, placeId: 'p', places: { p: { name: place } }, arrivals: { 傑: at + 12 * 60000, 華: at }, absent: id === 'b' ? { 美: true } : {} });
+  const meet = (id, place) => ({ id, createdAt: at, slotId: 's', slots: { s: at }, placeId: 'p', places: { p: { name: place } }, absent: id === 'b' ? { 美: true } : {} });
   const old = { ...meet('c', '別家'), slots: { s: tw(2025, 2, 1) } };
   const r = yearReview([meet('a', '阿明熱炒'), meet('b', '阿明熱炒'), old], [{ ...food, meetId: 'a' }, { ...ktv, meetId: 'b' }, { ...ktv, meetId: 'c' }], 2026, { uid: '明', ids, now: at + 1 });
   assert.deepEqual(r.together, [['華', 2], ['傑', 2], ['美', 1]]);
@@ -107,7 +95,6 @@ test('Story 16：年度回顧', () => {
   assert.equal(r.count, 2);
   assert.equal(r.spent, 2102);
   assert.deepEqual(r.places, [['阿明熱炒', 2]]);
-  assert.deepEqual(r.late[0], ['傑', 24]);
 });
 
 test('收款方式：檢查銀行與帳號，摘要不含帳號', () => {
@@ -128,7 +115,7 @@ test('公費：付款不算誰欠誰，每人剩餘加總等於餘額', () => {
   assert.deepEqual(poolStatus(entries, [bill, ktv], ids), { left: { 明: 247, 華: 247, 美: 357, 傑: 247 }, total: 1098 });
 });
 
-test('倒數、截止、計分、題庫', () => {
+test('倒數和截止', () => {
   const at = (d, h) => tw(2026, 12, d, h);
   assert.equal(countdown(at(25, 1), at(22, 23)), '還有 3 天');
   assert.equal(countdown(at(23, 1), at(22, 23)), '就在明天');
@@ -136,14 +123,6 @@ test('倒數、截止、計分、題庫', () => {
   assert.equal(countdown(at(22, 18), at(22, 20)), '');
   assert.equal(voteClosed({ deadline: 0 }, 9), false);
   assert.equal(voteClosed({ deadline: 5 }, 5), true);
-  assert.deepEqual(gameRanking({ a: { scores: { 明: 10, 華: 5 } }, b: { scores: { 明: -2, 華: 3, 美: 9 } } }).map((r) => [r.id, r.score, r.rank]), [['美', 9, 1], ['明', 8, 2], ['華', 8, 2]]);
-  for (const kind of Object.keys(DECKS)) for (const r of [0, 0.5, 0.999]) assert.notEqual(drawCard(kind, DECKS[kind][0], () => r), DECKS[kind][0]);
-});
-
-test('美食清單：同一家店合併，還沒去的不算', () => {
-  const m = (at, stars) => ({ slotId: 's', slots: { s: at }, placeId: 'p', places: { p: { name: '阿明熱炒' } }, ratings: { [at]: { stars, text: '' } } });
-  const list = foodMap([m(1, 5), m(2, 4), m(99, 1)], 10);
-  assert.deepEqual(list.map((x) => [x.name, x.visits, x.stars, x.last]), [['阿明熱炒', 2, 4.5, 2]]);
 });
 
 test('生日、還沒回覆、匯出帳目', () => {
@@ -186,36 +165,6 @@ test('每月花費：依台灣時間分月，跨年也接得起來', () => {
   assert.deepEqual(list.map((m) => m.total), [0, 0, 0, 0, 100, 50]);
 });
 
-test('預算投票：只留一個選項，不影響勾好的時段', () => {
-  const meet = { free: { 明: ['s1', 'budget:400'], 華: ['budget:200'] }, slots: { s1: 1 }, places: {}, votes: {} };
-  assert.deepEqual(withBudget(meet, '明', 600), ['s1', 'budget:600']);
-  assert.deepEqual(withBudget(meet, '明', 0), ['s1']);
-  assert.equal(myBudget(meet, '傑'), 0);
-  const r = budgetResult(meet, ids);
-  assert.equal(r.lowest, 200);
-  assert.equal(r.total, 2);
-  assert.deepEqual(waitingFor(meet, [{ id: '明' }, { id: '華' }]).map((p) => p.id), ['華'], '只選預算不算回覆時間');
-});
-
-test('分組：每人剛好一組，人數最多差 1', () => {
-  const teams = splitTeams(['a', 'b', 'c', 'd', 'e'], 2);
-  assert.deepEqual(teams.map((t) => t.length), [3, 2]);
-  assert.deepEqual(teams.flat().sort(), ['a', 'b', 'c', 'd', 'e']);
-});
-
-test('徽章：並列都算，資格不到就沒有', () => {
-  const at = tw(2026, 5, 1, 18);
-  const m = (id, by, extra) => ({ id, by, createdAt: at, slotId: 's', slots: { s: at }, arrivals: {}, absent: {}, ratings: {}, games: {}, ...extra });
-  const meets = [
-    m('1', '明', { arrivals: { 明: at, 華: at + 600000 }, games: { g: { scores: { 明: 3, 華: 3 } } } }),
-    m('2', '華', { arrivals: { 明: at - 1, 華: at }, absent: { 傑: true } }),
-  ];
-  const who = (data, now) => Object.fromEntries(badges(data, ids, now).map((b) => [b.id, b.who]));
-  const got = who({ meets, bills: [food, ktv], transfers: [{ from: '傑', to: '華', amount: 1, paid: true }, { from: '美', to: '明', amount: 1, paid: false }] }, at + 1);
-  assert.deepEqual(got, { full: ['明', '華', '美'], host: ['明', '華'], payer: ['華'], ontime: ['明'], clear: ['傑'], critic: [], gamer: ['明', '華'] });
-  assert.ok(Object.values(who({ meets: [], bills: [], transfers: [] }, at)).every((x) => x.length === 0));
-});
-
 test('下一步：照進度一件一件提醒', () => {
   const now = tw(2026, 5, 1, 12);
   const at = now + 5 * 86400000;
@@ -232,8 +181,8 @@ test('下一步：照進度一件一件提醒', () => {
   assert.match(go({ ...p, votes: { 明: 'p', 華: 'p' } }, '明'), /選定時間/);
   const done = { ...p, slotId: 's', placeId: 'p' };
   assert.match(go(done, '華'), /當天再打開/);
-  assert.match(go(done, '華', { now: at - 3600000 }), /我到了/);
-  assert.match(go({ ...done, arrivals: { 華: at } }, '華', { now: at + 3600000 }), /記一筆帳/);
+  assert.match(go(done, '華', { now: at - 3600000 }), /等一下見/);
+  assert.match(go(done, '華', { now: at + 3600000 }), /記一筆帳/);
   assert.match(go(done, '華', { now: at + 3600000, bills: [food] }), /看誰要付/);
 });
 
@@ -242,7 +191,7 @@ test('功能選單照現況先開對的分類', () => {
   const m = (ms) => ({ slotId: 's', slots: { s: ms } });
   assert.equal(stageOf(null, { now }), 'before');
   assert.equal(stageOf(m(now + 86400000), { now }), 'before');
-  assert.equal(stageOf(m(now + 3600000), { now }), 'during');
+  assert.equal(stageOf(m(now + 3600000), { now }), 'money');
   assert.equal(stageOf(m(now - 86400000), { now }), 'after');
   assert.equal(stageOf(m(now), { now, hasDebt: true }), 'money');
 });

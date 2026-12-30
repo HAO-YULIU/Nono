@@ -6,6 +6,7 @@ import { Egg, HEROES, Hero, LOVERS, eggHint, formLine, formName, heroOf, linesOf
 import { EGG_DAYS, EVOLVE, FOODS, foldable, follows, formsOf, levelOf, petState, progress, rps, tasteOf } from './pet.js';
 import { claimEnergy, evolvePet, foldEnergy, pickEgg, raisePet, wearLook } from './store.js';
 import { Icon } from './scenes.jsx';
+import { home } from './site.js';
 import { Slip, burst, useAction } from './ui.jsx';
 
 const POOLS = { solo: HEROES, love: LOVERS };
@@ -110,7 +111,7 @@ function Reveal({ show, onWear, worn, onClose }) {
           <p>{formLine(hero, stage)}</p>
           {!worn && <button className="btn primary wide" onClick={async () => { if (await run(onWear, '換好了')) onClose(); }}>當我的頭像</button>}
           <button className={`btn wide ${worn ? 'primary' : ''}`} onClick={onClose}>{worn ? '太好了' : '先不要'}</button>
-          <button className="link" onClick={() => run(() => copyText(`${brag}。你也來養一隻：${location.origin}/`), '複製好了，貼給朋友看')}>複製一句話跟朋友炫耀</button>
+          <button className="link" onClick={() => run(() => copyText(`${brag}。你也來養一隻：${home()}`), '複製好了，貼給朋友看')}>複製一句話跟朋友炫耀</button>
         </div>
       ) : <p className="reveal-wait" role="status">{stage === 1 ? '蛋裂開了…' : '咦？牠怪怪的…'}</p>}
     </dialog>

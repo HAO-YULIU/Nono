@@ -1,8 +1,8 @@
 // 股價：問自己的小程式（api/quote.js），再由它去問證券網站。查不到就用這台裝置上次存的，並標明時間。
 import { useEffect, useState } from 'react';
 import { getRates } from './rates.js';
+import { API } from './site.js';
 
-export const API = import.meta.env?.VITE_API || '';
 const KEY = 'kaizhuo-quotes';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const write = (value) => { try { localStorage.setItem(KEY, JSON.stringify(value)); } catch { /* 無法儲存就算了 */ } };

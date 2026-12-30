@@ -114,19 +114,6 @@ export function suggestPayer(net, ids) {
   return net[id] < 0 ? { id, owes: -net[id] } : null;
 }
 
-/** 遲到幾分鐘；準時或提早為 0。 */
-export const lateMinutes = (scheduled, arrived) => Math.max(0, Math.floor((arrived - scheduled) / 60000));
-
-/** 把每人填的餐點整理成 [{ text, ids }]，多的在前。 */
-export function groupOrders(orders) {
-  const groups = new Map();
-  for (const [id, raw] of Object.entries(orders)) {
-    const text = raw.trim().replace(/\s+/g, ' ');
-    if (text) groups.set(text, [...(groups.get(text) || []), id]);
-  }
-  return [...groups].map(([text, ids]) => ({ text, ids })).sort((a, b) => b.ids.length - a.ids.length);
-}
-
 /** 行程開始後還留在清單上多久。 */
 export const PLAN_KEEP = 3 * 3600000;
 export const meetTime = (meet) => meet.slots[meet.slotId] ?? meet.createdAt;
@@ -137,12 +124,9 @@ export function yearReview(meets, bills, year, { uid = '', ids = [], now = Date.
   const meetIds = new Set(mine.map((m) => m.id));
   const spent = bills.filter((b) => meetIds.has(b.meetId)).reduce((sum, b) => sum + billTotal(b), 0);
   const visits = {};
-  const late = {};
   for (const m of mine) {
     const place = m.places[m.placeId]?.name;
     if (place) visits[place] = (visits[place] || 0) + 1;
-    if (!m.slotId) continue;
-    for (const [id, at] of Object.entries(m.arrivals)) late[id] = (late[id] || 0) + lateMinutes(meetTime(m), at);
   }
   const together = {};
   const trips = {};
@@ -152,7 +136,7 @@ export function yearReview(meets, bills, year, { uid = '', ids = [], now = Date.
   }
   for (const b of bills) if (meetIds.has(b.meetId) && b.payerId !== POOL) trips[b.payerId] = (trips[b.payerId] || 0) + billTotal(b);
   const ranked = (map) => Object.entries(map).sort((a, b) => b[1] - a[1]);
-  return { count: mine.length, spent, places: ranked(visits), late: ranked(late), together: ranked(together), advanced: ranked(trips) };
+  return { count: mine.length, spent, places: ranked(visits), together: ranked(together), advanced: ranked(trips) };
 }
 
 /** 距離聚會還有幾天，以日曆日計算。 */
@@ -163,31 +147,6 @@ export function countdown(at, now = Date.now()) {
 }
 
 export const voteClosed = (meet, now = Date.now()) => meet.deadline > 0 && now >= meet.deadline;
-
-/** 桌遊總分，高分在前；同分同名次。 */
-export function gameRanking(games) {
-  const sum = {};
-  for (const g of Object.values(games)) for (const [id, n] of Object.entries(g.scores)) sum[id] = (sum[id] || 0) + n;
-  const list = Object.entries(sum).sort((a, b) => b[1] - a[1]);
-  return list.map(([id, score]) => ({ id, score, rank: 1 + list.filter((x) => x[1] > score).length }));
-}
-
-/** 去過的店：次數、平均評分、最近一次，評分高的在前。 */
-export function foodMap(meets, now = Date.now()) {
-  const shops = {};
-  for (const m of meets) {
-    const name = m.places[m.placeId]?.name;
-    if (!name || !m.slotId || meetTime(m) > now) continue;
-    const shop = (shops[name] ||= { name, visits: 0, last: 0, reviews: [] });
-    shop.visits += 1;
-    shop.last = Math.max(shop.last, meetTime(m));
-    shop.reviews.push(...Object.entries(m.ratings).map(([id, r]) => ({ id, ...r })));
-  }
-  return Object.values(shops).map((shop) => ({
-    ...shop,
-    stars: shop.reviews.length ? shop.reviews.reduce((sum, r) => sum + r.stars, 0) / shop.reviews.length : 0,
-  })).sort((a, b) => b.stars - a.stars || b.visits - a.visits);
-}
 
 /** 離下次生日幾天；沒填回傳 null。birthday 格式為「月-日」，例如 03-09。 */
 export function birthdayIn(birthday, now = Date.now()) {
@@ -253,63 +212,8 @@ export function monthlyTotals(entries, now = Date.now(), count = 6) {
   return months;
 }
 
-/** 預算投票。選項跟有空的時段放在同一格（只有本人能改），用開頭區分。 */
-export const BUDGETS = [200, 400, 600, 1000];
-const budgetId = (n) => `budget:${n}`;
-export const myBudget = (meet, uid) => BUDGETS.find((n) => meet.free[uid]?.includes(budgetId(n))) || 0;
-export const withBudget = (meet, uid, n) => [...(meet.free[uid] || []).filter((id) => !id.startsWith('budget:')), ...(n ? [budgetId(n)] : [])];
-/** 每個上限有幾人選，以及大家都付得起的金額（最低的那個）。 */
-export function budgetResult(meet, ids) {
-  const picks = ids.map((id) => myBudget(meet, id)).filter(Boolean);
-  return { total: picks.length, lowest: picks.length ? Math.min(...picks) : 0, counts: BUDGETS.map((n) => ({ n, count: picks.filter((x) => x === n).length })) };
-}
-
-const shuffle = (list, random) => {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-};
-/** 隨機分組，每組人數最多差 1。 */
-export function splitTeams(names, count, random = Math.random) {
-  const teams = Array.from({ length: count }, () => []);
-  shuffle(names, random).forEach((name, i) => teams[i % count].push(name));
-  return teams;
-}
-
-/** 徽章：每種列出目前拿到的人，並列第一都算。 */
-export function badges({ meets, bills, transfers }, ids, now = Date.now()) {
-  const past = meets.filter((m) => m.slotId && meetTime(m) <= now);
-  const tally = (list, idOf, n = () => 1) => {
-    const sum = Object.fromEntries(ids.map((id) => [id, 0]));
-    for (const x of list) for (const id of [idOf(x)].flat()) if (id in sum) sum[id] += n(x);
-    return sum;
-  };
-  const best = (sum) => {
-    const max = Math.max(0, ...Object.values(sum));
-    return max ? ids.filter((id) => sum[id] === max) : [];
-  };
-  const checkins = tally(past, (m) => Object.keys(m.arrivals));
-  const lates = tally(past, (m) => Object.keys(m.arrivals).filter((id) => lateMinutes(meetTime(m), m.arrivals[id])));
-  const games = meets.flatMap((m) => Object.values(m.games));
-  const winners = (g) => Object.keys(g.scores).filter((id) => g.scores[id] === Math.max(...Object.values(g.scores)));
-  const paid = tally(transfers.filter((t) => t.paid), (t) => t.from);
-  const owing = tally(transfers.filter((t) => !t.paid), (t) => t.from);
-  return [
-    { id: 'full', name: '全勤王', how: '聚會滿 2 次，而且每次都有到', who: past.length < 2 ? [] : ids.filter((id) => past.every((m) => !m.absent[id])) },
-    { id: 'host', name: '主揪王', how: '發起最多次聚會', who: best(tally(meets, (m) => m.by)) },
-    { id: 'payer', name: '墊錢王', how: '先付最多錢', who: best(tally(bills, (b) => b.payerId, billTotal)) },
-    { id: 'ontime', name: '準時達人', how: '打卡滿 2 次，從不遲到', who: ids.filter((id) => checkins[id] >= 2 && !lates[id]) },
-    { id: 'clear', name: '有借有還', how: '還過錢，而且現在沒有欠款', who: ids.filter((id) => paid[id] && !owing[id]) },
-    { id: 'critic', name: '美食評論家', how: '評分最多次', who: best(tally(meets, (m) => Object.keys(m.ratings))) },
-    { id: 'gamer', name: '桌遊王', how: '計分板贏最多局', who: best(tally(games, winners)) },
-  ];
-}
-
 /** 這場聚會裡，「我」現在該做的一件事。沒有 tab 代表不用動作；settle 代表去結帳。 */
-export function nextStep(meet, { uid, voters, canManage, bills, arrivalsOn = true, now = Date.now() }) {
+export function nextStep(meet, { uid, voters, canManage, bills, now = Date.now() }) {
   const closed = voteClosed(meet, now);
   const slots = Object.keys(meet.slots);
   const places = Object.keys(meet.places);
@@ -331,18 +235,17 @@ export function nextStep(meet, { uid, voters, canManage, bills, arrivalsOn = tru
   }
   if (!meet.placeId && now < at) return canManage ? { text: '選定要去哪一家', ...place } : { text: '你都回覆了，等發起人選店' };
   if (now < at - 3 * 3600000) return { text: '時間和地點都定了，當天再打開就好' };
-  if (arrivalsOn && now < at + 12 * 3600000 && !meet.arrivals[uid] && !meet.absent[uid] && !bills.length) return { text: '到了就按「我到了」', tab: 'day', spot: 'arrivals' };
   if (!bills.length) return now < at ? { text: '等一下見' } : { text: '吃完了，記一筆帳', tab: 'bills' };
   return { text: '帳記好了，看誰要付多少', settle: true };
 }
 
-/** 群組大廳的功能選單先打開哪一類：有帳先看錢，當天看當天，其他看聚會前。 */
+/** 群組大廳的功能選單先打開哪一類：有帳先看錢，當天要記帳，其他看聚會前。 */
 export function stageOf(meet, { hasDebt, now = Date.now() }) {
   if (hasDebt) return 'money';
   if (!meet?.slotId) return 'before';
   const at = meetTime(meet);
   if (now < at - 3 * 3600000) return 'before';
-  return now < at + 12 * 3600000 ? 'during' : 'after';
+  return now < at + 12 * 3600000 ? 'money' : 'after';
 }
 
 /** 時段防呆。error：不能加；warn：可以加，但要先問一次。 */

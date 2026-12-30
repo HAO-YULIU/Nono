@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { QUESTIONS, balanceOf, comingDays, dayTogether, dueText, fixedState, frequent, guessCat, habitStats, monthKey, monthReport, noonOf, partOf, questionOf } from '../src/diary.js';
-import { FEATURES, HOW, LOVE_GROUPS, MY_GROUPS } from '../src/features.js';
+import { balanceOf, dayTogether, dueText, fixedState, frequent, guessCat, monthKey, monthReport, noonOf, partOf } from '../src/diary.js';
+import { FEATURES, GROUPS, HOW, LOVE_GROUPS, MY_GROUPS, myLink } from '../src/features.js';
 import { toCsv } from '../src/logic.js';
-import { dayNumber } from '../src/time.js';
 
 const now = noonOf('2026-12-22');
 const e = (date, amount, more) => ({ id: date + amount, name: '早餐', amount, createdAt: noonOf(date), ...more });
@@ -40,12 +39,7 @@ test('固定支出：31 號在小月算最後一天，記過就算付了', () =>
   assert.equal(fixedState(fix, [e('2026-11-30', 1, { fixed: 'f' })], now).paid, false);
 });
 
-test('打卡：今天還沒打不算中斷', () => {
-  const d = dayNumber(now);
-  const marks = [d - 1, d - 2, d - 4].map((day) => ({ habit: 'h', day }));
-  assert.equal(habitStats(marks, 'h', now).streak, 2);
-  assert.equal(habitStats([...marks, { habit: 'h', day: d }], 'h', now).streak, 3);
-  assert.equal(habitStats([{ habit: 'h', day: d - 22 }], 'h', now).month, 0); // 11/30
+test('清單的期限', () => {
   assert.equal(dueText(noonOf('2026-12-23'), now), '明天');
   assert.equal(dueText(noonOf('2026-12-20'), now), '過了 2 天');
 });
@@ -57,27 +51,28 @@ test('兩人分帳：除不盡的 1 元由先付的人出，還清後歸零', ()
   assert.equal(balanceOf([...list, { payer: 'a', owe: 30, kind: 'back' }], 'a'), 0);
 });
 
-test('在一起的天數和接下來的日子', () => {
+test('在一起的天數', () => {
   assert.equal(dayTogether('2026-12-22', now), 1);
   assert.equal(dayTogether('2025-12-24', now), 364);
   assert.equal(dayTogether('', now), 0); assert.equal(dayTogether('2027-01-01', now), 0);
-  const days = comingDays({ since: '2025-12-24', people: [{ id: 'a', name: '小明', birthday: '12-22' }, { id: 'b', name: '小華', birthday: '' }], days: [{ id: 'x', name: '旅行', date: '2026-12-01', yearly: false }, { id: 'y', name: '初吻', date: '2024-02-29', yearly: true }] }, now);
-  assert.deepEqual(days.map((d) => [d.name, d.left]), [['小明的生日', 0], ['1 週年', 2], ['在一起 400 天', 36], ['初吻', 68]]);
-  assert.equal(comingDays({ since: '2026-12-22' }, now).some((d) => d.id === 'year'), true);
-});
-
-test('每天的題目固定，題目不會太長存不進去', () => {
-  assert.equal(questionOf(3), questionOf(3 + QUESTIONS.length));
-  assert.ok(QUESTIONS.every((q) => q.length <= 60) && new Set(QUESTIONS).size === QUESTIONS.length);
 });
 
 test('每個功能都有說明，編號不重複', () => {
   for (const groups of [MY_GROUPS, LOVE_GROUPS]) {
     const ids = groups.flatMap((g) => g.items.map((f) => f.id));
     assert.equal(new Set(ids).size, ids.length);
-    for (const id of ids.filter((x) => !['look', 'pay', 'notify', 'account', 'set'].includes(x))) assert.ok(HOW[id], id);
+    for (const id of ids.filter((x) => !['look', 'pay', 'notify', 'account', 'set', 'assets'].includes(x))) assert.ok(HOW[id], id);
   }
-  assert.equal(FEATURES.length, 16);
+  assert.deepEqual(FEATURES.map((f) => f.id), ['time', 'place', 'wheel', 'bills', 'settle', 'pool', 'review']);
+  assert.equal(myLink(MY_GROUPS[0].items[0]), '#/w/home');
+});
+
+test('你選的 20 個功能都拿掉了', () => {
+  const gone = ['memo', 'habit', 'pocket', 'pick', 'goals', 'ice', 'draw', 'games', 'badges', 'arrivals', 'orders', 'chores', 'budget', 'food', 'todo', 'ask', 'days', 'dates', 'note', 'card'];
+  const mine = [...GROUPS, ...MY_GROUPS].flatMap((g) => g.items.map((f) => f.id));
+  assert.deepEqual(mine.filter((id) => gone.includes(id)), []);
+  const love = LOVE_GROUPS.flatMap((g) => g.items.map((f) => f.id));
+  assert.deepEqual(love, ['ledger', 'fixed', 'goals', 'memo', 'pet', 'set']); // 兩個人的共同清單和一起存錢留著
 });
 
 test('匯出：像公式的文字會加單引號', () => assert.equal(toCsv([['=1+1', 'a,b', 5]]), '\'=1+1,"a,b",5'));

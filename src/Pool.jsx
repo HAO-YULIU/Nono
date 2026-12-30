@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { ask, askDelete } from './ask.jsx';
 import { Avatar } from './art.jsx';
-import { POOL, billTotal, foodMap, mapUrl, poolStatus } from './logic.js';
-import { Say } from './scenes.jsx';
-import { addPool, addWish, removePool, usePocket } from './store.js';
-import { Slip, Stars, dateText, money, tidy, useAction } from './ui.jsx';
+import { POOL, billTotal, poolStatus } from './logic.js';
+import { addPool, removePool } from './store.js';
+import { Slip, dateText, money, tidy } from './ui.jsx';
 
 const Jar = ({ full }) => (
   <svg viewBox="0 0 100 110" aria-hidden="true" stroke="#1f2a44" strokeWidth="3" strokeLinejoin="round">
@@ -74,29 +73,5 @@ export function Pool({ table, people, bills, pool, uid, run }) {
         )}
       </Slip>
     </>
-  );
-}
-
-export function Food({ meets, uid }) {
-  const run = useAction();
-  const wishes = usePocket(uid);
-  const shops = foodMap(meets);
-  return (
-    <Slip id="food" title="美食清單" note={shops.length ? `去過 ${shops.length} 家` : ''}>
-      {!shops.length && <Say look="shrimp">聚會選好店、時間到了之後，去過的店會自動出現在這裡。</Say>}
-      {shops.map((s) => (
-        <article key={s.name} className="shop-card">
-          <h3>{s.name}</h3>
-          <p>{s.stars ? <><Stars value={s.stars} /> {s.stars.toFixed(1)}</> : '還沒有人評分'}　去過 {s.visits} 次</p>
-          <small>最近一次 {dateText(s.last)}</small>
-          {s.reviews.filter((r) => r.text).slice(-3).map((r, i) => <q key={i}>{r.text}</q>)}
-          <div className="row links">
-            <a className="link" href={mapUrl(s.name)} target="_blank" rel="noreferrer">看地圖</a>
-            {wishes.some((w) => w.name === s.name) ? <span className="muted">已在口袋名單</span>
-              : <button className="link" onClick={() => run(() => addWish(uid, s.name), '已放進口袋名單')}>放進口袋名單</button>}
-          </div>
-        </article>
-      ))}
-    </Slip>
   );
 }

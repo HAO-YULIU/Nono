@@ -1,12 +1,9 @@
 // 情侶世界：每人最多一個，只有兩個人看得到。
 import { useEffect, useState } from 'react';
-import { ask, askDelete, copyText } from './ask.jsx';
-import { Avatar } from './art.jsx';
-import { comingDays, dateInput, dayTogether, fixedState, noonOf, questionOf } from './diary.js';
+import { ask, copyText } from './ask.jsx';
+import { dateInput, dayTogether, fixedState, noonOf } from './diary.js';
 import { LOVE_GROUPS, WORLD_OPEN } from './features.js';
 import { Fixed, Goals, Ledger } from './Ledger.jsx';
-import { mapUrl } from './logic.js';
-import { Wheel } from './Meet.jsx';
 import { Chat, ChatDoor, RowUnread } from './Chat.jsx';
 import { WorldPhoto, WorldPic } from './World.jsx';
 import { Menu } from './Menu.jsx';
@@ -14,10 +11,9 @@ import { Memo } from './Notes.jsx';
 import { PetAvatar, PetCard, PetRoom } from './Pet.jsx';
 import { loveTasks } from './pet.js';
 import { notify } from './push.js';
-import { Say } from './scenes.jsx';
-import { coupleBox, createCouple, drop, joinCouple, leaveCouple, loversOf, put, setSince, useCouple, useDocument, useList } from './store.js';
-import { dayNumber, phaseOf } from './time.js';
-import { AddLine, Check, Loading, Slip, clear, dayText, useAction, useNow } from './ui.jsx';
+import { coupleBox, createCouple, joinCouple, leaveCouple, loversOf, setSince, useCouple, useDocument, useList } from './store.js';
+import { phaseOf } from './time.js';
+import { Loading, Slip, useAction, useNow } from './ui.jsx';
 
 const PARTS = LOVE_GROUPS.flatMap((g) => g.items.map((f) => f.id));
 /** 這個畫面用情侶世界自己的顏色。 */
@@ -76,7 +72,7 @@ function Join({ couple, uid, profile }) {
         <Faces people={[host, { id: uid, ...profile }]} />
         {mine
           ? <><p className="hint">你已經有一個情侶世界了，每人最多一個。要先離開原本的，才能加入這個。</p><a className="btn" href={`#/c/${mine.id}`}>看我的情侶世界</a></>
-          : <><p>進去後，兩個人可以一起記帳、記紀念日和想去的地方。只有你們兩個看得到。</p><button className="btn primary wide" disabled={run.busy} onClick={() => run.once(() => joinCouple(couple.id, uid, profile).then(() => { notify(`c:${couple.id}`, 'joined', uid); }), '歡迎進來')}>加入</button></>}
+          : <><p>進去後，兩個人可以一起記帳、存錢和列清單。只有你們兩個看得到。</p><button className="btn primary wide" disabled={run.busy} onClick={() => run.once(() => joinCouple(couple.id, uid, profile).then(() => { notify(`c:${couple.id}`, 'joined', uid); }), '歡迎進來')}>加入</button></>}
         <a className="link center" href="#/">先不要</a>
       </Slip>
     </main>
@@ -125,11 +121,7 @@ function Inside({ couple, uid, profile, asked }) {
   const tell = (kind) => (id) => notify(`c:${couple.id}`, kind, id);
   const props = { box, notes, me: uid, people, run, now };
   const money = { ...props, entries: spends, onAdded: tell('spend') };
-  const days = comingDays({ since: couple.since, people: people.filter((p) => !p.gone), days: notes.filter((n) => n.kind === 'day') }, now);
-  const today = dayNumber(now);
-  const answered = (who) => notes.some((n) => n.id === `q-${today}-${who}`);
   const nth = dayTogether(couple.since, now);
-  const letter = notes.filter((n) => n.kind === 'letter' && n.by !== uid).at(-1);
   const due = notes.filter((n) => n.kind === 'fixed').filter((f) => { const s = fixedState(f, spends, now); return !s.paid && s.left <= 0; }).length;
   const todo = notes.filter((n) => n.kind === 'memo' && !n.done).length;
   const nameOf = (who) => (who === uid ? '我' : partner?.name || '');
@@ -146,143 +138,22 @@ function Inside({ couple, uid, profile, asked }) {
             <LoveSky phase={phaseOf(now)} />
             <div className="love-pair"><Faces people={people} /><WorldPhoto path={`couples/${couple.id}`} world={couple} love size={72} can /></div>
             {nth > 0 ? <h1>在一起第 <b className="num">{nth.toLocaleString('zh-TW')}</b> 天</h1> : <h1>我們的世界</h1>}
-            {days[0] ? <a href={`${home}/days`}>{days[0].left === 0 ? `今天是${days[0].name}` : `${days[0].name}，還有 ${days[0].left} 天`}</a> : <a href={`${home}/${nth ? 'days' : 'set'}`}>{nth ? '加一個紀念日' : '設定在一起的日期'}</a>}
+            {!nth && <a href={`${home}/set`}>設定在一起的日期</a>}
           </section>
           {couple.closed && <p className="hint">對方已經離開。紀錄都還在，你可以繼續看；要開新的情侶世界，先到「設定」刪掉這個。</p>}
           {!partner && !couple.closed && <Invite cid={couple.id} />}
           <ChatDoor path={`couples/${couple.id}`} href={`${home}/chat`} people={people} uid={uid} />
-          {letter && <a className="letter" href={`${home}/note`}><small>{partner.name}留的紙條，{dayText(letter.createdAt)}</small><span>{letter.text}</span></a>}
-          <a className="reply" href={`${home}/ask`}><span className="grow"><small>今天的問題</small><b>{questionOf(today)}</b></span>{!answered(uid) ? '去回答' : partner && !answered(partner.id) ? '等對方' : '看答案'}</a>
           {own && <PetCard notes={own} pool="love" tasks={energy} href={`${home}/pet`} />}
           <Menu tiles groups={LOVE_GROUPS} link={(f) => `${home}/${f.id}`} badge={(f) => ({ fixed: due, memo: todo })[f.id]} />
         </>
       )}
       {part === 'pet' && own && <PetRoom uid={uid} notes={own} pool="love" now={now} profile={profile} tables={[]} couple={couple} tasks={energy} />}
-      {part === 'ask' && <Ask {...props} partner={partner} today={today} onAdded={tell('ask')} />}
-      {part === 'days' && <Days {...props} days={days} nth={nth} home={home} />}
-      {part === 'dates' && <Memo id="dates" kind="date" title="約會清單" label="想一起做什麼" hint="例如：去看海" empty="還沒有想去的地方。看到不錯的店或展覽就丟進來。" box={box} notes={notes} nameOf={nameOf}>{(open) => <PickDate key={open.length} list={open} />}</Memo>}
-      {part === 'note' && <Letters {...props} partner={partner} nameOf={nameOf} onAdded={tell('note')} />}
-      {part === 'card' && <Cards {...props} />}
       {part === 'ledger' && <Ledger id="ledger" {...money} />}
       {part === 'fixed' && <Fixed {...money} />}
       {part === 'goals' && <Goals {...props} />}
       {part === 'memo' && <Memo id="memo" kind="memo" title="共同清單" label="要買或要做什麼" empty="清單是空的。想到要買什麼就加進來。" box={box} notes={notes} nameOf={nameOf} />}
       {part === 'set' && <Settings couple={couple} uid={uid} partner={partner} />}
     </main>
-  );
-}
-
-function Ask({ box, notes, me, partner, people, today, run, onAdded }) {
-  const [text, setText] = useState('');
-  const [error, setError] = useState('');
-  const answers = notes.filter((n) => n.kind === 'answer');
-  const of = (day, who) => answers.find((a) => a.day === day && a.by === who);
-  const mine = of(today, me);
-  const theirs = partner && of(today, partner.id);
-  const past = [...new Set(answers.map((a) => a.day))].filter((d) => d !== today && people.length === 2 && people.every((p) => of(d, p.id))).sort((a, b) => b - a);
-  const send = async (e) => {
-    e.preventDefault();
-    if (!text.trim()) return setError('先寫下你的答案');
-    const id = `q-${today}-${me}`;
-    if (await run.once(() => put(box, 'notes', { kind: 'answer', name: questionOf(today), text: text.trim(), day: today }, id), '送出了')) { setText(clear(text)); onAdded(id); }
-  };
-  const both = (day) => <ul className="answers">{people.map((p) => <li key={p.id}><Avatar person={p} size={38} label={false} /><p><small>{p.name}</small>{of(day, p.id).text}</p></li>)}</ul>;
-  return (
-    <>
-      <Slip id="ask" title="每日一問">
-        <div className="play-card"><b>{questionOf(today)}</b></div>
-        {!mine && (
-          <form className="stack" onSubmit={send} noValidate>
-            {theirs && <p className="hint">{partner.name}已經回答了，寫下你的就看得到。</p>}
-            <label>你的答案<textarea rows="3" maxLength={200} value={text} onChange={(e) => { setText(e.target.value); setError(''); }} /></label>
-            {error && <p className="error" role="alert">{error}</p>}
-            <button className="btn primary" disabled={run.busy}>送出（不能改）</button>
-          </form>
-        )}
-        {mine && !theirs && <><p className="muted">你的答案：{mine.text}</p><p>{partner ? `等${partner.name}也回答，兩個答案就會一起出現。` : '等對方加入並回答後，就會一起出現。'}</p></>}
-        {mine && theirs && both(today)}
-      </Slip>
-      {past.length > 0 && <Slip title="以前的回答" note={`${past.length} 題`}>{past.slice(0, 60).map((d) => <details key={d} className="fold"><summary>{of(d, me).name}</summary>{both(d)}</details>)}</Slip>}
-    </>
-  );
-}
-
-function Days({ box, days, nth, home, run }) {
-  const [date, setDate] = useState('');
-  const [yearly, setYearly] = useState(true);
-  return (
-    <Slip id="days" title="紀念日" note={nth ? `第 ${nth} 天` : ''}>
-      {!nth && <p className="hint">還沒設定在一起的日期。<a className="link" href={`${home}/set`}>去設定</a></p>}
-      <ul className="lines">{days.map((d) => (
-        <li key={d.id}><span className="grow"><b>{d.name}</b><small>{new Intl.DateTimeFormat('zh-TW', { dateStyle: 'medium', timeZone: 'Asia/Taipei' }).format(d.at)}</small></span><b className={d.left ? 'num' : 'fine'}>{d.left ? `還有 ${d.left} 天` : '就是今天'}</b>
-          {d.own && <button className="link" aria-label={`刪除 ${d.name}`} onClick={async () => { if (await askDelete(d.name)) run(() => drop(box, 'notes', d.id), '已刪除'); }}>刪除</button>}</li>
-      ))}</ul>
-      <AddLine label="什麼日子" button="加入" empty="請寫是什麼日子" maxLength={40} placeholder="例如：第一次旅行" onAdd={async (name) => {
-        if (Number.isNaN(noonOf(date))) return '請選日期';
-        if (!yearly && date < dateInput(Date.now())) return '這個日期過了。要每年提醒的話，請勾「每年都算」';
-        const ok = await run(() => put(box, 'notes', { kind: 'day', name, date, yearly }), '加好了');
-        if (ok) setDate(clear(date));
-        return ok;
-      }}><label>日期<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label></AddLine>
-      <Check checked={yearly} onChange={setYearly}>每年都算</Check>
-    </Slip>
-  );
-}
-
-function PickDate({ list }) {
-  const [result, setResult] = useState('');
-  const options = [...list].sort(() => Math.random() - 0.5).slice(0, 8).map((n) => ({ id: n.id, name: n.name }));
-  const [fixed] = useState(options); // 轉的時候順序不能變
-  if (fixed.length < 2) return null;
-  return <Slip title="不知道去哪？"><Wheel options={fixed} onPick={(id) => setResult(fixed.find((o) => o.id === id).name)} />
-    {result && <p className="answer" role="status">就去<b>{result}</b><a className="link" href={mapUrl(result)} target="_blank" rel="noreferrer">看地圖</a></p>}</Slip>;
-}
-
-function Letters({ box, notes, me, partner, nameOf, run, onAdded }) {
-  const list = notes.filter((n) => n.kind === 'letter').reverse();
-  return (
-    <Slip id="note" title="小紙條" note={list.length ? `${list.length} 張` : ''}>
-      <AddLine label={partner ? `寫給${partner.name}` : '寫一句話'} button="留紙條" empty="先寫一句話" maxLength={200} placeholder="例如：今天辛苦了"
-        onAdd={async (text) => { let id; const ok = await run(async () => { id = await put(box, 'notes', { kind: 'letter', name: '紙條', text }); }, '留好了'); if (ok) onAdded(id); return ok; }} />
-      {!list.length && <Say look="clam">還沒有紙條。留一句話，對方打開就看得到。</Say>}
-      <ul className="lines">{list.map((n) => <li key={n.id}><span className="grow">{n.text}<small>{nameOf(n.by)}，{dayText(n.createdAt)}</small></span>
-        {n.by === me && <button className="link" aria-label={`刪除 ${n.text}`} onClick={async () => { if (await askDelete(n.text.slice(0, 20))) run(() => drop(box, 'notes', n.id), '已刪除'); }}>刪除</button>}</li>)}</ul>
-    </Slip>
-  );
-}
-
-const IDEAS = ['衣服尺寸', '鞋子尺寸', '戒圍', '喜歡的飲料', '喜歡的顏色', '想要的禮物', '不能吃的'];
-function Cards({ box, notes, me, people, run }) {
-  const [who, setWho] = useState(people.at(-1).id);
-  const [text, setText] = useState('');
-  const likes = notes.filter((n) => n.kind === 'like');
-  return (
-    <>
-      <Slip id="card" title="對方小卡">
-        {people.length > 1 && <div className="modes" role="group" aria-label="誰的">{people.map((p) => <button key={p.id} aria-pressed={who === p.id} onClick={() => setWho(p.id)}>{p.id === me ? '我的' : `${p.name}的`}</button>)}</div>}
-        <AddLine label="是什麼" button="記下來" empty="請寫是什麼，例如鞋子尺寸" maxLength={20} list="ideas" placeholder="例如：鞋子尺寸" onAdd={async (name) => {
-          if (!text.trim()) return '請寫內容';
-          const old = likes.filter((n) => n.who === who && n.name === name).map((n) => n.id);
-          const ok = await run(async () => { await put(box, 'notes', { kind: 'like', name, who, text: text.trim() }); if (old.length) await drop(box, 'notes', old); }, old.length ? '更新了' : '記好了');
-          if (ok) setText(clear(text));
-          return ok;
-        }}><label>內容<input value={text} maxLength={60} placeholder="例如：24.5" onChange={(e) => setText(e.target.value)} /></label></AddLine>
-        <datalist id="ideas">{IDEAS.map((x) => <option key={x} value={x} />)}</datalist>
-      </Slip>
-      {people.filter((p) => p.id === who).map((p) => {
-        const list = likes.filter((n) => n.who === p.id);
-        return (
-          <Slip key={p.id} title={p.name}>
-            <ul className="lines">
-              {p.birthday && <li><span className="grow"><small>生日</small>{p.birthday.replace('-', ' 月 ').replace(/\b0/g, '')} 日</span></li>}
-              {p.diet && <li><span className="grow"><small>忌口</small>{p.diet}</span></li>}
-              {list.map((n) => <li key={n.id}><span className="grow"><small>{n.name}</small>{n.text}</span><button className="link" aria-label={`刪除 ${n.name}`} onClick={async () => { if (await askDelete(n.name)) run(() => drop(box, 'notes', n.id), '已刪除'); }}>刪除</button></li>)}
-            </ul>
-            {!list.length && !p.birthday && !p.diet && <Say look="cabbage">還沒有記錄。生日和忌口填在「我的角色」，會自動出現。</Say>}
-          </Slip>
-        );
-      })}
-    </>
   );
 }
 
@@ -294,7 +165,7 @@ function Settings({ couple, uid, partner }) {
   const save = () => { const wrong = badSince(since); if (wrong) return setError(wrong); setError(''); run.once(() => setSince(couple.id, since), '存好了'); };
   const leave = async () => {
     const ok = await ask(alone
-      ? { title: '要刪掉這個情侶世界嗎？', text: '記帳、紀念日、清單和回答都會刪掉，找不回來。', yes: '全部刪掉', must: '刪掉', danger: true }
+      ? { title: '要刪掉這個情侶世界嗎？', text: '記帳、存錢和清單都會刪掉，找不回來。', yes: '全部刪掉', must: '刪掉', danger: true }
       : { title: '要離開情侶世界嗎？', text: `離開後你就看不到裡面的內容，也不能再加入。${partner.name}還看得到原本的紀錄。`, yes: '離開', must: '離開', danger: true });
     if (ok) run.once(async () => { await leaveCouple(couple, uid); location.hash = '#/'; }, alone ? '已刪掉' : '已離開');
   };

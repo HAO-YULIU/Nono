@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ask, askDelete } from './ask.jsx';
-import { POOL, balances, groupOrders, poolStatus, billShares, billTotal, doubtBill, itemsTotal, suggestPayer, validateBill } from './logic.js';
+import { POOL, balances, poolStatus, billShares, billTotal, doubtBill, itemsTotal, suggestPayer, validateBill } from './logic.js';
 import { addSpend, removeBill, saveBill } from './store.js';
 import { notify } from './push.js';
 import { Check, Tick, money, shortName, tidy, useAction } from './ui.jsx';
@@ -14,7 +14,7 @@ const saveDraft = (meetId, value) => { try { if (value) localStorage.setItem(dra
 
 const involved = (bill, id) => !!bill && (bill.payerId === id || bill.items.some((it) => it.eaters.includes(id)));
 
-export function BillForm({ tid, meetId, absent, orders, people, bill, bills, transfers, pool, siblings, onClose }) {
+export function BillForm({ tid, meetId, absent, people, bill, bills, transfers, pool, siblings, onClose }) {
   const run = useAction();
   const everyone = people.map((p) => p.id);
   // 沒來或已離開的人，只在原本就有他的帳單裡出現
@@ -35,14 +35,7 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
 
   const inPool = poolStatus(pool, bills.filter((b) => b.id !== bill?.id), everyone).total;
   const [split, setSplit] = useState(draft ? draft.split : !bill || (bill.items.length === 1 && bill.items[0].name === bill.name));
-  const ordered = bill ? [] : groupOrders(orders);
   const filled = items.filter((it) => it.name || it.amount).length;
-  const fromOrders = async () => {
-    if (!split && filled && !await ask({ title: '要換成大家的點餐嗎？', text: `已經填的 ${filled} 道菜會被換掉。`, yes: '換掉' })) return;
-    setSplit(false);
-    setItems(ordered.map((o, key) => ({ name: o.text, amount: '', eaters: o.ids.filter((id) => ids.includes(id)), key })));
-    if (!name) setName('點餐');
-  };
   const mode = async (whole) => {
     if (whole && !split && filled > 1 && !await ask({ title: '要改成整筆均分嗎？', text: `只會留下第一道的金額，其他 ${filled - 1} 道會清掉。`, yes: '改成均分' })) return;
     setSplit(whole);
@@ -96,7 +89,6 @@ export function BillForm({ tid, meetId, absent, orders, people, bill, bills, tra
         <button type="button" aria-pressed={split} onClick={() => mode(true)}>整筆均分</button>
         <button type="button" aria-pressed={!split} onClick={() => mode(false)}>逐道分</button>
       </div>
-      {ordered.length > 0 && <button type="button" className="btn" onClick={fromOrders}>帶入大家的點餐（填價錢就好）</button>}
       {items.map((it, i) => (
         <fieldset key={it.key} className="dish">
           <legend>{split ? '誰要分' : `第 ${i + 1} 道`}</legend>

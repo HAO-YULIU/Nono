@@ -43,7 +43,7 @@ function Now({ table, uid, people, meets, bills, transfers, meet, now }) {
   if (!meets.length) return null;
   const step = meet && nextStep(meet, {
     uid, now, voters: people.filter((p) => !p.guest && !p.gone), canManage: meet.by === uid || table.hostId === uid,
-    bills: bills.filter((b) => b.meetId === meet.id), arrivalsOn: isOn(table, 'arrivals'),
+    bills: bills.filter((b) => b.meetId === meet.id),
   });
   return (
     <section className="now">

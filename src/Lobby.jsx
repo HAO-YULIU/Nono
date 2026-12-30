@@ -4,22 +4,17 @@ import { RowUnread } from './Chat.jsx';
 import { WorldPic } from './World.jsx';
 import { LoveCard } from './Couple.jsx';
 import { COUPLE_OPEN } from './features.js';
-import { fixedState, monthKey, monthReport } from './diary.js';
-import { toggleHabit, toggleMemo } from './Notes.jsx';
-import { MONTHS } from './objects.jsx';
+import { dateInput, fixedState, monthKey, monthReport } from './diary.js';
 import { Room } from './Room.jsx';
 import { soloTasks } from './pet.js';
 import { SetupHint } from './Notify.jsx';
 import { Disc } from './scenes.jsx';
 import { themeOf, useTheme } from './themes.jsx';
-import { clockText, dayNumber, taiwan } from './time.js';
+import { clockText } from './time.js';
+import { SharedWithMe, checkedToday } from './Wealth.jsx';
 import { PLAN_KEEP, countdown, meetTime, voteClosed, waitingFor } from './logic.js';
-import { MAX_TABLES, createTable, peopleOf, setFreeUntil, soloBox, useCouple, useList, useMyTables } from './store.js';
-import { AddLine, Check, burst, dateText, money, useAction, useNow } from './ui.jsx';
-
-// 常用的直接排在大廳，少用的收在「更多」。
-const DAILY = [['spend', '記帳'], ['mymeets', '行程'], ['money', '帳款'], ['memo', '備忘'], ['habit', '打卡'], ['pick', '吃什麼'], ['pocket', '口袋名單']];
-const RARE = [['fixed', '固定支出'], ['goals', '存錢目標'], ['todo', '我的待辦']];
+import { MAX_TABLES, createTable, peopleOf, setFreeUntil, useCouple, useList, useMyTables, useTrips } from './store.js';
+import { AddLine, dateText, money, useAction, useNow } from './ui.jsx';
 
 /** 一桌一行；同時把這一桌的聚會和欠款回報給首頁整理。 */
 function TableRow({ table, uid, onData }) {
@@ -61,63 +56,42 @@ function Next({ next, tables, now }) {
   );
 }
 
-/** 集章卡：每個月只要聚過一次，就蓋一個章；十二個月的圖案都不一樣。 */
-function StampCard({ meets, now }) {
-  const { year, month } = taiwan(now);
-  const times = meets.map(meetTime).map(taiwan).filter((t) => t.year === year);
-  const count = (m) => times.filter((t) => t.month === m).length;
-  const got = new Set(times.map((t) => t.month)).size;
+/** 兩個主要功能：旅遊分帳和個人資產。 */
+function Doors({ trips, spends, now }) {
+  const r = monthReport(spends, monthKey(now), now);
+  const day = dateInput(now);
+  const trip = trips?.find((t) => t.start <= day && day <= t.end) || trips?.filter((t) => t.start > day).at(-1) || trips?.[0];
   return (
-    <section className="stamps">
-      <header><h2>{year} 聚會集章</h2><span>{got}/12</span></header>
-      <ol>{Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-        <li key={m} data-got={count(m) > 0} data-now={m === month}><svg viewBox="0 0 48 48" aria-hidden="true">{MONTHS[m - 1][1]}</svg><b>{m} 月</b><span className="sr">{count(m) ? `${MONTHS[m - 1][0]}章，聚了 ${count(m)} 次` : '還沒有章'}</span></li>
-      ))}</ol>
-      <p>{count(month) ? `拿到${MONTHS[month - 1][0]}章了，今年聚了 ${times.length} 次。` : `這個月聚一次，就拿到${MONTHS[month - 1][0]}章。`}</p>
-    </section>
+    <nav className="doors" aria-label="主要功能">
+      <a data-theme="beach" href={trip ? `#/trip/${trip.id}` : '#/trips'}><Disc name="trips" /><b>旅遊分帳</b><small>{trip ? trip.name : '出國花費、結算、刷卡回饋'}</small></a>
+      <a data-theme="camp" href="#/w"><Disc name="assets" /><b>個人資產</b><small>{r.spent || r.earned ? `這個月花了 ${money(r.spent)} 元` : '記帳、股票、外幣、分期'}</small></a>
+    </nav>
   );
 }
 
-/** 今天的重點：花了多少、要付可收，還有今天要做的事，直接在這裡打勾。 */
-function Today({ uid, spends, notes, chores, owe, due, now, run }) {
-  const box = soloBox(uid);
+/** 今天的重點：花了多少、要付可收，和該付的固定支出。 */
+function Today({ spends, notes, owe, due, now }) {
   const limit = notes.filter((n) => n.kind === 'limit').at(-1)?.amount || 0;
   const r = monthReport(spends, monthKey(now), now, limit);
-  const day = dayNumber(now);
-  const habits = notes.filter((n) => n.kind === 'habit');
-  const did = (h) => notes.some((n) => n.kind === 'mark' && n.habit === h.id && n.day === day);
-  const memos = notes.filter((n) => n.kind === 'memo' && !n.done && n.due && dayNumber(n.due) <= day);
   const fixed = notes.filter((n) => n.kind === 'fixed').map((n) => ({ n, s: fixedState(n, spends, now) })).filter(({ s }) => !s.paid && s.left <= 0);
   return (
     <section className="slip today">
-      <header><h2>今天</h2><a className="btn primary small" href="#/me/spend">記一筆</a></header>
-      <a className="figures" href="#/me/spend"><span><small>今天花了</small><b className="num yuan">{money(r.today)}</b></span>
+      <header><h2>今天</h2><a className="btn primary small" href="#/w/spend">記一筆</a></header>
+      <a className="figures" href="#/w/spend"><span><small>今天花了</small><b className="num yuan">{money(r.today)}</b></span>
         <span><small>{limit ? (r.left < 0 ? '這個月超過' : '這個月還能花') : '這個月花了'}</small><b className={`num yuan ${r.left < 0 && limit ? 'late' : ''}`}>{money(limit ? Math.abs(r.left) : r.spent)}</b></span></a>
       {(owe > 0 || due > 0) && <a className="figures totals" href="#/me/money"><span data-owe={owe > 0}><small>要付</small><b className="num yuan">{money(owe)}</b></span><span><small>可收</small><b className="num yuan">{money(due)}</b></span></a>}
-      {habits.length > 0 && <div className="chips" role="group" aria-label="今天的打卡">{habits.map((h) => <button key={h.id} aria-pressed={did(h)} onClick={(e) => { if (!did(h)) burst(e.currentTarget, 8); run.item(h.id, () => toggleHabit(box, notes, h.id, day)); }}>{did(h) && '✓ '}{h.name}</button>)}</div>}
-      {memos.length + fixed.length + chores.length > 0 && <ul className="lines">
-        {memos.map((n) => <li key={n.id}><Check checked={false} onChange={() => run.item(n.id, () => toggleMemo(box, n), `「${n.name}」完成了`)}><span>{n.name}<small>{dayNumber(n.due) < day ? '已經過期' : '今天要做'}</small></span></Check></li>)}
-        {fixed.map(({ n, s }) => <li key={n.id}><span className="grow">{n.name} {money(n.amount)} 元<small>{s.left ? `過了 ${-s.left} 天還沒付` : '今天要付'}</small></span><a className="link" href="#/me/fixed">去付</a></li>)}
-        {chores.length > 0 && <li><span className="grow">朋友分工給你 {chores.length} 件事<small>{chores.map((c) => c.text).join('、')}</small></span><a className="link" href="#/me/todo">去看</a></li>}
+      {fixed.length > 0 && <ul className="lines">
+        {fixed.map(({ n, s }) => <li key={n.id}><span className="grow">{n.name} {money(n.amount)} 元<small>{s.left ? `過了 ${-s.left} 天還沒付` : '今天要付'}</small></span><a className="link" href="#/w/fixed">去付</a></li>)}
       </ul>}
     </section>
   );
 }
 
+const TOOLS = [['spend', '記帳', '#/w/spend'], ['report', '報表', '#/w/report'], ['stock', '股票', '#/w/stock'], ['fx', '外幣', '#/w/fx'], ['loan', '分期', '#/w/loan'], ['mymeets', '行程', '#/me/mymeets'], ['money', '帳款', '#/me/money'], ['help', '全部功能', '#/help']];
 /** 功能格子：點一下就能用。 */
-function Tools({ badge }) {
-  const [open, setOpen] = useState(false);
-  const tile = ([id, name]) => <a key={id} href={`#/me/${id}`}><Disc name={id} />{name}{badge[id] > 0 && <em>{badge[id]}</em>}</a>;
-  return (
-    <nav className="quick" aria-label="功能">
-      {DAILY.map(tile)}
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><Disc name="more" />{open ? '收起' : '更多'}</button>
-      {open && <>{RARE.map(tile)}<a href="#/help"><Disc name="help" />全部功能</a></>}
-    </nav>
-  );
-}
+const Tools = ({ badge }) => <nav className="quick" aria-label="功能">{TOOLS.map(([id, name, to]) => <a key={id} href={to}><Disc name={id} />{name}{badge[id] > 0 && <em>{badge[id]}</em>}</a>)}</nav>;
 
-export default function Lobby({ uid, profile }) {
+export default function Lobby({ user, uid, profile }) {
   const run = useAction();
   const tables = useMyTables(uid);
   const [feeds, setFeeds] = useState({});
@@ -125,6 +99,7 @@ export default function Lobby({ uid, profile }) {
   useTheme(profile.theme);
   const now = useNow();
   const couple = useCouple(uid);
+  const trips = useTrips(user);
   const mine = tables || [];
   const report = (id, value) => setFeeds((old) => ({ ...old, [id]: value }));
   const debts = mine.flatMap((t) => (feeds[t.id]?.transfers || []).filter((x) => !x.paid));
@@ -139,9 +114,7 @@ export default function Lobby({ uid, profile }) {
   const all = mine.flatMap((table) => (feeds[table.id]?.meets || []).filter((m) => !m.absent[uid]).map((meet) => ({ meet, table })));
   const next = all.filter(({ meet }) => meet.slotId && meetTime(meet) > now - 3 * 3600000).sort((a, b) => meetTime(a.meet) - meetTime(b.meet))[0];
   const waiting = all.filter(({ meet }) => !voteClosed(meet, now) && waitingFor(meet, [{ id: uid }]).length > 0);
-  const habitsLeft = notes.filter((n) => n.kind === 'habit' && !notes.some((x) => x.kind === 'mark' && x.habit === n.id && x.day === dayNumber(now))).length;
-  const chores = all.flatMap(({ meet }) => Object.values(meet.chores).filter((c) => c.who === uid && !c.done));
-  const badge = { mymeets: waiting.length, todo: chores.length };
+  const badge = { mymeets: waiting.length };
   const freeUntil = Math.max(0, ...mine.map((t) => t.people[uid].freeUntil || 0));
   const amFree = freeUntil > now;
   const toggleFree = () => run(() => setFreeUntil(uid, amFree ? 0 : Date.now() + 3 * 3600000, mine.map((t) => t.id)), amFree ? '已關掉' : '朋友看得到你有空了，3 小時後自動關掉');
@@ -153,14 +126,16 @@ export default function Lobby({ uid, profile }) {
 
   return (
     <main className="page home">
-      <Room uid={uid} profile={profile} notes={saved} now={now} next={next} spends={spends} habitsLeft={habitsLeft} tasks={soloTasks({ uid, spends, notes, meets: all.map((x) => x.meet), now })} />
+      <Room uid={uid} profile={profile} notes={saved} now={now} next={next} spends={spends} tasks={soloTasks({ uid, spends, notes, meets: all.map((x) => x.meet), checked: checkedToday(now), now })} />
+      <Doors trips={trips} spends={spends} now={now} />
       <Tools badge={badge} />
+      <SharedWithMe user={user} />
       {tables === null && <p className="slip error">讀不到你的桌子，請重新整理再試。</p>}
       {tables && <Next next={next} tables={mine} now={now} />}
       {plan && <a className="reply mine-plan" href="#/me/mymeets"><span className="grow"><b>{plan.name}</b><small>{dateText(plan.at)}</small></span>{countdown(plan.at, now) || '現在'}</a>}
       {waiting.map(({ meet, table }) => <a key={meet.id} className="reply" href={`#/t/${table.id}/m/${meet.id}`}><span className="grow"><b>「{meet.name}」等你回覆</b><small>{table.name}</small></span>去回覆</a>)}
       <SetupHint uid={uid} />
-      <Today uid={uid} spends={spends} notes={notes} chores={chores} owe={owe} due={due} now={now} run={run} />
+      <Today spends={spends} notes={notes} owe={owe} due={due} now={now} />
       <section className="mine">
         <header><h2>我的桌子</h2>
           {tables && canOpen && <button className="btn primary small" aria-expanded={opening} onClick={() => (opening ? setOpening(false) : open())}>{opening ? '收起' : <><span aria-hidden="true">＋ </span>開新桌</>}</button>}</header>
@@ -183,7 +158,6 @@ export default function Lobby({ uid, profile }) {
         {mine.length > 0 && <button className="free-switch" aria-pressed={amFree} onClick={toggleFree}><i />{amFree ? `有空到 ${clockText(freeUntil)}` : '我現在有空'}</button>}
         {tables && <p className="count">朋友的桌子 {mine.length}/{MAX_TABLES}{!free && '，離開或收掉一桌才能再開'}</p>}
       </section>
-      {mine.length > 0 && <StampCard meets={all.map((x) => x.meet).filter((m) => m.slotId && meetTime(m) < now)} now={now} />}
     </main>
   );
 }

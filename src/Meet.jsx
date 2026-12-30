@@ -3,16 +3,14 @@ import { ask, askDelete, askName, copyText, tell } from './ask.jsx';
 import { Avatar } from './art.jsx';
 import { Icon, Say } from './scenes.jsx';
 import { BillForm, BillSlip, readDraft } from './Bill.jsx';
-import { Draw, Games, Icebreaker, Rating } from './Play.jsx';
-import { budgetResult, checkSlot, countdown, nextStep, sameName, groupOrders, myBudget, withBudget, voteClosed, waitingFor, lateMinutes, leaders, mapUrl } from './logic.js';
-import { meetActions, peopleOf, repeatMeet, useDocument, useList, usePocket } from './store.js';
-import { isOn } from './features.js';
+import { checkSlot, countdown, nextStep, sameName, voteClosed, waitingFor, leaders, mapUrl } from './logic.js';
+import { meetActions, peopleOf, repeatMeet, useDocument, useList } from './store.js';
 import { notify, usePushKey } from './push.js';
 import { fromInput, taiwan } from './time.js';
 import { useTheme } from './themes.jsx';
 import { AddLine, Check, Loading, Slip, Toast, dateText, useAction, useNow } from './ui.jsx';
 
-const TABS = [['plan', '約好'], ['bills', '記帳'], ['day', '當天'], ['play', '玩樂']];
+const TABS = [['plan', '約好'], ['bills', '記帳']];
 
 export default function Meet({ tid, mid, uid, startTab, spot }) {
   const table = useDocument(`tables/${tid}`);
@@ -44,21 +42,19 @@ export default function Meet({ tid, mid, uid, startTab, spot }) {
   const canManage = meet.by === uid || table.hostId === uid;
   const mine = bills.filter((b) => b.meetId === mid);
   const closed = voteClosed(meet, now);
-  const on = (id) => isOn(table, id);
-  const tabs = TABS.filter(([id]) => (id === 'day' ? ['arrivals', 'orders', 'chores', 'food'].some(on) : id !== 'play' || on('ice') || on('draw') || on('games')));
-  const tab = tabs.some(([id]) => id === picked) ? picked : 'plan';
+  const tab = TABS.some(([id]) => id === picked) ? picked : 'plan';
   const props = { table, meet, people, uid, act, run, canManage, closed };
-  const step = nextStep(meet, { uid, canManage, bills: mine, now, arrivalsOn: on('arrivals'), voters: people.filter((p) => !p.guest && !p.gone) });
+  const step = nextStep(meet, { uid, canManage, bills: mine, now, voters: people.filter((p) => !p.guest && !p.gone) });
   const rename = async () => {
     const name = await askName('聚會名稱', meet.name, 40);
     if (name) run(() => act.rename(name), '已改名');
   };
   const again = async () => {
-    if (await ask({ title: `再約一次「${meet.name}」？`, text: '會用同樣的店家和分工開一場新的，這一場的紀錄還在。', yes: '再約一次' })) run.once(async () => { location.hash = `#/t/${tid}/m/${await repeatMeet(tid, uid, meet).then((id) => { notify(tid, 'meet', id); return id; })}`; }, '新的聚會開好了，來約時間吧');
+    if (await ask({ title: `再約一次「${meet.name}」？`, text: '會用同樣的店家開一場新的，這一場的紀錄還在。', yes: '再約一次' })) run.once(async () => { location.hash = `#/t/${tid}/m/${await repeatMeet(tid, uid, meet).then((id) => { notify(tid, 'meet', id); return id; })}`; }, '新的聚會開好了，來約時間吧');
   };
   const cancel = async () => {
     if (mine.length) return tell('還不能取消', `這次聚會有 ${mine.length} 張帳單，先到「記帳」刪掉，錢才不會算錯。`);
-    if (await ask({ title: `要取消「${meet.name}」嗎？`, text: '時間、投票和點餐都會刪掉，無法復原。', yes: '取消聚會', no: '保留', danger: true })) run.once(async () => { await act.remove(); location.hash = `#/t/${tid}`; }, '已取消聚會');
+    if (await ask({ title: `要取消「${meet.name}」嗎？`, text: '時間和投票都會刪掉，無法復原。', yes: '取消聚會', no: '保留', danger: true })) run.once(async () => { await act.remove(); location.hash = `#/t/${tid}`; }, '已取消聚會');
   };
   return (
     <main className="page">
@@ -79,12 +75,10 @@ export default function Meet({ tid, mid, uid, startTab, spot }) {
         <Waiting {...props} />
       </section>
       <div className="tabs" role="tablist">
-        {tabs.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}><Icon name={id} />{name}</button>)}
+        {TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}><Icon name={id} />{name}</button>)}
       </div>
-      {tab === 'plan' && <><Time {...props} /><Budget {...props} /><Places {...props} /><Deadline {...props} /></>}
+      {tab === 'plan' && <><Time {...props} /><Places {...props} /><Deadline {...props} /></>}
       {tab === 'bills' && <Bills {...props} bills={mine} allBills={bills} transfers={transfers} pool={pool} fresh={spot === 'new'} />}
-      {tab === 'day' && <>{on('arrivals') && <Arrivals {...props} />}{on('orders') && <Orders {...props} />}{on('chores') && <Chores {...props} />}{on('food') && <Rating {...props} />}</>}
-      {tab === 'play' && <>{on('ice') && <Icebreaker {...props} />}{on('draw') && <Draw {...props} />}{on('games') && <Games {...props} />}</>}
       <More {...props}>
         <button className="link" onClick={again}>再揪一次</button>
         {canManage && <button className="link" onClick={rename}>修改聚會名稱</button>}
@@ -224,27 +218,7 @@ function Time({ table: { id: tid }, meet, people, uid, act, run, canManage, clos
     : <Slip id="time" title="什麼時候有空？" note="勾選你可以的">{body}</Slip>;
 }
 
-function Budget({ meet, people, uid, act, run, closed }) {
-  const { total, lowest, counts } = budgetResult(meet, people.filter((p) => !p.gone).map((p) => p.id));
-  const mine = myBudget(meet, uid);
-  const body = (
-    <>
-      <div className="budget" role="group" aria-label="每人預算上限">
-        {counts.map(({ n, count }) => (
-          <button key={n} disabled={closed} aria-pressed={mine === n} onClick={() => run(() => act.setBudget(withBudget(meet, uid, mine === n ? 0 : n)))}>
-            <b>{n} 元</b><small>{count ? `${count} 人` : '以內'}</small></button>
-        ))}
-      </div>
-      <p className="muted">{total ? `選 ${lowest} 元以內的店，大家都可以。` : '選你能接受的上限。'}畫面只顯示人數，不顯示是誰選的。</p>
-    </>
-  );
-  return meet.placeId
-    ? <Settled id="budget" title="預算" value={total ? `${lowest} 元以內` : '沒有人選'}>{body}</Settled>
-    : <Slip id="budget" title="想花多少？" note={total ? `${total} 人選了` : '可以不選'}>{body}</Slip>;
-}
-
 function Places({ table: { id: tid }, meet, people, uid, act, run, canManage, closed }) {
-  const wishes = usePocket(uid);
   const places = Object.entries(meet.places).map(([id, p]) => ({ id, ...p })).sort((a, b) => a.createdAt - b.createdAt);
   const voters = (id) => people.filter((p) => meet.votes[p.id] === id);
   const top = leaders(places, (p) => voters(p.id).length);
@@ -287,8 +261,7 @@ function Places({ table: { id: tid }, meet, people, uid, act, run, canManage, cl
           </li>
         ))}
       </ul>
-      {!closed && <AddLine label="提名店家" button="提名" empty="請輸入店名" maxLength={60} list="wishes" placeholder="可從口袋名單選" onAdd={add} />}
-      <datalist id="wishes">{wishes.map((w) => <option key={w.id} value={w.name} />)}</datalist>
+      {!closed && <AddLine label="提名店家" button="提名" empty="請輸入店名" maxLength={60} placeholder="例如：阿明熱炒" onAdd={add} />}
       <details id="wheel" className="fold"><summary>選不出來？用命運轉盤</summary>
         {meet.placeId ? <p className="muted">店家已經決定了。</p>
           : candidates.length < 2 ? <p className="muted">{places.length > 1 ? '已經有一家領先，直接選它就好。票數一樣時才需要轉盤。' : '先提名至少兩家店，才能轉。'}</p>
@@ -343,7 +316,7 @@ export function Wheel({ options, onPick }) {
 
 function Bills({ table, meet, people, uid, act, run, bills, allBills, transfers, pool, fresh }) {
   const [editing, setEditing] = useState(fresh ? 'new' : null);
-  const form = { tid: table.id, meetId: meet.id, absent: meet.absent, orders: meet.orders, people, bills: allBills, transfers, pool, onClose: () => setEditing(null) };
+  const form = { tid: table.id, meetId: meet.id, absent: meet.absent, people, bills: allBills, transfers, pool, onClose: () => setEditing(null) };
   const seated = people.filter((p) => !p.gone);
   const came = seated.filter((p) => !meet.absent[p.id]);
   const draft = readDraft(meet.id);
@@ -373,69 +346,5 @@ function Bills({ table, meet, people, uid, act, run, bills, allBills, transfers,
         : <button className="btn primary wide" onClick={() => setEditing('new')}>{draft ? '繼續填上次的帳單' : '新增帳單'}</button>}
       {bills.length > 0 && <a className="link center" href={`#/t/${table.id}/settle`}>帳記完了，回這桌的「結帳」結算</a>}
     </>
-  );
-}
-
-function Arrivals({ meet, people, uid, act, run }) {
-  const time = meet.slots[meet.slotId];
-  const arrived = people.filter((p) => meet.arrivals[p.id]).sort((a, b) => meet.arrivals[a.id] - meet.arrivals[b.id]);
-  const arrive = async () => {
-    const now = Date.now();
-    if (time - now > 3 * 3600000 && !await ask({ title: '現在就打卡？', text: `聚會是 ${dateText(time)}，還沒到。`, yes: '我真的到了' })) return;
-    if (now - time > 12 * 3600000 && !await ask({ title: '現在才打卡？', text: '聚會已經結束很久，會算成遲到。', yes: '還是要打卡' })) return;
-    run(() => act.arrive(now), '打卡成功');
-  };
-  const status = (id) => {
-    const late = lateMinutes(time, meet.arrivals[id]);
-    return late ? `遲到 ${late} 分鐘` : '準時';
-  };
-  return (
-    <Slip id="arrivals" title="到場" note={`${arrived.length}/${people.filter((p) => !p.guest && !p.gone && !meet.absent[p.id]).length} 人到了`}>
-      {!meet.slotId && <p className="muted">先決定時間，當天才能打卡。</p>}
-      {meet.slotId && !meet.arrivals[uid] && <button className="btn primary wide" onClick={arrive}>我到了</button>}
-      <ul className="lines">
-        {meet.slotId && arrived.map((p) => (
-          <li key={p.id}><Avatar person={p} size={38} label={false} /><span className="grow">{p.name}</span>
-            <b className={lateMinutes(time, meet.arrivals[p.id]) ? 'late' : 'fine'}>{status(p.id)}</b>
-            {p.id === uid && <button className="link" onClick={() => run(act.undoArrive)}>取消</button>}</li>
-        ))}
-      </ul>
-    </Slip>
-  );
-}
-
-function Orders({ meet, people, uid, act, run }) {
-  const groups = groupOrders(meet.orders);
-  const name = (id) => people.find((p) => p.id === id)?.name;
-  const copy = () => copyText(groups.map((g) => `${g.text} ×${g.ids.length}`).join('\n'));
-  return (
-    <Slip id="orders" title="要點什麼？" note={groups.length ? `共 ${groups.reduce((n, g) => n + g.ids.length, 0)} 份` : ''} tone="yellow">
-      <AddLine key={meet.orders[uid] || ''} label={meet.orders[uid] ? `你點了：${meet.orders[uid]}` : '你的餐點或飲料'} button={meet.orders[uid] ? '改單' : '點餐'}
-        empty="請輸入想點的東西" maxLength={40} placeholder="例如：珍珠奶茶 微糖少冰" onAdd={(v) => run(() => act.order(v))} />
-      {meet.orders[uid] && <button className="link" onClick={() => run(act.cancelOrder, '已取消你的點餐')}>我不點了</button>}
-      <ul className="lines">
-        {groups.map((g) => <li key={g.text}><span className="grow">{g.text}<small>{g.ids.map(name).join('、')}</small></span><b className="num">×{g.ids.length}</b></li>)}
-      </ul>
-      {groups.length > 0 && <button className="btn" onClick={() => run(copy, '已複製訂單')}>複製整張訂單</button>}
-    </Slip>
-  );
-}
-
-function Chores({ meet, people, act, run }) {
-  const [who, setWho] = useState(people.find((p) => !p.gone).id);
-  const chores = Object.entries(meet.chores).map(([id, c]) => ({ id, ...c })).sort((a, b) => a.createdAt - b.createdAt);
-  return (
-    <Slip id="chores" title="誰負責什麼" note={chores.length ? `完成 ${chores.filter((c) => c.done).length}/${chores.length}` : ''}>
-      <ul className="lines">
-        {chores.map((c) => (
-          <li key={c.id}><Check checked={c.done} onChange={(on) => run(() => act.setChore(c.id, on))}><span className={c.done ? 'done' : ''}>{c.text}</span></Check>
-            <span className="grow end">{c.who ? people.find((p) => p.id === c.who)?.name : <button className="link" onClick={() => run(() => act.claimChore(c.id), '交給你了')}>我來</button>}</span>
-            <button className="link" aria-label={`刪除 ${c.text}`} onClick={async () => { if (await askDelete(c.text)) run(() => act.removeChore(c.id)); }}>刪除</button></li>
-        ))}
-      </ul>
-      <AddLine label="要做的事" button="分派" empty="請輸入要做的事" maxLength={60} placeholder="例如：訂位" onAdd={(v) => run(() => act.addChore(v, who))}>
-        <label>負責人<select value={who} onChange={(e) => setWho(e.target.value)}><option value="">還沒決定，等人認領</option>{people.filter((p) => !p.gone).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-      </AddLine>
-    </Slip>
   );
 }

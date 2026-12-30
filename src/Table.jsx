@@ -10,9 +10,9 @@ import { Avatar, RoundTable, Stamp } from './art.jsx';
 import { Icon, Say } from './scenes.jsx';
 import { PayHint, PayoutReveal } from './Payout.jsx';
 import { MonthBars } from './Chart.jsx';
-import { badges, balances, billsCsv, birthdayIn, billTotal, poolStatus, meetTime, needsSettling, sameName, yearReview } from './logic.js';
+import { balances, billsCsv, birthdayIn, billTotal, poolStatus, meetTime, needsSettling, sameName, yearReview } from './logic.js';
 import { TEMPLATES } from './decks.js';
-import { Food, Pool } from './Pool.jsx';
+import { Pool } from './Pool.jsx';
 import { addGuest, createMeet, deleteTable, joinTable, leaveTable, markPaid, peopleOf, renameTable, settleTable, useDocument, useList } from './store.js';
 import { notify, usePushKey } from './push.js';
 import { AddLine, Loading, Slip, Toast, dateText, money, saveCsv, useAction, useNow } from './ui.jsx';
@@ -86,7 +86,7 @@ function Seated({ table, uid, run, view }) {
   if (!meets || !bills || !transfers || !pool) return <Loading />;
   const props = { table, uid, people, meets, bills, transfers, pool, run };
   const birthdays = here.map((p) => ({ p, days: birthdayIn(p.birthday, now) })).filter((x) => x.days !== null && x.days <= 14).sort((a, b) => a.days - b.days);
-  const celebrate = (p) => run.once(async () => { location.hash = `#/t/${tid}/m/${await createMeet(tid, uid, `幫${p.name}慶生`, ['訂蛋糕', '訂位', '準備禮物', '帶蠟燭和打火機'])}`; });
+  const celebrate = (p) => run.once(async () => { location.hash = `#/t/${tid}/m/${await createMeet(tid, uid, `幫${p.name}慶生`)}`; });
   const around = here.filter((p) => p.freeUntil > now);
   const quick = () => run.once(async () => { location.hash = `#/t/${tid}/m/${await createMeet(tid, uid, '臨時揪一下').then((mid) => { notify(tid, 'meet', mid); return mid; })}`; });
   const leave = async () => {
@@ -107,10 +107,8 @@ function Seated({ table, uid, run, view }) {
         </div>
         {view === 'meets' && <Meets {...props} />}
         {view === 'pool' && <Pool {...props} />}
-        {view === 'food' && <Food {...props} />}
         {view === 'settle' && <Settle {...props} />}
         {view === 'review' && <Review {...props} />}
-        {view === 'badges' && <Badges {...props} />}
       </main>
     );
   }
@@ -163,7 +161,7 @@ function Meets({ table, uid, meets, bills, run }) {
   const create = (e) => {
     e.preventDefault();
     if (!name.trim()) return setError('請輸入聚會名稱');
-    run.once(async () => { location.hash = `#/t/${table.id}/m/${await open(createMeet(table.id, uid, name.trim(), isOn(table, 'chores') ? kind?.chores : []))}`; });
+    run.once(async () => { location.hash = `#/t/${table.id}/m/${await open(createMeet(table.id, uid, name.trim()))}`; });
   };
   return (
     <>
@@ -172,7 +170,6 @@ function Meets({ table, uid, meets, bills, run }) {
           <div className="templates" role="group" aria-label="聚會範本">
             {TEMPLATES.map((t) => <button key={t.id} type="button" aria-pressed={kind?.id === t.id} onClick={() => pick(t)}><Icon name={t.id} />{t.name}</button>)}
           </div>
-          {kind && isOn(table, 'chores') && <p className="muted">會先列好分工：{kind.chores.join('、')}</p>}
           <div className="add">
             <label>這次要做什麼？<input value={name} maxLength={40} placeholder="例如：期末考完熱炒" onChange={(e) => { setName(e.target.value); setError(''); }} /></label>
             <button className="btn primary" disabled={run.busy}>發起</button>
@@ -248,29 +245,11 @@ function Settle({ table, uid, people, meets, bills, transfers, run }) {
   );
 }
 
-function Badges({ people, uid, ...data }) {
-  const here = people.filter((p) => !p.gone);
-  const list = badges(data, here.map((p) => p.id), useNow());
-  return (
-    <Slip id="badges" title="徽章" note={`你有 ${list.filter((b) => b.who.includes(uid)).length} 個`}>
-      <ul className="badges">
-        {list.map((b) => (
-          <li key={b.id} data-won={b.who.length > 0} data-mine={b.who.includes(uid)}>
-            <span className="medal" aria-hidden="true">{b.name[0]}</span>
-            <span className="grow"><b>{b.name}</b><small>{b.how}</small><span>{b.who.length ? b.who.map((id) => here.find((p) => p.id === id).name).join('、') : '還沒有人拿到'}</span></span>
-          </li>
-        ))}
-      </ul>
-    </Slip>
-  );
-}
-
-function Review({ table, people, meets, bills, uid }) {
+function Review({ people, meets, bills, uid }) {
   const { year } = taiwan(useNow());
   const r = yearReview(meets, bills, year, { uid, ids: people.map((p) => p.id) });
   const best = r.together.filter(([, n]) => n === r.together[0][1]).map(([id]) => people.find((p) => p.id === id));
   const payer = r.advanced[0] && people.find((p) => p.id === r.advanced[0][0]);
-  const person = (id) => people.find((p) => p.id === id);
   if (!r.count) return <Say look="cabbage">{year} 年還沒有聚會，聚一次就有回顧。</Say>;
   return (
     <section className="review">
@@ -283,14 +262,6 @@ function Review({ table, people, meets, bills, uid }) {
         {payer && <div className="full"><dt>墊錢王</dt><dd>{payer.name}<small> 先付了 {money(r.advanced[0][1])} 元</small></dd></div>}
       </dl>
       <MonthBars title="最近 6 個月花費（元）" entries={bills.map((b) => { const m = meets.find((x) => x.id === b.meetId); return { at: m ? meetTime(m) : b.createdAt, amount: billTotal(b) }; })} />
-      {isOn(table, 'arrivals') && <><h3>遲到排行</h3>
-      {!r.late.length && <p>還沒有到場紀錄。聚會當天記得按「我到了」。</p>}
-      <ol>
-        {r.late.map(([id, minutes], i) => person(id) && (
-          <li key={id}><b>{i + 1}</b><Avatar person={person(id)} size={40} label={false} /><span className="grow">{person(id).name}</span>
-            <span>{minutes ? `遲到 ${minutes} 分鐘` : '每次準時'}</span></li>
-        ))}
-      </ol></>}
     </section>
   );
 }

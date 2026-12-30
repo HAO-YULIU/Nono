@@ -2,8 +2,10 @@ import { useRef, useState } from 'react';
 import { Avatar, COLORS, LOOKS } from './art.jsx';
 import { formName } from './heroes.jsx';
 import { Icon } from './scenes.jsx';
-import { bindEmail, errorText, login, resetPassword, startAnonymous } from './auth.js';
+import { ask } from './ask.jsx';
+import { bindEmail, errorText, googleLogin, login, resetPassword, startAnonymous } from './auth.js';
 import { shrinkPhoto } from './photo.js';
+import { file } from './site.js';
 import { joinTable, saveProfile } from './store.js';
 import { Check, Slip, useAction } from './ui.jsx';
 
@@ -128,6 +130,28 @@ function EmailForm({ button, note, fresh, needEmailOnly, onSubmit, children }) {
   );
 }
 
+const G = () => <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="#4285f4" d="M22.500 12.200q0-1-.2-2H12v4h5.900a5 5 0 0 1-2.200 3.300v2.700h3.500q3.300-3 3.300-8z" /><path fill="#34a853" d="M12 23q4.500 0 7.200-2.800l-3.500-2.700q-1.500 1-3.700 1-4.300-.2-6.200-4.400H2.200v2.800Q5.200 22.800 12 23z" /><path fill="#fbbc05" d="M5.800 14.100a6.600 6.600 0 0 1 0-4.200V7.100H2.200a11 11 0 0 0 0 9.800z" /><path fill="#ea4335" d="M12 5.400q2.400 0 4.200 1.600l3.100-3.100Q16.500 1 12 1 5.200 1.200 2.200 7.100l3.600 2.800Q7.700 5.500 12 5.400z" /></svg>;
+/** 用 Google 登入。那個 Google 帳號之前就有資料時，先問要不要換過去，不會自己蓋掉。 */
+export function GoogleButton({ label = '用 Google 登入', before, after }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const go = async () => {
+    setError('');
+    setBusy(true);
+    before?.();
+    try {
+      const swap = await googleLogin();
+      if (swap && await ask({ title: '這個 Google 帳號已經有資料了', text: '可以換成那個帳號登入。這台裝置上現在的資料不會合併過去。', yes: '換過去', no: '先不要' })) await swap();
+    } catch (err) {
+      console.error(err);
+      setError(errorText(err));
+    }
+    after?.();
+    setBusy(false);
+  };
+  return <><button type="button" className="btn google wide" disabled={busy} onClick={go}><G />{busy ? '等 Google 回應…' : label}</button>{error && <p className="error" role="alert">{error}</p>}</>;
+}
+
 export const BindEmail = () => {
   const run = useAction();
   return (
@@ -136,13 +160,16 @@ export const BindEmail = () => {
   );
 };
 
-export function Entrance({ invited, uid, onEntering }) {
+export function Entrance({ invited, user, onEntering }) {
+  const uid = user?.uid;
   const run = useAction();
   const [mode, setMode] = useState('new');
   const [look] = useState(() => ({
     look: LOOKS[Math.floor(Math.random() * LOOKS.length)][0], color: COLORS[Math.floor(Math.random() * 5)][0],
   }));
   const [draft, setDraft] = useState({ name: '', photo: '', diet: '', ...look });
+  const known = !!user?.email; // 已經用 Google 或 Email 登入，只差取名字
+  const hint = (user?.name || '').slice(0, 20);
   const create = async (profile, account) => {
     const id = uid || await startAnonymous();
     if (account) await bindEmail(...account);
@@ -154,7 +181,7 @@ export function Entrance({ invited, uid, onEntering }) {
   // 被朋友邀來的人先入座最快；自己來的人先申請帳號，資料才不會不見。
   const next = async (profile, which) => {
     setDraft(profile);
-    if ((which === 'second') === !!invited) return setMode('account');
+    if (!known && (which === 'second') === !!invited) return setMode('account');
     onEntering(true);
     await run(() => create(profile));
     onEntering(false);
@@ -167,17 +194,18 @@ export function Entrance({ invited, uid, onEntering }) {
   return (
     <main className="entrance">
       <header className="hero">
-        {!invited && <img className="logo" src="/logo.jpg" alt="" width="104" height="104" />}
+        {!invited && <img className="logo" src={file('logo.jpg')} alt="" width="104" height="104" />}
         <h1>{invited ? '朋友幫你留了位子' : '歡迎來開桌'}</h1>
-        <p>{invited ? '取個名字就能入座。' : '取個名字、放上頭像就能開始。'}</p>
+        <p>{known ? `已經用 ${user.email} 登入，取個名字就完成了。` : invited ? '取個名字就能入座。' : '取個名字、放上頭像就能開始。'}</p>
       </header>
-      <div className="modes" role="group" aria-label="新朋友或登入">
+      {!known && <section className="slip"><GoogleButton /><p className="muted center">一鍵登入，換手機資料都還在。</p></section>}
+      {!known && <div className="modes" role="group" aria-label="新朋友或登入">
         <button type="button" aria-pressed={fresh} onClick={() => setMode('new')}>第一次來</button>
         <button type="button" aria-pressed={!fresh} onClick={() => setMode('login')}>我有帳號</button>
-      </div>
+      </div>}
       {mode === 'new' && (
         <section className="slip">
-          <CharacterForm initial={draft} button={invited ? '入座' : '下一步：申請帳號'} second={invited ? '申請帳號再入座' : '先不申請，直接進門'} onSave={next} />
+          <CharacterForm key={hint} initial={{ ...draft, name: draft.name || hint }} button={invited ? '入座' : known ? '進門' : '下一步：申請帳號'} second={known ? '' : invited ? '申請帳號再入座' : '先不申請，直接進門'} onSave={next} />
         </section>
       )}
       {mode === 'account' && (

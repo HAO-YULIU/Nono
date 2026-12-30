@@ -11,10 +11,15 @@ import Couple from './Couple.jsx';
 import { COUPLE_OPEN, WORLD_OPEN, isSetting } from './features.js';
 import Solo from './Solo.jsx';
 import Table from './Table.jsx';
+import Trip, { Trips } from './Trip.jsx';
+import Wealth from './Wealth.jsx';
 import { useCouple, useDocument, useMyTables } from './store.js';
 import { Loading, Toast } from './ui.jsx';
 
+// 以前的網址，朋友手機裡可能還存著
+const MOVED = { '#/me/spend': '#/w/spend', '#/me/fixed': '#/w/fixed' };
 const readRoute = () => {
+  if (MOVED[location.hash]) history.replaceState(null, '', MOVED[location.hash]);
   const [, page = '', tid = '', view = '', mid = '', tab = '', spot = ''] = location.hash.split('/');
   // 從聊天室貼來的連結，後面常黏到標點或中文
   const id = (text) => text.match(/^[\w-]*/)[0];
@@ -70,25 +75,27 @@ export default function App() {
   if (user && profile) atDoor.current = false;
 
   let screen = <Loading />;
-  if (!greeted || route.page === 'help') {
+  // 從分享的旅程或資產連結進來時，先登入最重要，介紹之後再看
+  const direct = ['trip', 'b'].includes(route.page);
+  if ((!greeted && !direct) || route.page === 'help') {
     screen = <Guide linked={route.page === 'help' && greeted} invited={!!invited || route.page === 'c'} done={() => { setGreeted(true); if (route.page === 'help') location.hash = '#/'; }} />;
-  } else if (atDoor.current) screen = <Entrance invited={invited} uid={user?.uid} onEntering={setEntering} />;
+  } else if (atDoor.current) screen = <Entrance invited={invited} user={user} onEntering={setEntering} />;
   else if (user && profile) screen = <Inside key={user.uid} user={user} uid={user.uid} profile={profile} route={route} />;
   return (
     <Toast.Provider value={toast}>
       <Offline />
       <Safe>{screen}</Safe>
-      {greeted && route.page !== 'help' && user && profile && !atDoor.current && !(route.view === 'chat' && WORLD_OPEN) && <TabBar route={route} />}
+      {(greeted || direct) && route.page !== 'help' && user && profile && !atDoor.current && !(route.view === 'chat' && WORLD_OPEN) && <TabBar route={route} />}
       <Asker />
       <div className="toast" role="status" data-show={!!message}>{message}</div>
     </Toast.Provider>
   );
 }
 
-const BAR = [['#/', 'home', '大廳'], ['#/me/mymeets', 'meets', '行程'], ['#/me/money', 'settle', '帳款'], ['#/me', 'look', '我的']];
-/** 手機 App 常見的底部導覽，在哪一頁都能一步回到這四個地方。 */
+const BAR = [['#/', 'home', '大廳'], ['#/trips', 'trips', '旅遊'], ['#/w', 'assets', '資產'], ['#/me/money', 'settle', '帳款'], ['#/me', 'look', '我的']];
+/** 手機 App 常見的底部導覽，在哪一頁都能一步回到這幾個地方。 */
 function TabBar({ route }) {
-  const at = route.page !== 'me' ? '大廳' : { mymeets: '行程', money: '帳款' }[route.tid] || (isSetting(route.tid) ? '我的' : '大廳');
+  const at = { trips: '旅遊', trip: '旅遊', w: '資產', b: '資產' }[route.page] || (route.page !== 'me' ? '大廳' : route.tid === 'money' ? '帳款' : isSetting(route.tid) ? '我的' : '大廳');
   return <nav className="bar" aria-label="主選單">{BAR.map(([href, icon, name]) => <a key={href} href={href} aria-current={at === name ? 'page' : undefined}>{at === name ? <Pic name={icon} /> : <Icon name={icon} />}{name}</a>)}</nav>;
 }
 
@@ -103,5 +110,9 @@ function Inside({ route, ...props }) {
       : <Table key={route.tid} {...props} tid={route.tid} view={route.view} />;
   }
   if (route.page === 'c' && COUPLE_OPEN) return <Couple key={route.tid} {...props} cid={route.tid || 'new'} part={route.view} />;
+  if (route.page === 'trips') return <Trips {...props} />;
+  if (route.page === 'trip' && route.tid) return <Trip key={route.tid} {...props} tid={route.tid} view={route.view} />;
+  if (route.page === 'w') return <Wealth {...props} tab={route.tid} />;
+  if (route.page === 'b' && route.tid) return <Wealth key={route.tid} {...props} owner={route.tid} tab={route.view} />;
   return route.page === 'me' ? <Solo {...props} part={route.tid} /> : <Lobby {...props} />;
 }

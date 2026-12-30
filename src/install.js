@@ -1,5 +1,6 @@
 // 加到主畫面：判斷手機種類，並記住瀏覽器給的「安裝」按鈕。
 import { useEffect, useState } from 'react';
+import { home } from './site.js';
 
 const UA = navigator.userAgent;
 export const apple = () => /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -8,7 +9,7 @@ export const installed = () => matchMedia('(display-mode: standalone)').matches 
 export const insideApp = () => (/ Line\//i.test(UA) ? 'LINE' : /Instagram|FBAN|FBAV|Threads|Barcelona/.test(UA) ? 'app' : '');
 export const device = () => (insideApp() ? 'inside' : apple() ? 'apple' : /Android/i.test(UA) ? 'android' : 'computer');
 /** LINE 看到這個參數，會改用手機的瀏覽器打開。 */
-export const outsideUrl = () => `${location.origin}/?openExternalBrowser=1#/me/notify`;
+export const outsideUrl = () => `${home()}?openExternalBrowser=1#/me/notify`;
 
 const KEY = 'kaizhuo-installed';
 const saved = () => { try { return !!localStorage.getItem(KEY); } catch { return false; } };

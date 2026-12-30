@@ -67,8 +67,6 @@ export function useNow() {
   return now;
 }
 
-export const Stars = ({ value }) => <span className="stars" role="img" aria-label={`${value.toFixed(1)} 顆星`}>{'★'.repeat(Math.round(value))}<i>{'★'.repeat(5 - Math.round(value))}</i></span>;
-
 export const Tick = () => <svg className="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l6 7L21 4" pathLength="1" /></svg>;
 
 export const Slip = ({ id, title, note, tone = '', children }) => (

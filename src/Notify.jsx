@@ -6,9 +6,10 @@ import { Disc } from './scenes.jsx';
 import { COUPLE_OPEN, WORLD_OPEN } from './features.js';
 import { apple, device, insideApp, installed, outsideUrl, useInstall } from './install.js';
 import { disablePush, enablePush, pushOn, pushSupport, usePushKey } from './push.js';
+import { file, home } from './site.js';
 import { Slip, useAction } from './ui.jsx';
 
-const WHAT = ['朋友揪了新聚會、時間地點定了', '有人記了你的帳單、你要付多少', ...(WORLD_OPEN ? ['聊天室有新訊息，或有人戳你'] : []), ...(COUPLE_OPEN ? ['另一半記帳、回答或留紙條'] : [])];
+const WHAT = ['朋友揪了新聚會、時間地點定了', '有人記了你的帳單、你要付多少', ...(WORLD_OPEN ? ['聊天室有新訊息，或有人戳你'] : []), ...(COUPLE_OPEN ? ['另一半記帳'] : [])];
 
 const GLYPHS = {
   share: <path d="M12 15V3.5M8 7l4-4 4 4M7.5 10.5H5V21h14V10.5h-2.5" />,
@@ -16,7 +17,7 @@ const GLYPHS = {
   dots: <path d="M12 5v.01M12 12v.01M12 19v.01" strokeWidth="3.5" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
 };
-const Glyph = ({ name }) => (name === 'app' ? <img src="/icon-192.png?v=2" alt="" width="44" height="44" /> : <svg viewBox="0 0 24 24" aria-hidden="true">{GLYPHS[name]}</svg>);
+const Glyph = ({ name }) => (name === 'app' ? <img src={file('icon-192.png?v=2')} alt="" width="44" height="44" /> : <svg viewBox="0 0 24 24" aria-hidden="true">{GLYPHS[name]}</svg>);
 
 const STEPS = {
   apple: [['share', '點「分享」', '在螢幕下方或網址列旁邊。沒看到的話，先點「⋯」。'], ['plus', '選「加入主畫面」', '往下滑就會看到。'], ['check', '點右上角「加入」', ''], ['app', '從主畫面打開開桌', '用你的帳號登入，就能開啟通知。']],
@@ -24,12 +25,12 @@ const STEPS = {
 };
 
 const HomePicture = () => (
-  <div className="home-picture" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => (i === 5 ? <span key={i}><img src="/icon-192.png?v=2" alt="" /><b>開桌</b></span> : <i key={i} />))}</div>
+  <div className="home-picture" aria-hidden="true">{Array.from({ length: 8 }, (_, i) => (i === 5 ? <span key={i}><img src={file('icon-192.png?v=2')} alt="" /><b>開桌</b></span> : <i key={i} />))}</div>
 );
 
 function ScanMe() {
   const [qr, setQr] = useState('');
-  useEffect(() => { QRCode.toDataURL(`${location.origin}/#/me/notify`, { margin: 1, width: 320, color: { dark: '#23263a', light: '#ffffff' } }).then(setQr); }, []);
+  useEffect(() => { QRCode.toDataURL(`${home()}#/me/notify`, { margin: 1, width: 320, color: { dark: '#23263a', light: '#ffffff' } }).then(setQr); }, []);
   return <div className="scan"><p>這一步在手機上做。用手機掃一下，就會打開這一頁。</p>{qr && <img src={qr} alt="用手機打開開桌的 QR Code" width="160" height="160" />}</div>;
 }
 
@@ -47,7 +48,7 @@ function AddToHome({ email }) {
       )}
       {kind === 'inside' && (insideApp() === 'LINE'
         ? <><p>你現在是從 LINE 裡面打開的，要先換到手機的瀏覽器。</p><a className="btn primary wide" href={outsideUrl()}>用瀏覽器打開</a></>
-        : <><p>你現在是從別的 App 裡面打開的。請複製網址，貼到 Safari 或 Chrome 打開。</p><button className="btn primary wide" onClick={() => run(() => copyText(`${location.origin}/#/me/notify`), '已複製網址')}>複製網址</button></>)}
+        : <><p>你現在是從別的 App 裡面打開的。請複製網址，貼到 Safari 或 Chrome 打開。</p><button className="btn primary wide" onClick={() => run(() => copyText(`${home()}#/me/notify`), '已複製網址')}>複製網址</button></>)}
       {ask && <button className="btn primary wide" disabled={run.busy} onClick={() => run.once(ask)}>加到主畫面</button>}
       {!ask && STEPS[kind] && <ol className="how-steps">{STEPS[kind].map(([icon, name, more]) => <li key={name}><span className="glyph" data-app={icon === 'app'}><Glyph name={icon} /></span><span><b>{name}</b>{more}</span></li>)}</ol>}
       {!ask && kind === 'computer' && <ScanMe />}
@@ -97,7 +98,7 @@ export function SetupHint({ uid }) {
   const skip = () => { const next = `${no} ${step}`; try { localStorage.setItem(NO, next); } catch { /* 無法儲存就算了 */ } setNo(next); };
   return (
     <section className="setup">
-      {step === 'home' ? <img src="/icon-192.png?v=2" alt="" width="52" height="52" /> : <Disc name="notify" />}
+      {step === 'home' ? <img src={file('icon-192.png?v=2')} alt="" width="52" height="52" /> : <Disc name="notify" />}
       <p><b>{step === 'home' ? '把開桌加到主畫面' : '開啟通知'}</b>{step === 'home' ? '像 App 一樣，點一下就打開。' : '朋友揪你、傳訊息才不會漏掉。'}</p>
       <div className="row"><a className="btn primary" href="#/me/notify">{step === 'home' ? '教我加' : '去開啟'}</a><button className="btn" onClick={skip}>先不要</button></div>
     </section>

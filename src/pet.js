@@ -1,5 +1,6 @@
 // 養角色的規則：能量從日常使用來，同一件事一天只能領一次。全部用台灣時間。
 // 資料放在自己的筆記裡：pet＝拿到的蛋、xp＝領過的能量、evo＝進化過、buddy＝現在養誰。
+import { meetTime } from './logic.js';
 import { dayNumber, taiwan } from './time.js';
 
 export const HATCH = 3; // 孵出來要的能量
@@ -56,15 +57,14 @@ export const claimId = (pool, day, task) => `xp-${pool}-${day}-${task}`;
 const sameDay = (ms, now) => dayNumber(ms) === dayNumber(now);
 
 /** 自己的每日能量。done＝今天做到了，taken＝已經領了。 */
-export function soloTasks({ uid, spends, notes, meets, now }) {
+export function soloTasks({ uid, spends, notes, meets, checked, now }) {
   const day = dayNumber(now);
   return tasks('solo', notes, day, [
     ['pat', '摸摸牠', 1, true, ''],
     ['feed', '餵牠吃東西', 1, false, ''],
-    ['spend', '記一筆帳', 2, spends.some((e) => sameDay(e.createdAt, now)), '#/me/spend'],
-    ['habit', '完成一個打卡', 2, notes.some((n) => n.kind === 'mark' && n.day === day), '#/me/habit'],
-    ['memo', '做完一件備忘', 2, notes.some((n) => n.kind === 'memo' && n.done && n.doneAt && sameDay(n.doneAt, now)), '#/me/memo'],
-    ['meet', '聚會按「我到了」', 5, meets.some((m) => m.arrivals[uid] && sameDay(m.arrivals[uid], now)), '#/me/mymeets'],
+    ['spend', '記一筆帳', 3, spends.some((e) => sameDay(e.createdAt, now)), '#/w/spend'],
+    ['check', '看一次資產總覽', 2, !!checked, '#/w/home'],
+    ['meet', '今天去了聚會', 5, meets.some((m) => m.slotId && !m.absent[uid] && meetTime(m) <= now && sameDay(meetTime(m), now)), '#/me/mymeets'],
   ]);
 }
 /** 情侶世界的每日能量，notes 是自己的筆記，shared 是兩個人共用的。 */
@@ -73,9 +73,9 @@ export function loveTasks({ uid, cid, spends, shared, notes, now }) {
   return tasks('love', notes, day, [
     ['pat', '摸摸牠', 1, true, ''],
     ['feed', '餵牠吃東西', 1, false, ''],
-    ['ask', '回答今天的問題', 3, shared.some((n) => n.id === `q-${day}-${uid}`), `#/c/${cid}/ask`],
-    ['ledger', '記一筆共同的帳', 2, spends.some((e) => e.by === uid && sameDay(e.createdAt, now)), `#/c/${cid}/ledger`],
-    ['letter', '留一張小紙條', 2, shared.some((n) => n.kind === 'letter' && n.by === uid && sameDay(n.createdAt, now)), `#/c/${cid}/note`],
+    ['ledger', '記一筆共同的帳', 3, spends.some((e) => e.by === uid && sameDay(e.createdAt, now)), `#/c/${cid}/ledger`],
+    ['memo', '完成共同清單的一件事', 2, shared.some((n) => n.kind === 'memo' && n.done && n.by === uid && n.doneAt && sameDay(n.doneAt, now)), `#/c/${cid}/memo`],
+    ['save', '一起存一筆錢', 2, shared.some((n) => n.kind === 'save' && n.by === uid && sameDay(n.createdAt, now)), `#/c/${cid}/goals`],
   ]);
 }
 const tasks = (pool, notes, day, list) => list.map(([id, name, amount, done, href]) => {

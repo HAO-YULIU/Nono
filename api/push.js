@@ -31,17 +31,15 @@ function composeChat({ doc, uid, table, now, couple }) {
   return others.map((m) => [m, { ...note, title: couple ? `${nameOf(uid)}傳了訊息給你` : `${nameOf(uid)}（${table.name}）`, body }]);
 }
 
-/** 情侶世界的通知。紙條和答案的內容不放進來，免得鎖定畫面被別人看到。 */
-async function composeCouple({ kind, id, uid, table, read, now }) {
+/** 情侶世界的通知。 */
+async function composeCouple({ kind, id, uid, table, read }) {
   const name = table.people[uid]?.name || '對方';
   const home = `/#/c/${table.id}`;
   const send = (note) => table.memberIds.filter((m) => m !== uid).map((p) => [p, { tag: `${kind}-${id}`, ...note }]);
   if (kind === 'joined') return id === uid ? send({ url: home, title: `${name}加入了`, body: '你們的情侶世界人到齊了。' }) : [];
-  const doc = ['spend', 'ask', 'note'].includes(kind) && await read(`${kind === 'spend' ? 'spends' : 'notes'}/${id}`);
-  if (!doc || doc.by !== uid || now - doc.createdAt > FRESH && kind !== 'spend') return [];
-  if (kind === 'spend') return send({ url: `${home}/ledger`, title: `${name}記了「${doc.name}」${money(doc.amount)} 元`, body: doc.owe > 0 ? `${doc.payer === uid ? '你要分擔' : `${name}要分擔`} ${money(doc.owe)} 元。` : '這筆不用分。' });
-  if (kind === 'ask') return doc.kind === 'answer' ? send({ url: `${home}/ask`, title: `${name}回答了今天的問題`, body: '你也回答，就能看到答案。' }) : [];
-  return doc.kind === 'letter' ? send({ url: `${home}/note`, title: `${name}留了一張紙條給你`, body: '打開看看寫了什麼。' }) : [];
+  const doc = kind === 'spend' && await read(`spends/${id}`);
+  if (!doc || doc.by !== uid) return [];
+  return send({ url: `${home}/ledger`, title: `${name}記了「${doc.name}」${money(doc.amount)} 元`, body: doc.owe > 0 ? `${doc.payer === uid ? '你要分擔' : `${name}要分擔`} ${money(doc.owe)} 元。` : '這筆不用分。' });
 }
 
 /** 回傳 [收件人, 通知] 的清單；資料對不上就是空的。 */
@@ -108,7 +106,16 @@ export async function deliver({ token, body, send, base = 'https://firestore.goo
   return { status: 200, sent: done.filter((d) => d.status === 'fulfilled').length };
 }
 
+// 放在 GitHub Pages 的網頁也用這支程式，只開放自己的網站
+const SITES = ['https://hao-yuliu.github.io', 'https://kaizhuo-tau.vercel.app'];
 export default async function handler(req, res) {
+  if (SITES.includes(req.headers.origin)) {
+    res.setHeader('access-control-allow-origin', req.headers.origin);
+    res.setHeader('access-control-allow-headers', 'authorization, content-type');
+    res.setHeader('access-control-allow-methods', 'GET, POST');
+  }
+  res.setHeader('vary', 'origin');
+  if (req.method === 'OPTIONS') return res.status(204).end();
   const { VAPID_PUBLIC_KEY: pub, VAPID_PRIVATE_KEY: secret } = process.env;
   const ready = pub && secret;
   res.setHeader('cache-control', 'no-store');

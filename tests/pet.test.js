@@ -65,15 +65,16 @@ test('每日能量：今天做的才算，領過就標記', () => {
   const done = (o) => soloTasks({ ...base, ...o }).filter((t) => t.done).map((t) => t.id);
   assert.deepEqual(done({}), ['pat']);
   assert.deepEqual(done({ spends: [{ createdAt: now - 86400000 }] }), ['pat']);
-  assert.deepEqual(done({ spends: [{ createdAt: now }], notes: [{ kind: 'mark', day }, { kind: 'memo', done: true, doneAt: now }], meets: [{ arrivals: { me: now } }] }), ['pat', 'spend', 'habit', 'memo', 'meet']);
-  assert.deepEqual(done({ notes: [{ kind: 'memo', done: true }], meets: [{ arrivals: { you: now } }] }), ['pat']);
+  const meet = (at, more) => ({ slotId: 's', slots: { s: at }, absent: {}, ...more });
+  assert.deepEqual(done({ spends: [{ createdAt: now }], checked: true, meets: [meet(now - 3600000)] }), ['pat', 'spend', 'check', 'meet']);
+  assert.deepEqual(done({ meets: [meet(now - 3600000, { absent: { me: true } }), meet(now + 3600000), meet(now - 86400000), { slotId: '', slots: {}, absent: {}, createdAt: now }] }), ['pat'], '沒去、還沒開始、昨天的、還沒定時間的都不算');
   assert.equal(soloTasks({ ...base, notes: [xp('cat', 1)] })[0].taken, true);
   assert.equal(soloTasks({ ...base, notes: [xp('cat', 1, day - 1)] })[0].taken, false);
 });
 
 test('情侶能量：對方做的不算我的', () => {
-  const t = loveTasks({ uid: 'me', cid: 'c', notes: [], now, spends: [{ by: 'you', createdAt: now }], shared: [{ id: `q-${day}-me` }, { kind: 'letter', by: 'you', createdAt: now }] });
-  assert.deepEqual(t.filter((x) => x.done).map((x) => x.id), ['pat', 'ask']);
+  const t = loveTasks({ uid: 'me', cid: 'c', notes: [], now, spends: [{ by: 'you', createdAt: now }], shared: [{ kind: 'memo', done: true, doneAt: now, by: 'me' }, { kind: 'save', by: 'you', createdAt: now }] });
+  assert.deepEqual(t.filter((x) => x.done).map((x) => x.id), ['pat', 'memo']);
 });
 
 test('舊月份合成一筆，前後結果一樣', () => {
