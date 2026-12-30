@@ -106,7 +106,7 @@ function Inside({ route, ...props }) {
   useEffect(() => { scrollTo(0, 0); }, []); // 角色表單很長，進門後要回到最上面
   if (route.page === 't' && route.tid) {
     return route.mid
-      ? <Meet key={route.mid} {...props} tid={route.tid} mid={route.mid} startTab={route.tab} spot={route.spot} />
+      ? <Meet key={`${route.mid}/${route.tab}/${route.spot}`} {...props} tid={route.tid} mid={route.mid} startTab={route.tab} spot={route.spot} />
       : <Table key={route.tid} {...props} tid={route.tid} view={route.view} />;
   }
   if (route.page === 'c' && COUPLE_OPEN) return <Couple key={route.tid} {...props} cid={route.tid || 'new'} part={route.view} />;

@@ -1,6 +1,6 @@
 // 股票、外幣、分期和資產總覽的計算，不碰資料庫，方便測試。
 import { dateInput, daysIn, isSpend } from './diary.js';
-import { digitsOf, fromMinor } from './rates.js';
+import { currencyName, digitsOf, fromMinor } from './rates.js';
 
 export const MARKETS = [['TW', '台股', 'TWD'], ['US', '美股', 'USD']];
 export const moneyOf = (market) => (market === 'US' ? 'USD' : 'TWD');
@@ -124,7 +124,7 @@ export function overview({ entries, assets, quotes, twd, now = Date.now() }) {
   return {
     opening, cash, stocks, foreign, loans, parts, total: assetsTotal, debt, net: assetsTotal - debt,
     gain: sum(priced, (h) => Math.round(h.gainTwd)), costPriced: sum(priced, (h) => Math.round(h.costTwd)),
-    missing: [...stocks.filter((h) => h.price === null).map((h) => `${h.name}的股價`), ...foreign.filter((f) => f.rate === null).map((f) => `${f.currency} 的匯率`), ...(stocks.some((h) => h.costTwd === null) ? ['美元的匯率'] : [])],
+    missing: [...new Set([...stocks.filter((h) => h.price === null).map((h) => `${h.symbol} 的股價`), ...foreign.filter((f) => f.rate === null).map((f) => `${currencyName(f.currency)}的匯率`), ...(stocks.some((h) => h.costTwd === null) ? ['美元的匯率'] : [])])],
   };
 }
 

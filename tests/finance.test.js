@@ -72,7 +72,7 @@ test('資產總覽：總資產減負債等於淨資產，各項相加等於總�
   const blind = overview({ entries: ledger, assets, quotes: {}, twd: null, now: noonOf('2026-12-30') });
   assert.equal(blind.parts[1].amount, 97000); // 查不到股價時先用成本
   assert.equal(blind.parts[2].amount, 0); // 查不到匯率就不亂猜
-  assert.ok(blind.missing.some((m) => m.includes('台積電')) && blind.missing.some((m) => m.includes('匯率')));
+  assert.ok(blind.missing.some((m) => m.includes('2330')) && blind.missing.some((m) => m.includes('匯率')));
 });
 
 test('分期：零利率除不盡的放第一期，加起來剛好', () => {

@@ -25,6 +25,13 @@ export function Asker() {
     open = (next) => { setQ((old) => { old?.resolve(false); return next; }); setValue(next.input ?? ''); setError(''); };
   }, []);
   useEffect(() => { if (q && !box.current.open) box.current.showModal(); }, [q]);
+  // 按上一頁換了畫面，問題就不用再問
+  useEffect(() => {
+    if (!q) return undefined;
+    const leave = () => { box.current.close(); q.resolve(false); setQ(null); };
+    addEventListener('hashchange', leave);
+    return () => removeEventListener('hashchange', leave);
+  }, [q]);
   const finish = (answer) => { box.current.close(); q?.resolve(answer); setQ(null); };
   const typed = q && (q.input !== undefined || q.must);
   const submit = (e) => {

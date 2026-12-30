@@ -17,8 +17,8 @@ export const auth = getAuth(app);
 export const db = getFirestore(app);
 auth.languageCode = 'zh-TW';
 
-// 本機測試用模擬器，不會碰到正式資料：npm run emulators，再 VITE_EMULATOR=1 npm run dev
-if (import.meta.env?.DEV && import.meta.env.VITE_EMULATOR) {
+// 測試用本機模擬器，不會碰到正式資料：npm run emulators，再 VITE_EMULATOR=1 npm run dev（打包時也要帶這個變數，不帶就是連正式站）
+if (import.meta.env?.VITE_EMULATOR) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   connectFirestoreEmulator(db, '127.0.0.1', 8080);
 }
