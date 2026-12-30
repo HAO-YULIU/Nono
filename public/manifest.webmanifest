@@ -1,7 +1,7 @@
 {
   "name": "開桌",
   "short_name": "開桌",
-  "description": "旅遊分帳、記帳、股票和外幣，還有朋友聚會。",
+  "description": "出國記帳、算誰付誰、刷卡回饋，還有跟朋友約聚會。",
   "lang": "zh-Hant-TW",
   "start_url": "./",
   "display": "standalone",

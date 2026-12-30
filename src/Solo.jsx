@@ -9,12 +9,13 @@ import { ThemePicker, useTheme } from './themes.jsx';
 import { pushRooms } from './push.js';
 import { MY_GROUPS, SETTINGS, isSetting } from './features.js';
 import { Menu } from './Menu.jsx';
-import { checkedToday } from './Wealth.jsx';
 import { PetRoom, Wear, allForms } from './Pet.jsx';
 import { follows, soloTasks } from './pet.js';
 import { MyMeets, MyMoney, TableFeed } from './Mine.jsx';
 import { meetTime, voteClosed, waitingFor } from './logic.js';
 import { saveProfile, saveTheme, soloBox, useCouple, useList, useMyTables } from './store.js';
+import { Disc } from './scenes.jsx';
+import { ASSETS } from './site.js';
 import { Slip, useAction, useNow } from './ui.jsx';
 
 const PARTS = MY_GROUPS.flatMap((g) => g.items.filter((f) => !f.to).map((f) => f.id));
@@ -23,7 +24,6 @@ export default function Solo({ user, uid, profile, part: asked }) {
   const part = PARTS.includes(asked) ? asked : ''; // 打錯網址就回選單，不要空白
   const run = useAction();
   const tables = useMyTables(uid);
-  const spends = useList(`users/${uid}/spends`) || [];
   const saved = useList(`users/${uid}/wishes`);
   const notes = saved || [];
   const couple = useCouple(uid);
@@ -50,6 +50,7 @@ export default function Solo({ user, uid, profile, part: asked }) {
             {!user.email && <a className="btn primary" href="#/me/account">申請帳號</a>}
           </header>
           <Menu groups={SETTINGS} link={(f) => `#/me/${f.id}`} />
+          <a className="slip sister" href={ASSETS} target="_blank" rel="noreferrer"><Disc name="assets" /><span className="grow"><b>個人資產</b><small>記帳、股票、外幣和分期搬到這個網站了，用同一個帳號登入，資料都在。</small></span></a>
         </>
       )}
       {part === 'theme' && <Slip id="theme" title="換風格"><ThemePicker value={profile.theme} onPick={(theme) => run(() => saveTheme(uid, theme), '風格換好了')} /></Slip>}
@@ -62,7 +63,7 @@ export default function Solo({ user, uid, profile, part: asked }) {
         </Slip>
       )}
       {part === 'pet' && saved && tables && couple !== undefined && <PetRoom uid={uid} notes={notes} pool="solo" now={now} profile={profile} tables={tables} couple={couple}
-        tasks={soloTasks({ uid, spends, notes, meets: meets.map((x) => x.meet), checked: checkedToday(now), now })} />}
+        tasks={soloTasks({ uid, notes, meets: meets.map((x) => x.meet), now })} />}
       {part === 'wear' && saved && tables && couple !== undefined && <Wear uid={uid} profile={profile} notes={notes} tables={tables} couple={couple} />}
       {part === 'pay' && tables && <PayoutEditor uid={uid} tableIds={tables.map((t) => t.id)} />}
       {part === 'notify' && tables && couple !== undefined && <NotifySettings uid={uid} email={user.email} tables={pushRooms(tables, couple)} />}
@@ -71,7 +72,7 @@ export default function Solo({ user, uid, profile, part: asked }) {
   );
 }
 
-/** 帳號：用 Google 或 Email。別人用 Gmail 把你加進旅程或共用名單時，要用 Google 登入才看得到。 */
+/** 帳號：用 Google 或 Email。別人用 Gmail 把你加進旅程時，要用 Google 登入才看得到。 */
 function Account({ user }) {
   const out = async () => { if (await ask({ title: '要登出嗎？', text: `之後用 ${user.email} 登入，資料都還在。`, yes: '登出' })) { location.hash = '#/'; logout(); } };
   return (
@@ -80,7 +81,7 @@ function Account({ user }) {
         : <p>現在的資料只存在這台裝置。綁定帳號後，換手機登入就找得回來。</p>}
       {!user.google && <>
         <GoogleButton label={user.email ? '綁定 Google 帳號' : '用 Google 登入'} />
-        <p className="muted">朋友用你的 Gmail 分享旅程或資產給你時，用 Google 登入才看得到。</p>
+        <p className="muted">朋友用你的 Gmail 分享旅程給你時，用 Google 登入才看得到。</p>
       </>}
       {!user.email && <details className="fold"><summary>不用 Google，改用 Email 和密碼</summary><BindEmail /></details>}
       {user.email && <button className="btn" onClick={out}>登出</button>}

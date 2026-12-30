@@ -61,10 +61,10 @@ test('每個功能都有說明，編號不重複', () => {
   for (const groups of [MY_GROUPS, LOVE_GROUPS]) {
     const ids = groups.flatMap((g) => g.items.map((f) => f.id));
     assert.equal(new Set(ids).size, ids.length);
-    for (const id of ids.filter((x) => !['look', 'pay', 'notify', 'account', 'set', 'assets'].includes(x))) assert.ok(HOW[id], id);
+    for (const id of ids.filter((x) => !['look', 'pay', 'notify', 'account', 'set'].includes(x))) assert.ok(HOW[id], id);
   }
   assert.deepEqual(FEATURES.map((f) => f.id), ['time', 'place', 'wheel', 'bills', 'settle', 'pool', 'review']);
-  assert.equal(myLink(MY_GROUPS[0].items[0]), '#/w/home');
+  assert.equal(myLink(MY_GROUPS[0].items[0]), '#/trips');
 });
 
 test('你選的 20 個功能都拿掉了', () => {

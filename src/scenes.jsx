@@ -112,6 +112,16 @@ ICONS.wear = ICONS.smile;
 ICONS.more = <path d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth="3.6" />;
 ICONS.game = ICONS.dice;
 ICONS.plan = ICONS.meets;
+// 旅程支出的分類
+ICONS['trip-move'] = <><rect x="5" y="3" width="14" height="14" rx="3" /><path d="M5 11h14M9 17l-2 4M15 17l2 4M9 14h.01M15 14h.01" /></>;
+ICONS['trip-eat'] = <path d="M3.500 11h17a8.500 8.500 0 0 1-17 0zM8 21h8M12 7.500l7-5M9 7.500l6-6" />;
+ICONS['trip-stay'] = <path d="M3 19V6M3 15h18v4M21 15v-2q0-3-3-3h-8v5M6.500 12.500h.01" />;
+ICONS['trip-ticket'] = <><path d="M3 7h18v3.500a1.500 1.500 0 0 0 0 3V17H3v-3.500a1.500 1.500 0 0 0 0-3z" /><path d="M14 7v2M14 11v2M14 15v2" /></>;
+ICONS['trip-buy'] = <><path d="M5 8h14l1 13H4z" /><path d="M9 11V6.500a3 3 0 0 1 6 0V11" /></>;
+ICONS['trip-etc'] = ICONS.more;
+ICONS.edit = <path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500" />;
+ICONS.trash = <path d="M5 7h14M10 7V4h4v3M7 7l1 13.500h8L17 7" />;
+ICONS.next = <path d="M9.500 5.500L16 12l-6.500 6.500" />;
 export const Icon = ({ name }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{ICONS[name]}</svg>;
 
 /** 沒有資料時，由角色說明下一步 */
@@ -121,8 +131,8 @@ export const Say = ({ look, children }) => (
 
 // 用顏色分類：紅＝錢，藍＝時間和待辦，綠＝資產和聊天，橘＝旅遊和提醒，紫＝玩樂，粉＝兩個人和回憶，灰＝設定。
 const TONES = {
-  red: 'bills settle money spend ledger pool trip-settle report', blue: 'look time mymeets memo fixed meets trip-people',
-  green: 'chat account goals pay assets stock fx loan share trip-cards', orange: 'notify place trips',
+  red: 'bills settle money spend ledger pool trip-settle', blue: 'look time mymeets memo fixed meets trip-people',
+  green: 'chat account goals pay assets trip-cards', orange: 'notify place trips',
   purple: 'wheel theme pet wear', pink: 'review love', gray: 'set more help',
 };
 const toneOf = (id) => Object.keys(TONES).find((tone) => TONES[tone].split(' ').includes(id)) || 'gray';

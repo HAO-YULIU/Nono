@@ -163,12 +163,13 @@ export const BindEmail = () => {
 export function Entrance({ invited, user, onEntering }) {
   const uid = user?.uid;
   const run = useAction();
-  const [mode, setMode] = useState('new');
+  const [asked, setMode] = useState('new');
   const [look] = useState(() => ({
     look: LOOKS[Math.floor(Math.random() * LOOKS.length)][0], color: COLORS[Math.floor(Math.random() * 5)][0],
   }));
   const [draft, setDraft] = useState({ name: '', photo: '', diet: '', ...look });
   const known = !!user?.email; // 已經用 Google 或 Email 登入，只差取名字
+  const mode = known ? 'new' : asked; // 例如在「個人資產」申請過帳號，第一次來開桌：登入後直接取名字
   const hint = (user?.name || '').slice(0, 20);
   const create = async (profile, account) => {
     const id = uid || await startAnonymous();

@@ -4,14 +4,14 @@ import { RowUnread } from './Chat.jsx';
 import { WorldPic } from './World.jsx';
 import { LoveCard } from './Couple.jsx';
 import { COUPLE_OPEN } from './features.js';
-import { dateInput, fixedState, monthKey, monthReport } from './diary.js';
+import { dateInput } from './diary.js';
 import { Room } from './Room.jsx';
 import { soloTasks } from './pet.js';
 import { SetupHint } from './Notify.jsx';
 import { Disc } from './scenes.jsx';
 import { themeOf, useTheme } from './themes.jsx';
 import { clockText } from './time.js';
-import { SharedWithMe, checkedToday } from './Wealth.jsx';
+import { BlankPass, NextTrip } from './Pass.jsx';
 import { PLAN_KEEP, countdown, meetTime, voteClosed, waitingFor } from './logic.js';
 import { MAX_TABLES, createTable, peopleOf, setFreeUntil, useCouple, useList, useMyTables, useTrips } from './store.js';
 import { AddLine, dateText, money, useAction, useNow } from './ui.jsx';
@@ -56,38 +56,15 @@ function Next({ next, tables, now }) {
   );
 }
 
-/** 兩個主要功能：旅遊分帳和個人資產。 */
-function Doors({ trips, spends, now }) {
-  const r = monthReport(spends, monthKey(now), now);
-  const day = dateInput(now);
-  const trip = trips?.find((t) => t.start <= day && day <= t.end) || trips?.filter((t) => t.start > day).at(-1) || trips?.[0];
-  return (
-    <nav className="doors" aria-label="主要功能">
-      <a data-theme="beach" href={trip ? `#/trip/${trip.id}` : '#/trips'}><Disc name="trips" /><b>旅遊分帳</b><small>{trip ? trip.name : '出國花費、結算、刷卡回饋'}</small></a>
-      <a data-theme="camp" href="#/w"><Disc name="assets" /><b>個人資產</b><small>{r.spent || r.earned ? `這個月花了 ${money(r.spent)} 元` : '記帳、股票、外幣、分期'}</small></a>
-    </nav>
-  );
-}
+/** 現在或接下來的那一趟；都結束了就放最近的一趟。 */
+const tripNow = (trips, now) => { const day = dateInput(now); return trips?.find((t) => t.start <= day && day <= t.end) || trips?.filter((t) => t.start > day).at(-1) || trips?.[0]; };
 
-/** 今天的重點：花了多少、要付可收，和該付的固定支出。 */
-function Today({ spends, notes, owe, due, now }) {
-  const limit = notes.filter((n) => n.kind === 'limit').at(-1)?.amount || 0;
-  const r = monthReport(spends, monthKey(now), now, limit);
-  const fixed = notes.filter((n) => n.kind === 'fixed').map((n) => ({ n, s: fixedState(n, spends, now) })).filter(({ s }) => !s.paid && s.left <= 0);
-  return (
-    <section className="slip today">
-      <header><h2>今天</h2><a className="btn primary small" href="#/w/spend">記一筆</a></header>
-      <a className="figures" href="#/w/spend"><span><small>今天花了</small><b className="num yuan">{money(r.today)}</b></span>
-        <span><small>{limit ? (r.left < 0 ? '這個月超過' : '這個月還能花') : '這個月花了'}</small><b className={`num yuan ${r.left < 0 && limit ? 'late' : ''}`}>{money(limit ? Math.abs(r.left) : r.spent)}</b></span></a>
-      {(owe > 0 || due > 0) && <a className="figures totals" href="#/me/money"><span data-owe={owe > 0}><small>要付</small><b className="num yuan">{money(owe)}</b></span><span><small>可收</small><b className="num yuan">{money(due)}</b></span></a>}
-      {fixed.length > 0 && <ul className="lines">
-        {fixed.map(({ n, s }) => <li key={n.id}><span className="grow">{n.name} {money(n.amount)} 元<small>{s.left ? `過了 ${-s.left} 天還沒付` : '今天要付'}</small></span><a className="link" href="#/w/fixed">去付</a></li>)}
-      </ul>}
-    </section>
-  );
-}
+/** 跟朋友之間還沒算清的錢。 */
+const Owed = ({ owe, due }) => (
+  <a className="slip figures totals owed" href="#/me/money"><span data-owe={owe > 0}><small>要付</small><b className="num yuan">{money(owe)}</b></span><span><small>可收</small><b className="num yuan">{money(due)}</b></span></a>
+);
 
-const TOOLS = [['spend', '記帳', '#/w/spend'], ['report', '報表', '#/w/report'], ['stock', '股票', '#/w/stock'], ['fx', '外幣', '#/w/fx'], ['loan', '分期', '#/w/loan'], ['mymeets', '行程', '#/me/mymeets'], ['money', '帳款', '#/me/money'], ['help', '全部功能', '#/help']];
+const TOOLS = [['trips', '旅程', '#/trips'], ['mymeets', '行程', '#/me/mymeets'], ['money', '帳款', '#/me/money'], ['help', '全部功能', '#/help']];
 /** 功能格子：點一下就能用。 */
 const Tools = ({ badge }) => <nav className="quick" aria-label="功能">{TOOLS.map(([id, name, to]) => <a key={id} href={to}><Disc name={id} />{name}{badge[id] > 0 && <em>{badge[id]}</em>}</a>)}</nav>;
 
@@ -100,6 +77,7 @@ export default function Lobby({ user, uid, profile }) {
   const now = useNow();
   const couple = useCouple(uid);
   const trips = useTrips(user);
+  const trip = tripNow(trips, now);
   const mine = tables || [];
   const report = (id, value) => setFeeds((old) => ({ ...old, [id]: value }));
   const debts = mine.flatMap((t) => (feeds[t.id]?.transfers || []).filter((x) => !x.paid));
@@ -109,7 +87,6 @@ export default function Lobby({ user, uid, profile }) {
   const ious = (dir) => notes.filter((n) => n.kind === 'iou' && !n.done && n.dir === dir).reduce((sum, n) => sum + n.amount, 0);
   const owe = total('from') + ious('out');
   const due = total('to') + ious('in');
-  const spends = useList(`users/${uid}/spends`) || [];
   const plan = notes.filter((n) => n.kind === 'plan' && n.at >= now - PLAN_KEEP && n.at < now + 7 * 86400000).sort((a, b) => a.at - b.at)[0];
   const all = mine.flatMap((table) => (feeds[table.id]?.meets || []).filter((m) => !m.absent[uid]).map((meet) => ({ meet, table })));
   const next = all.filter(({ meet }) => meet.slotId && meetTime(meet) > now - 3 * 3600000).sort((a, b) => meetTime(a.meet) - meetTime(b.meet))[0];
@@ -126,16 +103,15 @@ export default function Lobby({ user, uid, profile }) {
 
   return (
     <main className="page home">
-      <Room uid={uid} profile={profile} notes={saved} now={now} next={next} spends={spends} tasks={soloTasks({ uid, spends, notes, meets: all.map((x) => x.meet), checked: checkedToday(now), now })} />
-      <Doors trips={trips} spends={spends} now={now} />
+      <Room uid={uid} profile={profile} notes={saved} now={now} next={next} tasks={soloTasks({ uid, notes, meets: all.map((x) => x.meet), now })} />
+      {trip ? <NextTrip key={trip.id} trip={trip} user={user} now={now} /> : trips && <BlankPass />}
       <Tools badge={badge} />
-      <SharedWithMe user={user} />
       {tables === null && <p className="slip error">讀不到你的桌子，請重新整理再試。</p>}
       {tables && <Next next={next} tables={mine} now={now} />}
       {plan && <a className="reply mine-plan" href="#/me/mymeets"><span className="grow"><b>{plan.name}</b><small>{dateText(plan.at)}</small></span>{countdown(plan.at, now) || '現在'}</a>}
       {waiting.map(({ meet, table }) => <a key={meet.id} className="reply" href={`#/t/${table.id}/m/${meet.id}`}><span className="grow"><b>「{meet.name}」等你回覆</b><small>{table.name}</small></span>去回覆</a>)}
       <SetupHint uid={uid} />
-      <Today spends={spends} notes={notes} owe={owe} due={due} now={now} />
+      {(owe > 0 || due > 0) && <Owed owe={owe} due={due} />}
       <section className="mine">
         <header><h2>我的桌子</h2>
           {tables && canOpen && <button className="btn primary small" aria-expanded={opening} onClick={() => (opening ? setOpening(false) : open())}>{opening ? '收起' : <><span aria-hidden="true">＋ </span>開新桌</>}</button>}</header>

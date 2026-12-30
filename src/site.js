@@ -5,3 +5,5 @@ export const file = (name) => BASE + name;
 export const home = () => location.origin + BASE;
 /** 查股價和手機通知的小程式在 Vercel；GitHub Pages 只能放網頁，所以要連過去。 */
 export const API = import.meta.env?.VITE_API || '';
+/** 個人資產（記帳、股票、外幣、分期）是另一個網站，用同一個帳號登入。 */
+export const ASSETS = 'https://hao-yuliu.github.io/Dedede/';

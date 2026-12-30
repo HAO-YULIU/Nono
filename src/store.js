@@ -94,13 +94,13 @@ export const peopleOf = (table) => Object.entries(table.people)
   .map(([id, person]) => ({ id, ...person, gone: !person.guest && !table.memberIds.includes(id) }))
   .sort((a, b) => a.joinedAt - b.joinedAt || (a.id < b.id ? -1 : 1));
 
-/* ---------- 記帳本：個人和情侶世界共用 ---------- */
+/* ---------- 記帳本：個人筆記和情侶世界共用 ---------- */
 // 每一筆只有新增和刪除，修改就是「刪舊的、加新的」一次送出，所以兩個人同時改也不會互相蓋掉。
 
-export const soloBox = (uid) => ({ spends: `users/${uid}/spends`, notes: `users/${uid}/wishes`, assets: `users/${uid}/assets`, extra: {} });
+export const soloBox = (uid) => ({ spends: `users/${uid}/spends`, notes: `users/${uid}/wishes`, extra: {} });
 export const coupleBox = (cid, uid) => ({ spends: `couples/${cid}/spends`, notes: `couples/${cid}/notes`, extra: { by: uid } });
 const fresh = (box, data) => ({ createdAt: Date.now(), ...data, ...box.extra });
-/** kind 是 spends、notes 或 assets。給固定的 id 時，同一件事不會存兩次。 */
+/** kind 是 spends 或 notes。給固定的 id 時，同一件事不會存兩次。 */
 export async function put(box, kind, data, id = newId()) {
   await setDoc(at(box[kind], id), fresh(box, data));
   return id;
@@ -173,7 +173,7 @@ async function erase(refs) {
   }
 }
 
-/* ---------- 理財共用名單 ---------- */
+/* ---------- 旅程 ---------- */
 
 /** 幾個查詢合成一份清單；undefined 載入中，null 讀不到。 */
 function useQueries(key, make) {
@@ -192,15 +192,6 @@ function useQueries(key, make) {
   return [...new Map(parts.flatMap((p) => p || []).map((d) => [d.id, d])).values()];
 }
 const mailOf = (user) => (user.verified && user.email ? user.email.toLowerCase() : '');
-/** 別人分享給我看的理財資料。只有驗證過的 Email（例如 Google 登入）才查得到。 */
-export function useSharedBooks(user) {
-  const mail = mailOf(user);
-  const books = useQueries(`books ${user.uid} ${mail}`, () => (mail ? [query(collection(db, 'books'), where('emails', 'array-contains', mail))] : []));
-  return mail ? books?.filter((b) => b.id !== user.uid) : [];
-}
-export const saveBook = (uid, { name, emails, writers }) => setDoc(at('books', uid), { name, emails, writers, updatedAt: Date.now() });
-
-/* ---------- 旅程 ---------- */
 
 /** 我建立的，加上把我的 Gmail 綁成成員的。 */
 export function useTrips(user) {

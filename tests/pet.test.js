@@ -61,12 +61,12 @@ test('解鎖的樣子包含前面幾段', () => {
 });
 
 test('每日能量：今天做的才算，領過就標記', () => {
-  const base = { uid: 'me', spends: [], notes: [], meets: [], now };
+  const base = { uid: 'me', notes: [], meets: [], now };
   const done = (o) => soloTasks({ ...base, ...o }).filter((t) => t.done).map((t) => t.id);
   assert.deepEqual(done({}), ['pat']);
-  assert.deepEqual(done({ spends: [{ createdAt: now - 86400000 }] }), ['pat']);
+  assert.deepEqual(done({ notes: [{ kind: 'iou', createdAt: now - 86400000 }, { kind: 'memo', createdAt: now }] }), ['pat']);
   const meet = (at, more) => ({ slotId: 's', slots: { s: at }, absent: {}, ...more });
-  assert.deepEqual(done({ spends: [{ createdAt: now }], checked: true, meets: [meet(now - 3600000)] }), ['pat', 'spend', 'check', 'meet']);
+  assert.deepEqual(done({ notes: [{ kind: 'iou', createdAt: now }, { kind: 'plan', createdAt: now }], meets: [meet(now - 3600000)] }), ['pat', 'iou', 'plan', 'meet']);
   assert.deepEqual(done({ meets: [meet(now - 3600000, { absent: { me: true } }), meet(now + 3600000), meet(now - 86400000), { slotId: '', slots: {}, absent: {}, createdAt: now }] }), ['pat'], '沒去、還沒開始、昨天的、還沒定時間的都不算');
   assert.equal(soloTasks({ ...base, notes: [xp('cat', 1)] })[0].taken, true);
   assert.equal(soloTasks({ ...base, notes: [xp('cat', 1, day - 1)] })[0].taken, false);

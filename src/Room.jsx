@@ -43,7 +43,7 @@ function Scene({ phase, have }) {
 }
 
 /** 牠現在想說的話：看得出牠有在注意你今天的事。 */
-function wordFor({ p, ready, next, now, spends }) {
+function wordFor({ p, ready, next, now }) {
   const { hour } = taiwan(now);
   if (!p) return '裡面有誰？選一顆來養';
   if (!p.stage) return p.ready ? '（蛋晃得好厲害！）' : '（咚咚）';
@@ -51,11 +51,10 @@ function wordFor({ p, ready, next, now, spends }) {
   if (ready > 0) return '你剛剛做的事，我都看到了';
   if (next && meetTime(next.meet) - now < 86400000) return `「${next.meet.name}」${countdown(meetTime(next.meet), now) || '開始了'}！`;
   if (hour >= 23 || hour < 5) return '很晚了，我先睡，你也早點睡';
-  if (hour >= 12 && !spends.some((x) => dayNumber(x.createdAt) === dayNumber(now))) return '今天花了什麼？跟我說';
   return linesOf(p.hero)[dayNumber(now) % 3];
 }
 
-export function Room({ uid, profile, notes, tasks, now, next, spends }) {
+export function Room({ uid, profile, notes, tasks, now, next }) {
   const run = useAction();
   const phase = phaseOf(now);
   const [react, setReact] = useState(null);
@@ -83,7 +82,7 @@ export function Room({ uid, profile, notes, tasks, now, next, spends }) {
     const pat = mine.find((t) => t.id === 'pat');
     if (pat) take([pat]); else burst(pet.current, 5);
   };
-  const say = react?.say || wordFor({ p, ready, next, now, spends });
+  const say = react?.say || wordFor({ p, ready, next, now });
   const body = p && (p.stage ? <Hero id={p.hero} stage={p.stage} mood={react ? 'ha' : asleep ? 'sleep' : undefined} /> : <Egg id={p.hero} cracks={cracksOf(p)} />);
   const fed = st ? st.days % EGG_DAYS : 0;
 

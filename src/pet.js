@@ -57,13 +57,14 @@ export const claimId = (pool, day, task) => `xp-${pool}-${day}-${task}`;
 const sameDay = (ms, now) => dayNumber(ms) === dayNumber(now);
 
 /** 自己的每日能量。done＝今天做到了，taken＝已經領了。 */
-export function soloTasks({ uid, spends, notes, meets, checked, now }) {
+export function soloTasks({ uid, notes, meets, now }) {
   const day = dayNumber(now);
+  const added = (kind) => notes.some((n) => n.kind === kind && sameDay(n.createdAt, now));
   return tasks('solo', notes, day, [
     ['pat', '摸摸牠', 1, true, ''],
     ['feed', '餵牠吃東西', 1, false, ''],
-    ['spend', '記一筆帳', 3, spends.some((e) => sameDay(e.createdAt, now)), '#/w/spend'],
-    ['check', '看一次資產總覽', 2, !!checked, '#/w/home'],
+    ['iou', '記一筆要付或可收的錢', 3, added('iou'), '#/me/money'],
+    ['plan', '加一個行程', 2, added('plan'), '#/me/mymeets'],
     ['meet', '今天去了聚會', 5, meets.some((m) => m.slotId && !m.absent[uid] && meetTime(m) <= now && sameDay(meetTime(m), now)), '#/me/mymeets'],
   ]);
 }

@@ -6,13 +6,14 @@ import { Bars } from './Chart.jsx';
 import { dateInput, noonOf } from './diary.js';
 import { Choice } from './Ledger.jsx';
 import { billShares, billTotal, sameName } from './logic.js';
-import { useRates } from './quotes.js';
+import { useRates } from './useRates.js';
+import { Pass, tripState } from './Pass.jsx';
 import { CURRENCIES, currencyName, digitsOf, fromMinor, rateOn, rateText, readMoney, showMoney, toTwd } from './rates.js';
-import { Say } from './scenes.jsx';
+import { Icon, Say } from './scenes.jsx';
 import { changeTrip, createTrip, deleteTrip, newId, payTrip, removeCard, removeTripBill, saveCard, saveTripBill, unpayTrip, useDocument, useList, useTrips } from './store.js';
 import { useTheme } from './themes.jsx';
 import { TRIP_CATS, bestCard, cardReport, checkTrip, cleanEmail, eatersOf, goodEmail, guessTripCat, memberTotals, settleTrip, splitItems, tripCat, tripCsv, tripDays, tripPeople, tripStats, whoAmI } from './trip.js';
-import { Check, Loading, RateSource, Slip, dayText, money, saveCsv, tidy, useAction } from './ui.jsx';
+import { Check, Loading, RateSource, Slip, dayText, money, saveCsv, tidy, useAction, useNow } from './ui.jsx';
 
 const TABS = [['bills', '支出'], ['settle', '結算'], ['cards', '信用卡'], ['stats', '統計'], ['people', '成員']];
 const dayOf = (day) => dayText(noonOf(day));
@@ -62,6 +63,7 @@ function TripFields({ f, set }) {
 export function Trips({ user, uid, profile }) {
   useTheme('beach');
   const run = useAction();
+  const now = useNow();
   const trips = useTrips(user);
   const [open, setOpen] = useState(null);
   const [f, setF] = useState({ name: '', start: '', end: '', currency: 'JPY' });
@@ -84,7 +86,7 @@ export function Trips({ user, uid, profile }) {
         {trips === null && <p className="error">讀不到旅程，請重新整理再試。</p>}
         {trips?.map((t) => (
           <a key={t.id} className="ticket trip-ticket" href={`#/trip/${t.id}`}>
-            <span className="grow"><strong>{t.name}</strong><small>{spanText(t)}</small><small>{Object.keys(t.people).length} 人，{currencyName(t.currency)}{t.owner !== uid && '，別人分享給你的'}</small></span><i aria-hidden="true">›</i>
+            <span className="grow"><strong>{t.name}</strong><small>{spanText(t)}</small><small>{tripState(t, now)}，{Object.keys(t.people).length} 人{t.owner !== uid && '，別人分享給你的'}</small></span><b className="code">{t.currency}</b>
           </a>
         ))}
         {!show && <button className="btn primary wide" onClick={() => setOpen(true)}><span aria-hidden="true">＋ </span>建立新旅程</button>}
@@ -125,6 +127,7 @@ export default function Trip({ user, uid, tid, view }) {
 
 function Aboard({ trip, user, uid, view }) {
   const run = useAction();
+  const now = useNow();
   const path = `trips/${trip.id}`;
   const bills = useList(`${path}/bills`);
   const paid = useList(`${path}/paid`);
@@ -143,13 +146,8 @@ function Aboard({ trip, user, uid, view }) {
   return (
     <main className="page">
       <nav className="back"><a href="#/trips">回旅遊分帳</a></nav>
-      <header className="trip-head">
-        <h1>{trip.name}</h1>
-        <p>{spanText(trip)}，{tripDays(trip)} 天</p>
-        <p>{people.length} 人，幣別{currencyName(trip.currency)}</p>
-        <dl><div><dt>總花費</dt><dd className="num">{showMoney(total, trip.currency)}</dd></div>{trip.currency !== 'TWD' && totalTwd > 0 && <div><dt>約合台幣</dt><dd className="num">{money(totalTwd)}</dd></div>}</dl>
-        {trip.currency !== 'TWD' && <small>{rates === undefined ? '正在查匯率…' : latest ? <>1 {currencyName(trip.currency)} ≈ {rateText(latest)} 台幣，{rates.date} 的匯率（<RateSource rates={rates} />）{rates.stale && '，現在連不上，先用上次的'}</> : <>現在查不到匯率，台幣金額先不顯示。<button className="link" onClick={retry}>再試一次</button></>}</small>}
-      </header>
+      <header className="pass"><Pass as="h1" trip={trip} now={now}><small>總花費</small><b className="num" data-testid="total">{showMoney(total, trip.currency)}</b>{trip.currency !== 'TWD' && totalTwd > 0 && <small>約合台幣 {money(totalTwd)} 元</small>}</Pass></header>
+      {trip.currency !== 'TWD' && <p className="pass-rate"><small>{rates === undefined ? '正在查匯率…' : latest ? <>1 {currencyName(trip.currency)} ≈ {rateText(latest)} 台幣，{rates.date} 的匯率（<RateSource rates={rates} />）{rates.stale && '，現在連不上，先用上次的'}</> : <>現在查不到匯率，台幣金額先不顯示。<button className="link" onClick={retry}>再試一次</button></>}</small></p>}
       <div className="tabs" role="tablist">{TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => { location.hash = `#/trip/${trip.id}/${id}`; }}>{name}</button>)}</div>
       {tab === 'bills' && <Bills {...props} />}
       {tab === 'settle' && <Settle {...props} />}
@@ -182,11 +180,11 @@ function Bills(props) {
               const each = [...new Set(eaters.map((id) => shares[id]))];
               return (
                 <article key={b.id} className="trip-bill">
-                  <header><h3>{b.name}<small>{tripCat(b.cat)}，{nameOf(b.payerId)}先付{b.cardId && cards.some((c) => c.id === b.cardId) && `，刷${cards.find((c) => c.id === b.cardId).name}`}</small></h3>
+                  <header><span className="cat"><Icon name={`trip-${tripCat(b.cat) === '其他' ? 'etc' : b.cat}`} /></span><h3>{b.name}<small>{tripCat(b.cat)}，{nameOf(b.payerId)}先付{b.cardId && cards.some((c) => c.id === b.cardId) && `，刷${cards.find((c) => c.id === b.cardId).name}`}</small></h3>
                     <b className="num">{showMoney(billTotal(b), code)}{code !== 'TWD' && rateOf(b) > 0 && <small>約 {money(toTwd(billTotal(b), code, rateOf(b)))} 元</small>}</b></header>
                   <p>{eaters.length === people.length ? `全部 ${people.length} 人` : eaters.map(nameOf).join('、')}{each.length === 1 ? `，每人 ${showMoney(each[0], code)}` : <small>{eaters.map((id) => `${nameOf(id)} ${showMoney(shares[id], code)}`).join('、')}</small>}</p>
-                  <div className="row links"><button className="link" aria-label={`修改 ${b.name}`} onClick={() => setEditing(b.id)}>修改</button>
-                    <button className="link" aria-label={`刪除 ${b.name}`} onClick={async () => { if (await askDelete(b.name, '大家要付的錢會重新計算。')) run(() => removeTripBill(trip.id, b.id), '已刪除'); }}>刪除</button></div>
+                  <div className="tools"><button className="tool" aria-label={`修改 ${b.name}`} onClick={() => setEditing(b.id)}><Icon name="edit" /></button>
+                    <button className="tool" aria-label={`刪除 ${b.name}`} onClick={async () => { if (await askDelete(b.name, '大家要付的錢會重新計算。')) run(() => removeTripBill(trip.id, b.id), '已刪除'); }}><Icon name="trash" /></button></div>
                 </article>
               );
             })}
@@ -255,7 +253,7 @@ function BillForm({ trip, me, people, bills, cards, code, latest, rateOf, run, b
         <label>日期<input type="date" value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
         <label>付款人<select value={f.payerId} onChange={(e) => set({ payerId: e.target.value, cardId: '' })}>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       </div>
-      <div className="chips cats" role="group" aria-label="分類">{TRIP_CATS.map(([c, name]) => <button key={c} type="button" aria-pressed={!!(f.cat || f.name.trim()) && cat === c} onClick={() => set({ cat: c })}>{name}</button>)}</div>
+      <div className="chips cats" role="group" aria-label="分類">{TRIP_CATS.map(([c, name]) => <button key={c} type="button" aria-pressed={!!(f.cat || f.name.trim()) && cat === c} onClick={() => set({ cat: c })}><Icon name={`trip-${c}`} />{name}</button>)}</div>
       <Choice label="怎麼分" options={[[false, '平均分'], [true, '每個人不一樣']]} value={f.custom} onPick={(custom) => set({ custom })} />
       <fieldset><legend>分攤對象<button type="button" className="link" onClick={() => set({ eaters: f.eaters.length === people.length ? [] : everyone })}>{f.eaters.length === people.length ? '全部取消' : '全部選取'}</button></legend>
         <div className={f.custom ? 'own-amounts' : 'eaters'}>{people.map((p) => (
