@@ -78,7 +78,7 @@ input:not([type=radio], [type=checkbox]), select, textarea { width: 100%; min-wi
 .colors { display: flex; flex-wrap: wrap; gap: 10px; } .color { position: relative; cursor: pointer; } .color span { width: 44px; height: 44px; border-radius: 50%; } .color :checked + span { box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--accent); }
 .birthday { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .who { display: flex; align-items: center; gap: 14px; padding: 4px 2px; } .who p { color: var(--soft); font-size: 15px; } .who div { min-width: 0; }
-.hero { display: grid; justify-items: center; gap: 4px; padding: 16px 0 8px; text-align: center; } .hero h1 { margin-top: 14px; } .hero p { color: var(--soft); }
+.hero { display: grid; justify-items: center; gap: 4px; padding: 16px 0 8px; text-align: center; } .hero h1 { margin-top: 14px; } .hero p { color: var(--soft); text-wrap: balance; }
 .say { display: flex; align-items: center; gap: 14px; padding: 4px 0; color: var(--soft); } .say svg { flex: none; width: 60px; padding: 8px; background: var(--tint); border-radius: 50%; } .page > .say { padding: 8px 4px; }
 
 /* 首頁 */
@@ -325,7 +325,7 @@ label.inline { display: flex; align-items: center; gap: 14px; } label.inline inp
 .love-top { position: relative; overflow: hidden; background: linear-gradient(#a02a62, #c43a66); } .love-top[data-phase=night] { background: linear-gradient(#3b2360, #a02c62); } .love-top[data-phase=dusk] { background: linear-gradient(#6a2a70, #c0405f); } .love-top > :not(.love-sky) { position: relative; } .love-sky { position: absolute; inset: 0; width: 100%; height: 100%; } .love-top .lovers .avatar { box-shadow: 0 0 0 4px rgb(255 255 255 / .9); border-radius: 50%; } .float { animation: floaty 3.6s ease-in-out infinite alternate; animation-delay: calc(var(--i) * .7s); } @keyframes floaty { to { translate: 0 -10px; } }
 
 /* ---------- 大廳的兩個主要功能 ---------- */
-.doors { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .doors a { display: grid; align-content: start; gap: 2px; min-height: 132px; padding: 14px 16px; border-radius: 20px; background: var(--accent); color: #fff; text-decoration: none; transition: scale .12s; } .doors a:active { scale: .97; } .doors .disc { margin-bottom: 8px; background: rgb(255 255 255 / .92); } .doors b { font-size: 19px; font-weight: 900; line-height: 1.35; } .doors small { color: inherit; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.doors { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .doors a { display: grid; align-content: start; gap: 2px; min-height: 132px; padding: 14px 16px; border-radius: 20px; background: var(--accent); color: #fff; text-decoration: none; transition: scale .12s; } .doors a:active { scale: .97; } .doors .disc { margin-bottom: 8px; background: rgb(255 255 255 / .92); } .doors b { font-size: 19px; font-weight: 900; line-height: 1.35; } .doors small { text-wrap: balance; color: inherit; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 .btn.google { background: #fff; border: 1.5px solid var(--field); gap: 10px; }
 
 /* ---------- 旅遊分帳 ---------- */
@@ -345,7 +345,8 @@ fieldset > legend { display: flex; align-items: center; justify-content: space-b
 .two-bars { margin: 0; } .two-bars figcaption { display: flex; gap: 18px; margin-bottom: 14px; font-size: 14px; color: var(--soft); } .two-bars figcaption span { display: inline-flex; align-items: center; gap: 6px; } .two-bars figcaption i { width: 12px; height: 12px; border-radius: 4px; background: #f47230; } .two-bars i[data-in] { background: #257de0; } .two-bars ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: end; } .two-bars li { display: grid; justify-items: center; font-size: 13px; color: var(--soft); } .two-bars li > div { display: flex; align-items: flex-end; gap: 2px; height: 122px; } .two-bars li i { width: 14px; border-radius: 4px 4px 0 0; background: #f47230; } .two-bars li > span { width: 100%; padding-top: 4px; border-top: 1px solid var(--field); text-align: center; }
 
 /* ---------- 個人資產 ---------- */
-.wealth-tabs { display: flex; overflow-x: auto; scrollbar-width: none; } .wealth-tabs button { flex: 1 0 auto; min-width: 58px; min-height: 46px; padding: 4px 12px; font-size: 15px; white-space: nowrap; }
+/* 八個分頁排成兩排，不用左右滑也找得到 */
+.wealth-tabs { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); } .wealth-tabs button { min-height: 44px; padding: 4px 2px; font-size: 15px; white-space: nowrap; } @media (min-width: 600px) { .wealth-tabs { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
 .net-card { padding: 20px 18px; border-radius: 20px; background: var(--accent); color: #fff; } .net-card small { color: inherit; } .net-card h1 { font-size: 40px; line-height: 1.2; } .net-card h1 small { display: inline; font-size: 18px; font-weight: 500; } .net-card dl { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgb(255 255 255 / .35); } .net-card dt { font-size: 14px; } .net-card dd { font-size: 20px; font-weight: 900; line-height: 1.3; }
 .rise { color: #c62a1f; } .fall { color: #14794b; }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px 14px; } .facts dt { font-size: 13px; color: var(--soft); } .facts dd { font-size: 17px; font-weight: 700; line-height: 1.35; } .facts dd small { display: inline; margin-left: 6px; color: inherit; font-size: 14px; font-weight: 500; }
@@ -353,7 +354,11 @@ fieldset > legend { display: flex; align-items: center; justify-content: space-b
 .fx-split { padding: 10px 14px; border-radius: 12px; background: var(--ground); font-size: 15px; } .fx-split b { margin: 0 2px 0 8px; }
 .fx-row b { font-weight: 700; } .fx-row .end small { text-align: right; } .fx-row .end small.rise { color: #c62a1f; } .fx-row .end small.fall { color: #14794b; }
 .converter { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); gap: 10px; align-items: center; } .converter input { grid-column: 1 / -1; font-size: 22px; font-weight: 700; } .converter .round-btn { background: var(--ground); font-size: 20px; }
-.plan { display: grid; gap: 10px; padding: 16px; border-radius: 16px; background: var(--tint); } .plan > p { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .plan > p b { font-size: 32px; font-weight: 900; line-height: 1.2; color: var(--accent); } .plan > p small { display: inline; font-size: 16px; color: inherit; } .plan .matrix th:first-child { background: var(--tint); } .plan .fold > summary { min-height: 44px; }
+.plan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px; border-radius: 16px; background: var(--tint); } .plan > p { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .plan > p b { font-size: 32px; font-weight: 900; line-height: 1.2; color: var(--accent); } .plan > p small { display: inline; font-size: 16px; color: inherit; } .plan .matrix th:first-child { background: var(--tint); } .plan .fold > summary { min-height: 44px; }
 .share-row { gap: 8px 12px !important; } .share-row .choice { width: 148px; } .sources { padding: 0 6px; } .sources small { line-height: 1.6; } .sources .link { min-height: 32px; font-size: 13px; }
 @media (max-width: 380px) { .three-fields { grid-template-columns: 1fr 1fr; } .net-card h1 { font-size: 34px; } .hbars li { grid-template-columns: 3.8em minmax(0, 1fr) auto; } .bar a { font-size: 11px; } }
 .plain-link { color: inherit; }
+.tabs button { align-content: center; } .nowrap { white-space: nowrap; }
+.flow span:not(.avatar) { word-break: keep-all; } .flow b { flex: none; } @media (max-width: 430px) { .flow { gap: 7px; } .flow b { font-size: 21px; } .flow .avatar { width: 36px; height: 36px; } }
+.panel .btn:not(.primary) { background: #fff; } .people-list .grow { min-width: 200px; }
+.share-row .grow { min-width: 200px; } .chips[aria-label=常用期數] { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .chips[aria-label=常用期數] button { padding: 0; }

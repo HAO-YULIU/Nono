@@ -289,7 +289,7 @@ function Loans({ box, sum, run, canWrite }) {
           {wrong && <p className="error" role="alert">{wrong}</p>}
           {plan && <section className="plan" aria-live="polite"><p>每個月付<b className="num" data-testid="monthly">{twd(plan.monthly)}<small> 元</small></b></p>
             <dl className="facts"><div><dt>總利息</dt><dd className="num">{twd(plan.interest)}</dd></div><div><dt>利息加手續費</dt><dd className="num">{twd(plan.extra)}</dd></div><div><dt>總共要付</dt><dd className="num">{twd(plan.total)}</dd></div></dl>
-            {(plan.first !== plan.monthly || plan.last !== plan.monthly) && <small>除不盡的零頭：第一期 {twd(plan.first)} 元，最後一期 {twd(plan.last)} 元</small>}
+            {(plan.first !== plan.monthly || plan.last !== plan.monthly) && <small>除不盡的零頭：{[plan.first !== plan.monthly && `第一期 ${twd(plan.first)} 元`, plan.last !== plan.monthly && `最後一期 ${twd(plan.last)} 元`].filter(Boolean).join('，')}</small>}
             <details className="fold"><summary>每一期的明細</summary><div className="scroll"><table className="matrix wide-table"><thead><tr><th>期數</th><th>付款日</th><th>要付</th><th>本金</th><th>利息</th><th>還欠</th></tr></thead><tbody>{plan.rows.map((x) => <tr key={x.no}><th scope="row">{x.no}</th><td>{x.date.replaceAll('-', '/')}</td><td>{twd(x.pay)}</td><td>{twd(x.capital)}</td><td>{twd(x.interest)}</td><td>{twd(x.left)}</td></tr>)}</tbody></table></div></details></section>}
           {canWrite && <><div className="dish-line even"><label>這筆是什麼<input value={f.name} maxLength={40} placeholder="例如：手機" onChange={(e) => set({ name: e.target.value })} /></label><label>第一期付款日<input type="date" value={f.start} onChange={(e) => set({ start: e.target.value })} /></label></div>
             {error && error !== wrong && <p className="error" role="alert">{error}</p>}

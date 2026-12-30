@@ -142,4 +142,4 @@ export const clear = (sent, blank = '') => (now) => (now === sent ? blank : now)
 export const dayText = (ms) => new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric', weekday: 'short', timeZone: 'Asia/Taipei' }).format(ms);
 
 /** 匯率的來源。ExchangeRate-API 免費使用的條件是附上連結。 */
-export const RateSource = ({ rates }) => (rates.source === 'ExchangeRate-API' ? <a className="plain-link" href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Rates By Exchange Rate API</a> : rates.source);
+export const RateSource = ({ rates }) => (rates.source === 'ExchangeRate-API' ? <a className="plain-link" href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Rates By Exchange Rate API</a> : <span className="nowrap">{rates.source}</span>);

@@ -12,7 +12,7 @@ import { Slip, clear, dayText, money, saveCsv, tidy, useAction, useNow } from '.
 const BLANK = { kind: 'out', name: '', amount: '', cat: '', date: '', payer: '', mode: 'half', own: '' };
 export const wrongAmount = (text) => (!/^\d{1,8}$/.test(text) || +text <= 0) && '請輸入大於 0 的整數金額';
 /** 金額很大時多問一次，防止多打一個 0。 */
-export const sure = (amount) => amount < 50000 || ask({ title: `${money(amount)} 元，對嗎？`, text: '金額有點大，確認一下有沒有多打一個 0。', yes: '沒有錯', no: '我再看看' });
+export const sure = (amount, most = 50000) => amount < most || ask({ title: `${money(amount)} 元，對嗎？`, text: '金額有點大，確認一下有沒有多打一個 0。', yes: '沒有錯', no: '我再看看' });
 
 export const Meter = ({ value, max, label }) => (
   <div className="meter" data-over={value > max} role="img" aria-label={label}><i style={{ width: `${Math.min(100, Math.max(0, (value / max) * 100))}%` }} /></div>
@@ -68,7 +68,7 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded, read
     if (Number.isNaN(noon)) return setError('請選日期');
     if (date > today) return setError('這個日期還沒到，請選今天或以前');
     if (both && f.mode === 'own' && (!/^\d{1,8}$/.test(f.own) || +f.own > amount)) return setError(`${nameOf(other.id)}分擔的錢要在 0 到 ${money(amount)} 之間`);
-    if (!await sure(amount)) return;
+    if (!await sure(amount, f.kind === 'in' ? 300000 : 50000)) return; // 薪水超過 5 萬很正常，不用每次都問
     const sameDay = editing && dateInput(editing.createdAt) === date;
     const data = {
       name: f.name.trim(), amount, cat, createdAt: sameDay ? editing.createdAt : date === today ? Date.now() : noon,

@@ -409,7 +409,7 @@ function People({ trip, uid, me, people, bills, paid, cards, run, isOwner }) {
   return (
     <>
       <Slip id="trip-people" title="成員" note={`${people.length} 人`}>
-        <ul className="lines">{people.map((p) => (
+        <ul className="lines people-list">{people.map((p) => (
           <li key={p.id}><Avatar person={p} size={42} label={false} /><span className="grow"><b>{p.name}</b><small>{[p.id === trip.owner && '建立旅程的人', p.id === me && '你', p.email ? `綁定 ${p.email}` : p.id !== trip.owner && '還沒綁定 Gmail'].filter(Boolean).join('，')}</small></span>
             {isOwner && p.id !== uid && <span className="acts"><button className="link" aria-label={`${p.email ? '修改' : '綁定'} ${p.name} 的 Gmail`} onClick={() => bind(p)}>{p.email ? '改 Gmail' : '綁定 Gmail'}</button>{p.email && <button className="link" aria-label={`解除 ${p.name} 的綁定`} onClick={() => unbind(p)}>解除</button>}<button className="link" aria-label={`移除 ${p.name}`} onClick={() => remove(p)}>移除</button></span>}</li>))}</ul>
         {error && <p className="error" role="alert">{error}</p>}
