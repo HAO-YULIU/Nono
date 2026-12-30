@@ -140,3 +140,6 @@ export function saveCsv(name, text) {
 /** 存好後清空欄位；存檔期間又打了新的內容，就留著。 */
 export const clear = (sent, blank = '') => (now) => (now === sent ? blank : now);
 export const dayText = (ms) => new Intl.DateTimeFormat('zh-TW', { month: 'numeric', day: 'numeric', weekday: 'short', timeZone: 'Asia/Taipei' }).format(ms);
+
+/** 匯率的來源。ExchangeRate-API 免費使用的條件是附上連結。 */
+export const RateSource = ({ rates }) => (rates.source === 'ExchangeRate-API' ? <a className="plain-link" href="https://www.exchangerate-api.com" target="_blank" rel="noreferrer">Rates By Exchange Rate API</a> : rates.source);

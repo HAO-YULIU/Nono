@@ -356,3 +356,4 @@ fieldset > legend { display: flex; align-items: center; justify-content: space-b
 .plan { display: grid; gap: 10px; padding: 16px; border-radius: 16px; background: var(--tint); } .plan > p { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .plan > p b { font-size: 32px; font-weight: 900; line-height: 1.2; color: var(--accent); } .plan > p small { display: inline; font-size: 16px; color: inherit; } .plan .matrix th:first-child { background: var(--tint); } .plan .fold > summary { min-height: 44px; }
 .share-row { gap: 8px 12px !important; } .share-row .choice { width: 148px; } .sources { padding: 0 6px; } .sources small { line-height: 1.6; } .sources .link { min-height: 32px; font-size: 13px; }
 @media (max-width: 380px) { .three-fields { grid-template-columns: 1fr 1fr; } .net-card h1 { font-size: 34px; } .hbars li { grid-template-columns: 3.8em minmax(0, 1fr) auto; } .bar a { font-size: 11px; } }
+.plain-link { color: inherit; }

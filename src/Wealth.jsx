@@ -12,7 +12,7 @@ import { drop, put, saveBook, soloBox, useDocument, useList, useSharedBooks } fr
 import { useTheme } from './themes.jsx';
 import { dayNumber } from './time.js';
 import { cleanEmail, goodEmail } from './trip.js';
-import { Loading, Slip, dateText, dayText, money, tidy, useAction, useNow } from './ui.jsx';
+import { Loading, RateSource, Slip, dateText, dayText, money, tidy, useAction, useNow } from './ui.jsx';
 import { MARKETS, checkLoan, cleanSymbol, loanPlan, overview, quoteId, showPrice, showShares } from './wealth.js';
 
 const TABS = [['home', '總覽'], ['spend', '記帳'], ['report', '報表'], ['stock', '股票'], ['fx', '外幣'], ['loan', '分期'], ['fixed', '固定支出'], ['share', '共用']];
@@ -75,7 +75,7 @@ function Inside({ user, uid, owner, own, book, asked }) {
 }
 
 const RateLine = ({ rates, retry, code = 'USD' }) => (
-  <small>{rates === undefined ? '正在查匯率…' : rates ? `1 ${currencyName(code)} ≈ ${rateText(rates.twd[code])} 台幣，${rates.date} 的匯率（${rates.source}）${rates.stale ? '，現在連不上，先用上次的' : ''}` : <>現在查不到匯率。<button className="link" onClick={retry}>再試一次</button></>}</small>
+  <small>{rates === undefined ? '正在查匯率…' : rates ? <>1 {currencyName(code)} ≈ {rateText(rates.twd[code])} 台幣，{rates.date} 的匯率（<RateSource rates={rates} />）{rates.stale && '，現在連不上，先用上次的'}</> : <>現在查不到匯率。<button className="link" onClick={retry}>再試一次</button></>}</small>
 );
 
 function Home({ box, sum, market, rates, retry, run, canWrite, base, own, user, now }) {

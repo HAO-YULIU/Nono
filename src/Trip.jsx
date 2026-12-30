@@ -12,7 +12,7 @@ import { Say } from './scenes.jsx';
 import { changeTrip, createTrip, deleteTrip, newId, payTrip, removeCard, removeTripBill, saveCard, saveTripBill, unpayTrip, useDocument, useList, useTrips } from './store.js';
 import { useTheme } from './themes.jsx';
 import { TRIP_CATS, bestCard, cardReport, checkTrip, cleanEmail, eatersOf, goodEmail, guessTripCat, memberTotals, settleTrip, splitItems, tripCat, tripCsv, tripDays, tripPeople, tripStats, whoAmI } from './trip.js';
-import { Check, Loading, Slip, dayText, money, saveCsv, tidy, useAction } from './ui.jsx';
+import { Check, Loading, RateSource, Slip, dayText, money, saveCsv, tidy, useAction } from './ui.jsx';
 
 const TABS = [['bills', '支出'], ['settle', '結算'], ['cards', '信用卡'], ['stats', '統計'], ['people', '成員']];
 const dayOf = (day) => dayText(noonOf(day));
@@ -148,7 +148,7 @@ function Aboard({ trip, user, uid, view }) {
         <p>{spanText(trip)}，{tripDays(trip)} 天</p>
         <p>{people.length} 人，幣別{currencyName(trip.currency)}</p>
         <dl><div><dt>總花費</dt><dd className="num">{showMoney(total, trip.currency)}</dd></div>{trip.currency !== 'TWD' && totalTwd > 0 && <div><dt>約合台幣</dt><dd className="num">{money(totalTwd)}</dd></div>}</dl>
-        {trip.currency !== 'TWD' && <small>{rates === undefined ? '正在查匯率…' : latest ? `1 ${currencyName(trip.currency)} ≈ ${rateText(latest)} 台幣，${rates.date} 的匯率（${rates.source}）${rates.stale ? '，現在連不上，先用上次的' : ''}` : <>現在查不到匯率，台幣金額先不顯示。<button className="link" onClick={retry}>再試一次</button></>}</small>}
+        {trip.currency !== 'TWD' && <small>{rates === undefined ? '正在查匯率…' : latest ? <>1 {currencyName(trip.currency)} ≈ {rateText(latest)} 台幣，{rates.date} 的匯率（<RateSource rates={rates} />）{rates.stale && '，現在連不上，先用上次的'}</> : <>現在查不到匯率，台幣金額先不顯示。<button className="link" onClick={retry}>再試一次</button></>}</small>}
       </header>
       <div className="tabs" role="tablist">{TABS.map(([id, name]) => <button key={id} role="tab" aria-selected={tab === id} onClick={() => { location.hash = `#/trip/${trip.id}/${id}`; }}>{name}</button>)}</div>
       {tab === 'bills' && <Bills {...props} />}
