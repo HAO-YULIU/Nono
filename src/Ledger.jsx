@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { ask, askDelete } from './ask.jsx';
 import { Avatar } from './art.jsx';
 import { MonthBars } from './Chart.jsx';
-import { CATS, SPLITS, balanceOf, catName, dateInput, fixedState, frequent, guessCat, isSpend, monthKey, monthParts, monthReport, noonOf, partOf } from './diary.js';
+import { CATS, IN_CATS, SPLITS, balanceOf, catName, dateInput, fixedState, frequent, guessCat, guessInCat, isSpend, monthKey, monthParts, monthReport, noonOf, partOf } from './diary.js';
 import { toCsv } from './logic.js';
 import { drop, put, swap } from './store.js';
 import { Say } from './scenes.jsx';
@@ -21,7 +21,16 @@ export const Choice = ({ label, options, value, onPick }) => (
   <div className="choice" role="group" aria-label={label}>{options.map(([id, name]) => <button key={id} type="button" aria-pressed={value === id} onClick={() => onPick(id)}>{name}</button>)}</div>
 );
 
-export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
+/** 以前記的收入沒有分類，算「其他收入」。 */
+const inName = (cat) => catName(IN_CATS.some(([c]) => c === cat) ? cat : 'income');
+/** 匯出記帳；nameOf 有給時（情侶世界）多幾欄誰付的。 */
+export const exportLedger = (entries, people = []) => saveCsv(people.length ? '共同記帳' : '收支紀錄', toCsv([
+  ['日期', '項目', '分類', '支出', '收入', ...(people.length ? ['誰付的', '對方分擔', '還清'] : [])],
+  ...entries.map((e) => [dateInput(e.createdAt), e.name, e.kind === 'back' ? '' : e.kind === 'in' ? inName(e.cat) : catName(e.cat), isSpend(e) ? e.amount : '', e.kind === 'in' ? e.amount : '', ...(people.length ? [people.find((p) => p.id === e.payer)?.name || '', isSpend(e) ? e.owe : '', e.kind === 'back' ? e.amount : ''] : [])]),
+]));
+
+/** readOnly：只能看。shared：看的是別人分享的資料，不顯示他私人的每月上限。 */
+export function Ledger({ id, box, entries, notes, me, people = [], onAdded, readOnly, shared }) {
   const run = useAction();
   const now = useNow();
   const top = useRef();
@@ -35,7 +44,8 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
   const set = (more) => { setF((old) => ({ ...old, ...more })); setError(''); };
   const payer = f.payer || me;
   const other = people.find((p) => p.id !== payer);
-  const cat = f.cat || guessCat(f.name);
+  const cats = f.kind === 'in' ? IN_CATS : CATS.filter(([c]) => !pair || c !== 'meet');
+  const cat = f.cat || (f.kind === 'in' ? guessInCat : guessCat)(f.name);
   const today = dateInput(now);
 
   const key = monthKey(now) - back;
@@ -75,7 +85,7 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
   };
   const edit = (e) => {
     setEditing(e);
-    setF({ kind: e.kind || 'out', name: e.name, amount: String(e.amount), cat: e.cat || 'other', date: dateInput(e.createdAt), payer: e.payer || '', mode: e.mode || 'half', own: String(e.owe ?? '') });
+    setF({ kind: e.kind || 'out', name: e.name, amount: String(e.amount), cat: e.kind === 'in' && !IN_CATS.some(([c]) => c === e.cat) ? 'income' : e.cat || 'other', date: dateInput(e.createdAt), payer: e.payer || '', mode: e.mode || 'half', own: String(e.owe ?? '') });
     setError('');
     top.current?.scrollIntoView({ block: 'start' });
   };
@@ -93,10 +103,6 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
       run.once(() => put(box, 'spends', { kind: 'back', name: '還清', amount, payer: debtor, mode: 'all', owe: amount }), '兩清了');
     }
   };
-  const exportCsv = () => saveCsv(pair ? '共同記帳' : '我的記帳', toCsv([
-    ['日期', '項目', '分類', '支出', '收入', ...(pair ? ['誰付的', '對方分擔', '還清'] : [])],
-    ...entries.map((e) => [dateInput(e.createdAt), e.name, e.kind ? '' : catName(e.cat), isSpend(e) ? e.amount : '', e.kind === 'in' ? e.amount : '', ...(pair ? [people.find((p) => p.id === e.payer)?.name || '', isSpend(e) ? e.owe : '', e.kind === 'back' ? e.amount : ''] : [])]),
-  ]));
 
   return (
     <>
@@ -106,16 +112,16 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
           {net !== 0 && <button className="btn" disabled={run.busy} onClick={payBack}>已經給了</button>}
         </section>
       )}
-      <Slip id={id} title={pair ? '共同記帳' : '記帳'} note={`本月 ${money(monthReport(entries, monthKey(now), now).spent)} 元`}>
+      {!readOnly && <Slip id={id} title={pair ? '共同記帳' : '記帳'} note={`本月 ${money(monthReport(entries, monthKey(now), now).spent)} 元`}>
         <form className="stack" ref={top} onSubmit={save} noValidate>
           {editing && <p className="hint">正在修改「{editing.name}」</p>}
-          {!pair && <Choice label="種類" options={[['out', '支出'], ['in', '收入']]} value={f.kind} onPick={(kind) => set({ kind })} />}
+          {!pair && <Choice label="種類" options={[['out', '支出'], ['in', '收入']]} value={f.kind} onPick={(kind) => set({ kind, cat: '' })} />}
           {!editing && f.kind === 'out' && often.length > 0 && <div className="chips" role="group" aria-label="常記的">{often.map((x) => <button key={x.name} type="button" onClick={() => set({ name: x.name, amount: String(x.amount), cat: x.cat, quick: true })}>{x.name} {money(x.amount)}</button>)}</div>}
           <div className="dish-line money-line">
             <label>項目<input value={f.name} maxLength={40} placeholder={f.kind === 'in' ? '例如：打工薪水' : '例如：早餐'} onChange={(e) => set({ name: e.target.value, ...(f.quick && { cat: '', quick: false }) })} /></label>
             <label>金額<input value={f.amount} inputMode="numeric" placeholder="0" onChange={(e) => set({ amount: tidy(e.target.value) })} /></label>
           </div>
-          {f.kind === 'out' && <div className="chips cats" role="group" aria-label="分類">{CATS.filter(([c]) => !pair || c !== 'meet').map(([c, name]) => <button key={c} type="button" aria-pressed={!!(f.cat || f.name.trim()) && cat === c} onClick={() => set({ cat: c })}>{name}</button>)}</div>}
+          {<div className="chips cats" role="group" aria-label="分類">{cats.map(([c, name]) => <button key={c} type="button" aria-pressed={!!(f.cat || f.name.trim()) && cat === c} onClick={() => set({ cat: c })}>{name}</button>)}</div>}
           {both && (
             <>
               <div><span className="field-name">誰付的</span><Choice label="誰付的" options={people.map((p) => [p.id, nameOf(p.id)])} value={payer} onPick={(p) => set({ payer: p })} /></div>
@@ -128,7 +134,7 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
           <div className="row"><button className="btn primary grow" disabled={run.busy}>{editing ? '存好修改' : '記下來'}</button>
             {editing && <button type="button" className="btn" onClick={() => { setEditing(null); setF(BLANK); setError(''); }}>取消</button>}</div>
         </form>
-      </Slip>
+      </Slip>}
 
       <section className="slip">
         <header className="month-nav">
@@ -141,7 +147,7 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
           {r.earned > 0 && <><div><dt>收入</dt><dd className="num fine yuan">{money(r.earned)}</dd></div><div><dt>剩下</dt><dd className={`num yuan ${r.earned < r.spent ? 'late' : ''}`}>{money(r.earned - r.spent)}</dd></div></>}
           {both && people.map((p) => <div key={p.id}><dt>{nameOf(p.id)}先付</dt><dd className="num yuan">{money(r.days.flatMap((d) => d.items).filter((e) => isSpend(e) && e.payer === p.id).reduce((t, e) => t + e.amount, 0))}</dd></div>)}
         </dl>
-        {back === 0 && (limit > 0
+        {back === 0 && !shared && (limit > 0
           ? <div className="limit"><Meter value={r.spent} max={limit} label={`上限 ${money(limit)} 元，已花 ${money(r.spent)} 元`} />
             <p>{r.left < 0 ? <b className="late">超過上限 {money(-r.left)} 元</b> : <><b>還能花 {money(r.left)} 元</b>，平均每天 {money(r.perDay)} 元</>}<button className="link" onClick={setLimit}>改上限</button></p></div>
           : <button className="link" onClick={setLimit}>設定每月上限</button>)}
@@ -152,16 +158,16 @@ export function Ledger({ id, box, entries, notes, me, people = [], onAdded }) {
           <div key={d.day}>
             <h3 className="sub day"><span>{dayText(d.at)}</span>{d.total > 0 && <b className="num">{money(d.total)}</b>}</h3>
             <ul className="lines">{d.items.map((e) => (
-              <li key={e.id}><span className="grow">{e.name}<small>{e.kind === 'in' ? '收入' : e.kind === 'back' ? `${nameOf(e.payer)}給的` : [catName(e.cat), pair && `${nameOf(e.payer)}付`, pair && e.owe > 0 && `${nameOf(people.find((p) => p.id !== e.payer)?.id)}分擔 ${money(e.owe)}`].filter(Boolean).join('，')}</small></span>
+              <li key={e.id}><span className="grow">{e.name}<small>{e.kind === 'in' ? inName(e.cat) : e.kind === 'back' ? `${nameOf(e.payer)}給的` : [catName(e.cat), pair && `${nameOf(e.payer)}付`, pair && e.owe > 0 && `${nameOf(people.find((p) => p.id !== e.payer)?.id)}分擔 ${money(e.owe)}`].filter(Boolean).join('，')}</small></span>
                 <b className={`num ${e.kind === 'in' ? 'fine' : ''}`}>{e.kind === 'in' && '+'}{money(e.amount)}</b>
-                <span className="acts">{e.kind !== 'back' && <button className="link" aria-label={`修改 ${e.name}`} onClick={() => edit(e)}>修改</button>}
-                  <button className="link" aria-label={`刪除 ${e.name}`} onClick={async () => { if (await askDelete(e.name, pair ? '兩個人都會看不到這筆，誰要給誰多少也會重算。' : undefined)) { await run(() => drop(box, 'spends', e.id), '已刪除'); if (editing?.id === e.id) { setEditing(null); setF(BLANK); } } }}>刪除</button></span></li>
+                {!readOnly && <span className="acts">{e.kind !== 'back' && <button className="link" aria-label={`修改 ${e.name}`} onClick={() => edit(e)}>修改</button>}
+                  <button className="link" aria-label={`刪除 ${e.name}`} onClick={async () => { if (await askDelete(e.name, pair ? '兩個人都會看不到這筆，誰要給誰多少也會重算。' : undefined)) { await run(() => drop(box, 'spends', e.id), '已刪除'); if (editing?.id === e.id) { setEditing(null); setF(BLANK); } } }}>刪除</button></span>}</li>
             ))}</ul>
           </div>
         ))}
       </section>
       {entries.some(isSpend) && <Slip><MonthBars title="最近 6 個月花費（元）" entries={entries.filter(isSpend).map((s) => ({ at: s.createdAt, amount: s.amount }))} />
-        <button className="link" onClick={exportCsv}>匯出全部紀錄（Excel 可開）</button></Slip>}
+        <button className="link" onClick={() => exportLedger(entries, people)}>匯出全部紀錄（Excel 可開）</button></Slip>}
     </>
   );
 }

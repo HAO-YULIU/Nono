@@ -97,10 +97,10 @@ export const peopleOf = (table) => Object.entries(table.people)
 /* ---------- 記帳本：個人和情侶世界共用 ---------- */
 // 每一筆只有新增和刪除，修改就是「刪舊的、加新的」一次送出，所以兩個人同時改也不會互相蓋掉。
 
-export const soloBox = (uid) => ({ spends: `users/${uid}/spends`, notes: `users/${uid}/wishes`, extra: {} });
+export const soloBox = (uid) => ({ spends: `users/${uid}/spends`, notes: `users/${uid}/wishes`, assets: `users/${uid}/assets`, extra: {} });
 export const coupleBox = (cid, uid) => ({ spends: `couples/${cid}/spends`, notes: `couples/${cid}/notes`, extra: { by: uid } });
 const fresh = (box, data) => ({ createdAt: Date.now(), ...data, ...box.extra });
-/** kind 是 spends 或 notes。給固定的 id 時，同一件事不會存兩次。 */
+/** kind 是 spends、notes 或 assets。給固定的 id 時，同一件事不會存兩次。 */
 export async function put(box, kind, data, id = newId()) {
   await setDoc(at(box[kind], id), fresh(box, data));
   return id;
@@ -174,6 +174,70 @@ async function erase(refs) {
     await batch.commit();
   }
 }
+
+/* ---------- 理財共用名單 ---------- */
+
+/** 幾個查詢合成一份清單；undefined 載入中，null 讀不到。 */
+function useQueries(key, make) {
+  const [state, setState] = useState({ key: '', parts: {} });
+  useEffect(() => {
+    const queries = make();
+    const stops = queries.map((q, i) => listen((fail, ok) => onSnapshot(q, LIVE, (snap) => {
+      ok();
+      if (!unsure(snap)) setState((old) => ({ key, size: queries.length, parts: { ...(old.key === key ? old.parts : {}), [i]: snap.docs.map(withId) } }));
+    }, fail), () => setState((old) => ({ key, size: queries.length, parts: { ...(old.key === key ? old.parts : {}), [i]: null } }))));
+    return () => stops.forEach((stop) => stop());
+  }, [key]);
+  if (state.key !== key || Object.keys(state.parts).length < state.size) return undefined;
+  const parts = Object.values(state.parts);
+  if (parts.every((p) => p === null)) return null;
+  return [...new Map(parts.flatMap((p) => p || []).map((d) => [d.id, d])).values()];
+}
+const mailOf = (user) => (user.verified && user.email ? user.email.toLowerCase() : '');
+/** 別人分享給我看的理財資料。只有驗證過的 Email（例如 Google 登入）才查得到。 */
+export function useSharedBooks(user) {
+  const mail = mailOf(user);
+  const books = useQueries(`books ${user.uid} ${mail}`, () => (mail ? [query(collection(db, 'books'), where('emails', 'array-contains', mail))] : []));
+  return mail ? books?.filter((b) => b.id !== user.uid) : [];
+}
+export const saveBook = (uid, { name, emails, writers }) => setDoc(at('books', uid), { name, emails, writers, updatedAt: Date.now() });
+
+/* ---------- 旅程 ---------- */
+
+/** 我建立的，加上把我的 Gmail 綁成成員的。 */
+export function useTrips(user) {
+  const mail = mailOf(user);
+  const trips = useQueries(`trips ${user.uid} ${mail}`, () => [
+    query(collection(db, 'trips'), where('owner', '==', user.uid)),
+    ...(mail ? [query(collection(db, 'trips'), where('emails', 'array-contains', mail))] : []),
+  ]);
+  return trips && trips.sort((a, b) => (a.start < b.start ? 1 : a.start > b.start ? -1 : b.createdAt - a.createdAt));
+}
+const mailsIn = (people) => [...new Set(Object.values(people).map((p) => p.email).filter(Boolean))];
+export async function createTrip(uid, { name, start, end, currency }, members) {
+  const tid = newId();
+  const now = Date.now();
+  const people = Object.fromEntries(members.map((m, i) => [m.id || newId(), { name: m.name, email: m.email || '', look: m.look, color: m.color, joinedAt: now + i }]));
+  await setDoc(at('trips', tid), { name, owner: uid, start, end, currency, people, emails: mailsIn(people), createdAt: now });
+  return tid;
+}
+/** 改旅程或成員：用資料庫最新的內容來改，再整份存回去。 */
+export const changeTrip = (tid, change) => runTransaction(db, async (tx) => {
+  const { id, ...trip } = withId(await tx.get(at('trips', tid)));
+  const next = { ...trip, ...change(trip) };
+  tx.set(at('trips', id), { ...next, emails: mailsIn(next.people) });
+});
+export async function deleteTrip(tid) {
+  await wipe(['trips', tid], ['bills', 'paid', 'cards']);
+  await deleteDoc(at('trips', tid));
+}
+export const saveTripBill = (tid, bill, old) => setDoc(at('trips', tid, 'bills', old?.id || newId()), { ...bill, createdAt: old?.createdAt || Date.now() });
+export const removeTripBill = (tid, id) => deleteDoc(at('trips', tid, 'bills', id));
+/** 編號由內容決定，連點或兩個人同時按都只會記一次。 */
+export const payTrip = (tid, { from, to, amount }, round) => setDoc(at('trips', tid, 'paid', `${from}_${to}_${amount}_${round}`), { from, to, amount, createdAt: Date.now() });
+export const unpayTrip = (tid, id) => deleteDoc(at('trips', tid, 'paid', id));
+export const saveCard = (tid, card, id = newId()) => setDoc(at('trips', tid, 'cards', id), { ...card, createdAt: Date.now() });
+export const removeCard = (tid, id) => deleteDoc(at('trips', tid, 'cards', id));
 
 /* ---------- 角色和個人資料 ---------- */
 
