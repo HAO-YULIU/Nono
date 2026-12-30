@@ -1,12 +1,12 @@
 // 請 Google 的 AI（Gemini，透過 Firebase AI Logic）看照片或寫建議。金鑰放在 Firebase，不在網頁裡。
-// Google 規定要搭配 App Check，確認是從我們的網站送出的。APP_CHECK_KEY 是公開的網站代碼，不是密碼；還沒設定時，AI 的按鈕不會出現。
+// Google 規定要搭配 App Check，確認是從我們的網站送出的。APP_CHECK_KEY 是公開的網站代碼，不是密碼；留空的話，AI 的按鈕不會出現。
 import { app } from './firebase.js';
 
-const APP_CHECK_KEY = '';
+const APP_CHECK_KEY = '6Lc8z1QuAAAAACaeGgmvjLyhxa47EZE02WEBEjsZ';
 const TEST = !!import.meta.env?.VITE_EMULATOR;
 export const hasAI = TEST || !!APP_CHECK_KEY;
-// 第一個忙不過來或額度用完，就換第二個
-const MODELS = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+// 實測第一個約 2 秒，第二個要 20 秒以上；第一個忙不過來或額度用完，才換第二個
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
 
 let ready;
 const load = () => {
@@ -27,7 +27,7 @@ export async function askAI(makeSchema, parts) {
   let last;
   for (const model of MODELS) {
     try {
-      const { response } = await ai.getGenerativeModel(home, { model, generationConfig: { responseMimeType: 'application/json', responseSchema: makeSchema(ai.Schema) } }, { timeout: 40000 }).generateContent(parts);
+      const { response } = await ai.getGenerativeModel(home, { model, generationConfig: { responseMimeType: 'application/json', responseSchema: makeSchema(ai.Schema) } }, { timeout: 30000 }).generateContent(parts);
       return JSON.parse(response.text());
     } catch (error) { last = error; console.warn('AI 沒有回答', model, error.message); }
   }
