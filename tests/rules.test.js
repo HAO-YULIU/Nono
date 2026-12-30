@@ -338,9 +338,9 @@ test('情侶聊天室和頭像', async () => {
   await allow(deleteDoc(b.at('couples', id, 'chat', 'r'))); // 只剩自己，要能整個清掉
 });
 
-const mail = (name) => `${name}${run}@gmail.com`;
+const mail = (name) => `${name}${run}@gmail.com`.toLowerCase(); // 名單裡都存小寫
 /** 用 Google 登入的人；verified 是 false 時，代表 Email 沒有驗證過。 */
-const google = (name, verified = true) => as(name, { email: mail(name), email_verified: verified });
+const google = (name, verified = true) => as(name, { email: `${name}${run}@Gmail.com`, email_verified: verified });
 
 test('資產共用：可讀只能看，可寫能改，名單外和沒驗證的都看不到', async () => {
   const me = google('bookMe');
