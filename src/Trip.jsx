@@ -7,6 +7,8 @@ import { dateInput, noonOf } from './diary.js';
 import { Choice } from './Ledger.jsx';
 import { billShares, billTotal, sameName } from './logic.js';
 import { useRates } from './useRates.js';
+import { agree, agreed, askAI, hasAI, photoPart } from './ai.js';
+import { RECEIPT_ASK, receiptDraft, receiptSchema } from './receipt.js';
 import { Pass, tripState } from './Pass.jsx';
 import { placeOf } from './places.js';
 import { postcard } from './postcard.js';
@@ -171,8 +173,8 @@ function Bills(props) {
   const ids = people.map((p) => p.id);
   return (
     <>
-      {editing === 'new' || editing?.draft ? <BillForm key={editing.draft ? 'draft' : 'new'} {...props} draft={editing.draft} onClose={() => setEditing(null)} />
-        : <><button className="btn primary wide" onClick={() => setEditing('new')}><span aria-hidden="true">＋ </span>記一筆支出</button><Quick {...props} onDraft={(draft) => setEditing({ draft })} /></>}
+      {editing === 'new' || editing?.draft ? <BillForm key={editing.draft ? 'draft' : 'new'} {...props} draft={editing.draft} note={editing.note} onClose={() => setEditing(null)} />
+        : <><button className="btn primary wide" onClick={() => setEditing('new')}><span aria-hidden="true">＋ </span>記一筆支出</button><Quick {...props} onDraft={(draft) => setEditing({ draft })} />{hasAI && <Snap {...props} onDraft={(draft, note) => setEditing({ draft, note })} />}</>}
       {!editing && props.weather}
       {!bills.length && !editing && <Say look="shrimp">還沒有支出。誰先付了錢，就記一筆。</Say>}
       {days.map((day) => {
@@ -237,9 +239,38 @@ function Quick({ trip, me, people, onDraft }) {
   );
 }
 
+/** 拍收據：照片先縮小，讓 Google 的 AI 讀，再填進表單給人核對。 */
+function Snap({ trip, run, onDraft }) {
+  const [error, setError] = useState('');
+  const input = useRef();
+  const start = async () => {
+    setError('');
+    if (!agreed()) {
+      if (!await ask({ title: '用 AI 讀收據', text: '照片會傳給 Google 的 AI 讀取，免費方案的內容可能會被 Google 用來改進服務。不要拍到信用卡號或個人資料。', yes: '我知道了', no: '先不要' })) return;
+      agree();
+    }
+    input.current.click();
+  };
+  const read = async (e) => {
+    const [file] = e.target.files;
+    e.target.value = '';
+    if (!file) return;
+    await run.once(async () => {
+      const photo = await photoPart(file).catch(() => { throw Object.assign(new Error('photo'), { userMessage: '這張照片打不開，請換一張' }); });
+      const { draft, note, error: wrong } = receiptDraft(await askAI(receiptSchema, [RECEIPT_ASK(trip.currency), photo]), trip);
+      if (wrong) setError(wrong); else onDraft(draft, note);
+    });
+  };
+  return (
+    <div className="snap"><button className="btn wide" disabled={run.busy} onClick={start}><Icon name="camera" />{run.busy ? 'AI 正在讀…' : '拍收據，讓 AI 填好'}</button>
+      <input ref={input} type="file" accept="image/*" hidden aria-label="收據照片" onChange={read} />
+      {error && <p className="error" role="alert">{error}</p>}</div>
+  );
+}
+
 const clamp = (day, trip) => (day < trip.start ? trip.start : day > trip.end ? trip.end : day);
 
-function BillForm({ trip, me, people, bills, cards, code, latest, rateOf, run, bill, draft, onClose }) {
+function BillForm({ trip, me, people, bills, cards, code, latest, rateOf, run, bill, draft, note, onClose }) {
   const everyone = people.map((p) => p.id);
   const text = (n) => (n ? String(fromMinor(n, code)) : '');
   const [f, setF] = useState(() => (bill
@@ -286,7 +317,7 @@ function BillForm({ trip, me, people, bills, cards, code, latest, rateOf, run, b
   return (
     <form className={bill ? 'stack panel' : 'slip stack'} ref={top} onSubmit={save} noValidate>
       <h2>{bill ? '修改支出' : '記一筆支出'}</h2>
-      {draft && <p className="hint">幫你填好了，看過沒問題再按「記下來」。</p>}
+      {draft && <p className="hint">{note ? `${note}。` : '幫你填好了，'}看過沒問題再按「記下來」。</p>}
       <div className="dish-line money-line">
         <label>項目<input value={f.name} maxLength={40} placeholder="例如：成田特快車票" onChange={(e) => set({ name: e.target.value })} /></label>
         <label>金額（{currencyName(code)}）<input value={f.custom ? text(amount) : f.amount} readOnly={f.custom} inputMode={digitsOf(code) ? 'decimal' : 'numeric'} placeholder="0" onChange={(e) => set({ amount: tidy(e.target.value) })} /></label>

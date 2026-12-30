@@ -120,6 +120,7 @@ ICONS['trip-ticket'] = <><path d="M3 7h18v3.500a1.500 1.500 0 0 0 0 3V17H3v-3.50
 ICONS['trip-buy'] = <><path d="M5 8h14l1 13H4z" /><path d="M9 11V6.500a3 3 0 0 1 6 0V11" /></>;
 ICONS['trip-etc'] = ICONS.more;
 ICONS.mic = <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3" /></>;
+ICONS.camera = <><path d="M3.500 8h4L9 5h6l1.500 3h4v11.500h-17z" /><circle cx="12" cy="13.500" r="3.800" /></>;
 ICONS.edit = <path d="M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500" />;
 ICONS.trash = <path d="M5 7h14M10 7V4h4v3M7 7l1 13.500h8L17 7" />;
 ICONS.next = <path d="M9.500 5.500L16 12l-6.500 6.500" />;
